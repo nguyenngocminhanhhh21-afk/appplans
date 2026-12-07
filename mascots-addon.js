@@ -3,154 +3,184 @@
    Tự động nối vào index.html mà không cần sửa code gốc.
    ===================================================================== */
 (function () {
+  if (window.__INKDAY_MASCOTS_ADDON_LOADED__) return;
   if (typeof state === 'undefined' || typeof renderAll !== 'function') return;
+  window.__INKDAY_MASCOTS_ADDON_LOADED__ = true;
+
+  /* -------------------------------------------------
+     0. HÀM BỌC AN TOÀN (TRÁNH CRASH NẾU THIẾU HÀM GỐC)
+     ------------------------------------------------- */
+  const safeSave = () => { if (typeof saveState === 'function') saveState(); };
+  const safeSound = (name) => { if (typeof playSound === 'function') playSound(name); };
+  const safeToast = (msg) => { if (typeof showToast === 'function') showToast(msg); };
+  const safeSpeech = (msg) => { if (typeof setMascotSpeech === 'function') setMascotSpeech(msg); };
+  const safeBurst = (x, y, big) => { if (typeof spawnDoodleBurst === 'function') spawnDoodleBurst(x, y, big); };
+  const safeOpenModal = (id) => { if (typeof openModal === 'function') openModal(id); };
+  const safePick = (arr) => {
+    if (!Array.isArray(arr) || !arr.length) return '';
+    if (typeof pickRandom === 'function') return pickRandom(arr);
+    return arr[Math.floor(Math.random() * arr.length)];
+  };
+  const safeFormatDateKey = (d) => {
+    if (typeof formatDateKey === 'function') return formatDateKey(d);
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${y}-${m}-${day}`;
+  };
 
   /* -------------------------------------------------
      1. TIÊM CSS RIÊNG CHO TỦ ĐỒ MỚI & NÚT ĐỔI LINH VẬT
      ------------------------------------------------- */
-  const addonCss = document.createElement('style');
-  addonCss.textContent = `
-    .streak-badge {
-      background: var(--accent-1) !important;
-      color: var(--btn-text) !important;
-    }
-    .mascot-switch-row {
-      display: flex;
-      gap: 6px;
-      margin-top: 8px;
-      padding-top: 8px;
-      border-top: 1.8px dashed var(--dot-color);
-      align-items: center;
-      justify-content: space-between;
-      flex-wrap: wrap;
-    }
-    .mascot-pill-btn {
-      font-family: var(--font-hand);
-      font-size: 12px;
-      font-weight: 700;
-      padding: 4px 10px;
-      border-radius: 14px;
-      border: 1.8px solid var(--ink);
-      background: var(--surface-soft);
-      color: var(--ink);
-      cursor: pointer;
-      display: inline-flex;
-      align-items: center;
-      gap: 4px;
-      transition: transform 0.14s ease;
-    }
-    [data-theme="electric-tundra"] .mascot-pill-btn {
-      border-color: #00FFFF;
-    }
-    .mascot-pill-btn.active {
-      background: var(--accent-3);
-      color: var(--badge-text);
-      box-shadow: 2px 2px 0px var(--shadow-color);
-    }
-    .mascot-pill-btn.locked {
-      opacity: 0.65;
-      border-style: dashed;
-    }
-    .shop-tabs {
-      display: flex;
-      gap: 8px;
-      margin-bottom: 10px;
-    }
-    .shop-tab-btn {
-      flex: 1;
-      padding: 8px 10px;
-      font-size: 13.5px;
-    }
-    .shop-tab-btn.active {
-      background: var(--accent-1);
-      color: var(--btn-text);
-    }
-    .shop-subfilters {
-      display: flex;
-      gap: 6px;
-      flex-wrap: wrap;
-      margin-bottom: 10px;
-    }
-    .shop-filter-chip {
-      font-family: var(--font-hand);
-      font-size: 12px;
-      font-weight: 700;
-      padding: 4px 10px;
-      border-radius: 12px;
-      border: 1.8px solid var(--ink);
-      background: var(--surface-soft);
-      color: var(--ink);
-      cursor: pointer;
-    }
-    [data-theme="electric-tundra"] .shop-filter-chip {
-      border-color: rgba(0, 255, 255, 0.7);
-    }
-    .shop-filter-chip.active {
-      background: var(--accent-3);
-      color: var(--badge-text);
-      box-shadow: 2px 2px 0px var(--shadow-color);
-    }
-    .shop-section-banner {
-      grid-column: 1 / -1;
-      padding: 9px 11px;
-      border: 2px dashed var(--accent-1);
-      border-radius: 14px;
-      background: var(--surface-soft);
-      font-family: var(--font-hand);
-      font-size: 13px;
-      font-weight: 700;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      margin-top: 4px;
-    }
-    .shop-locked-box {
-      grid-column: 1 / -1;
-      text-align: center;
-      padding: 20px 14px;
-      border: 2.2px dashed var(--ink);
-      border-radius: 18px;
-      background: var(--surface-soft);
-      font-family: var(--font-hand);
-    }
-    [data-theme="electric-tundra"] .shop-locked-box {
-      border-color: #00FFFF;
-    }
-    .streak-progress-bar {
-      width: 100%;
-      height: 11px;
-      border-radius: 99px;
-      border: 2px solid var(--ink);
-      background: var(--surface);
-      overflow: hidden;
-      margin: 8px 0 4px;
-    }
-    [data-theme="electric-tundra"] .streak-progress-bar {
-      border-color: #00FFFF;
-    }
-    .streak-progress-fill {
-      height: 100%;
-      background: linear-gradient(90deg, var(--accent-1), var(--accent-3));
-      transition: width 0.35s ease;
-    }
-    .item-tag-mini {
-      font-size: 10.5px;
-      font-family: var(--font-hand);
-      font-weight: 700;
-      padding: 1px 7px;
-      border-radius: 8px;
-      border: 1.3px solid var(--ink);
-      background: var(--surface);
-      color: var(--ink);
-    }
-  `;
-  document.head.appendChild(addonCss);
+  if (!document.getElementById('inkdayMascotsAddonCss')) {
+    const addonCss = document.createElement('style');
+    addonCss.id = 'inkdayMascotsAddonCss';
+    addonCss.textContent = `
+      .streak-badge {
+        background: var(--accent-1) !important;
+        color: var(--btn-text) !important;
+        cursor: pointer;
+      }
+      .mascot-switch-row {
+        display: flex;
+        gap: 6px;
+        margin-top: 8px;
+        padding-top: 8px;
+        border-top: 1.8px dashed var(--dot-color);
+        align-items: center;
+        justify-content: space-between;
+        flex-wrap: wrap;
+      }
+      .mascot-pill-btn {
+        font-family: var(--font-hand);
+        font-size: 12px;
+        font-weight: 700;
+        padding: 4px 10px;
+        border-radius: 14px;
+        border: 1.8px solid var(--ink);
+        background: var(--surface-soft);
+        color: var(--ink);
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        transition: transform 0.14s ease;
+      }
+      .mascot-pill-btn:active {
+        transform: scale(0.96);
+      }
+      [data-theme="electric-tundra"] .mascot-pill-btn {
+        border-color: #00FFFF;
+      }
+      .mascot-pill-btn.active {
+        background: var(--accent-3);
+        color: var(--badge-text);
+        box-shadow: 2px 2px 0px var(--shadow-color);
+      }
+      .mascot-pill-btn.locked {
+        opacity: 0.65;
+        border-style: dashed;
+      }
+      .shop-tabs {
+        display: flex;
+        gap: 8px;
+        margin-bottom: 10px;
+      }
+      .shop-tab-btn {
+        flex: 1;
+        padding: 8px 10px;
+        font-size: 13.5px;
+      }
+      .shop-tab-btn.active {
+        background: var(--accent-1);
+        color: var(--btn-text);
+      }
+      .shop-subfilters {
+        display: flex;
+        gap: 6px;
+        flex-wrap: wrap;
+        margin-bottom: 10px;
+      }
+      .shop-filter-chip {
+        font-family: var(--font-hand);
+        font-size: 12px;
+        font-weight: 700;
+        padding: 4px 10px;
+        border-radius: 12px;
+        border: 1.8px solid var(--ink);
+        background: var(--surface-soft);
+        color: var(--ink);
+        cursor: pointer;
+      }
+      [data-theme="electric-tundra"] .shop-filter-chip {
+        border-color: rgba(0, 255, 255, 0.7);
+      }
+      .shop-filter-chip.active {
+        background: var(--accent-3);
+        color: var(--badge-text);
+        box-shadow: 2px 2px 0px var(--shadow-color);
+      }
+      .shop-section-banner {
+        grid-column: 1 / -1;
+        padding: 9px 11px;
+        border: 2px dashed var(--accent-1);
+        border-radius: 14px;
+        background: var(--surface-soft);
+        font-family: var(--font-hand);
+        font-size: 13px;
+        font-weight: 700;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        margin-top: 4px;
+      }
+      .shop-locked-box {
+        grid-column: 1 / -1;
+        text-align: center;
+        padding: 20px 14px;
+        border: 2.2px dashed var(--ink);
+        border-radius: 18px;
+        background: var(--surface-soft);
+        font-family: var(--font-hand);
+      }
+      [data-theme="electric-tundra"] .shop-locked-box {
+        border-color: #00FFFF;
+      }
+      .streak-progress-bar {
+        width: 100%;
+        height: 11px;
+        border-radius: 99px;
+        border: 2px solid var(--ink);
+        background: var(--surface);
+        overflow: hidden;
+        margin: 8px 0 4px;
+      }
+      [data-theme="electric-tundra"] .streak-progress-bar {
+        border-color: #00FFFF;
+      }
+      .streak-progress-fill {
+        height: 100%;
+        background: linear-gradient(90deg, var(--accent-1), var(--accent-3));
+        transition: width 0.35s ease;
+      }
+      .item-tag-mini {
+        font-size: 10.5px;
+        font-family: var(--font-hand);
+        font-weight: 700;
+        padding: 1px 7px;
+        border-radius: 8px;
+        border: 1.3px solid var(--ink);
+        background: var(--surface);
+        color: var(--ink);
+      }
+    `;
+    document.head.appendChild(addonCss);
+  }
 
   /* -------------------------------------------------
      2. DỮ LIỆU TỦ ĐỒ MỚI (THỎ LOLITA & 12 BỘ HẢI CẨU)
      ------------------------------------------------- */
-  // 6 bộ Lolita siêu cấp mở khóa ở chuỗi 15 ngày cho Bé Thỏ
   const BUNNY_LOLITA_ITEMS = [
     { id: 'lolita-bonnet', name: 'Mũ Bonnet Ren Hồng', price: 45, icon: '🎀', tag: 'Sweet Lolita' },
     { id: 'lolita-maid', name: 'Băng Đô Ren Tiểu Thư', price: 55, icon: '🧁', tag: 'Maid Cute' },
@@ -160,7 +190,6 @@
     { id: 'lolita-tiara', name: 'Công Chúa Ngọc Trai', price: 95, icon: '💎', tag: 'Princess' }
   ];
 
-  // 12 bộ đồ riêng cho Bé Hải Cẩu Múp (mở khóa ở chuỗi 7 ngày)
   const SEAL_ITEMS = [
     { id: 'seal-none', name: 'Múp Míp Nguyên Bản', price: 0, icon: '🦭', vibe: 'cute', tag: 'Đáng yêu' },
     { id: 'seal-bow', name: 'Nơ Hồng Tiểu Thư', price: 25, icon: '🎀', vibe: 'cute', tag: 'Đáng yêu' },
@@ -178,7 +207,6 @@
     { id: 'seal-box', name: 'Hải Cẩu Thùng Carton', price: 60, icon: '📦', vibe: 'meme', tag: 'Bẩn bựa' }
   ];
 
-  // Lời thoại riêng của Bé Hải Cẩu (cả 2 chế độ Chữa lành & Mỏ hỗn)
   const SEAL_DIALOGUES = {
     soft: {
       poke: [
@@ -212,11 +240,20 @@
      ------------------------------------------------- */
   function ensureAddonState() {
     if (!Array.isArray(state.planLogDates)) state.planLogDates = [];
-    if (typeof state.maxStreak !== 'number') state.maxStreak = 0;
-    if (typeof state.testStreakBonus !== 'number') state.testStreakBonus = 0;
+    if (typeof state.maxStreak !== 'number' || Number.isNaN(state.maxStreak)) state.maxStreak = 0;
+    if (typeof state.testStreakBonus !== 'number' || Number.isNaN(state.testStreakBonus)) state.testStreakBonus = 0;
     if (!state.activeMascot) state.activeMascot = 'bunny';
     if (!Array.isArray(state.sealOwned)) state.sealOwned = ['seal-none'];
     if (!state.sealEquipped) state.sealEquipped = 'seal-none';
+    if (!Array.isArray(state.ownedAccessories)) state.ownedAccessories = ['none'];
+    if (typeof state.coins !== 'number' || Number.isNaN(state.coins)) state.coins = 0;
+  }
+
+  function parseDateKeyToNoon(key) {
+    if (typeof key !== 'string') return null;
+    const m = key.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
+    if (!m) return null;
+    return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), 12, 0, 0, 0);
   }
 
   function computeRealStreak() {
@@ -225,21 +262,45 @@
     if (dateSet.size === 0) return 0;
 
     const now = new Date();
-    const todayStr = formatDateKey(now);
+    now.setHours(12, 0, 0, 0);
+    const todayStr = safeFormatDateKey(now);
+
     const yest = new Date(now);
     yest.setDate(yest.getDate() - 1);
-    const yestStr = formatDateKey(yest);
+    const yestStr = safeFormatDateKey(yest);
 
-    // Nếu hôm nay đã lên lịch thì đếm lùi từ hôm nay; chưa thì đếm từ hôm qua để không bị đứt chuỗi oan
     let cursor = dateSet.has(todayStr) ? new Date(now) : (dateSet.has(yestStr) ? yest : null);
     if (!cursor) return 0;
 
     let count = 0;
-    while (dateSet.has(formatDateKey(cursor))) {
+    while (dateSet.has(safeFormatDateKey(cursor))) {
       count++;
       cursor.setDate(cursor.getDate() - 1);
     }
     return count;
+  }
+
+  function computeRealBestStreak() {
+    ensureAddonState();
+    const uniqueDates = Array.from(new Set(state.planLogDates))
+      .map(parseDateKeyToNoon)
+      .filter(Boolean)
+      .sort((a, b) => a - b);
+
+    if (uniqueDates.length === 0) return computeRealStreak();
+
+    let best = 1;
+    let run = 1;
+    for (let i = 1; i < uniqueDates.length; i++) {
+      const diffDays = Math.round((uniqueDates[i] - uniqueDates[i - 1]) / 86400000);
+      if (diffDays === 1) {
+        run++;
+        if (run > best) best = run;
+      } else if (diffDays > 1) {
+        run = 1;
+      }
+    }
+    return Math.max(best, computeRealStreak());
   }
 
   function getCurrentStreak() {
@@ -263,28 +324,28 @@
   function recordPlanningToday() {
     ensureAddonState();
     const prevBest = getBestStreak();
-    const todayStr = formatDateKey(new Date());
+    const todayStr = safeFormatDateKey(new Date());
 
     if (!state.planLogDates.includes(todayStr)) {
       state.planLogDates.push(todayStr);
     }
 
     const newBest = getBestStreak();
-    saveState();
+    safeSave();
     checkUnlockCelebration(prevBest, newBest);
   }
 
   function checkUnlockCelebration(prevBest, newBest) {
     if (prevBest < 7 && newBest >= 7) {
-      playSound('boss');
-      spawnDoodleBurst(window.innerWidth / 2, window.innerHeight / 3, true);
-      showToast('🎉 CHUỖI 7 NGÀY! Đã mở khóa Bé Hải Cẩu Múp & 12 bộ đồ!');
-      setMascotSpeech('Ụt ịt! Bạn giữ chuỗi 7 ngày đỉnh quá, Bé Hải Cẩu đã nhập hội! 🦭✨');
+      safeSound('boss');
+      safeBurst(window.innerWidth / 2, window.innerHeight / 3, true);
+      safeToast('🎉 CHUỖI 7 NGÀY! Đã mở khóa Bé Hải Cẩu Múp & 12 bộ đồ!');
+      safeSpeech('Ụt ịt! Bạn giữ chuỗi 7 ngày đỉnh quá, Bé Hải Cẩu đã nhập hội! 🦭✨');
     } else if (prevBest < 15 && newBest >= 15) {
-      playSound('boss');
-      spawnDoodleBurst(window.innerWidth / 2, window.innerHeight / 3, true);
-      showToast('🎀 CHUỖI 15 NGÀY! Mở khóa BST Lolita Siêu Cấp cho Bé Thỏ!');
-      setMascotSpeech('15 ngày liên tục luôn!! Mở ngay Tủ Thỏ thử mấy bộ Lolita siêu cấp nha 🎀✨');
+      safeSound('boss');
+      safeBurst(window.innerWidth / 2, window.innerHeight / 3, true);
+      safeToast('🎀 CHUỖI 15 NGÀY! Mở khóa BST Lolita Siêu Cấp cho Bé Thỏ!');
+      safeSpeech('15 ngày liên tục luôn!! Mở ngay Tủ Thỏ thử mấy bộ Lolita siêu cấp nha 🎀✨');
     }
   }
 
@@ -441,7 +502,7 @@
           <rect x="20" y="61" width="60" height="27" rx="3" fill="#D9A066" stroke="#221A26" stroke-width="2.6"/>
           <polygon points="20,61 12,54 36,54 44,61" fill="#E6B88A" stroke="#221A26" stroke-width="2.2"/>
           <polygon points="80,61 88,54 64,54 56,61" fill="#E6B88A" stroke="#221A26" stroke-width="2.2"/>
-          <text x="50" y="79" text-anchor="middle" font-family="Mali" font-weight="700" font-size="12" fill="#221A26">ĐÓI 🐟</text>`;
+          <text x="50" y="79" text-anchor="middle" font-family="var(--font-hand), Mali, sans-serif" font-weight="700" font-size="12" fill="#221A26">ĐÓI 🐟</text>`;
       default:
         return '';
     }
@@ -487,26 +548,21 @@
         <path d="M59 47 Q63 50 67 47" stroke="#221A26" stroke-width="2.5" fill="none" stroke-linecap="round"/>
         <ellipse cx="50" cy="51" rx="3.6" ry="2.2" fill="#221A26"/>
         <circle cx="50" cy="57" r="2.6" fill="#FE7BBF" stroke="#221A26" stroke-width="1.7"/>
-        <text x="72" y="30" font-family="Mali" font-weight="700" font-size="13" fill="var(--accent-1)">zZ</text>`;
+        <text x="72" y="30" font-family="var(--font-hand), Mali, sans-serif" font-weight="700" font-size="13" fill="var(--accent-1, #EC2B7A)">zZ</text>`;
     }
 
     const outfitSvg = getSealOutfitSvg(state.sealEquipped);
 
     return `
       <svg class="bunny-svg" id="bunnySvgEl" viewBox="0 0 100 100" fill="none">
-        <!-- Hào quang pop-art -->
         <path d="M50 26 C70 26 78 44 78 60 C87 58 92 66 86 73 C81 79 75 84 50 84 C26 84 18 72 21 56 C24 38 32 26 50 26 Z"
-              fill="none" stroke="var(--bunny-aura)" stroke-width="8" stroke-linejoin="round" opacity="0.58"/>
-        <!-- Đuôi vẫy phía sau -->
+              fill="none" stroke="var(--bunny-aura, #FE7BBF)" stroke-width="8" stroke-linejoin="round" opacity="0.58"/>
         <path d="M75 68 C87 60 93 67 87 74 C92 79 84 85 73 79 Z"
-              fill="#E8F6FF" stroke="var(--bunny-outline)" stroke-width="2.8" stroke-linejoin="round"/>
-        <!-- Thân Hải Cẩu Múp Míp -->
+              fill="#E8F6FF" stroke="var(--bunny-outline, #221A26)" stroke-width="2.8" stroke-linejoin="round"/>
         <path d="M50 26 C69 26 78 43 78 61 C78 78 67 85 49 85 C30 85 19 76 20 59 C21 41 31 26 50 26 Z"
-              fill="#F2F9FF" stroke="var(--bunny-outline)" stroke-width="3.2" stroke-linejoin="round"/>
-        <!-- Hai vây mũm mĩm -->
-        <path d="M23 64 C14 68 16 76 28 74" fill="#E8F6FF" stroke="var(--bunny-outline)" stroke-width="2.6" stroke-linecap="round"/>
-        <path d="M64 68 C71 72 70 78 60 76" fill="#E8F6FF" stroke="var(--bunny-outline)" stroke-width="2.6" stroke-linecap="round"/>
-        <!-- Râu bé xíu 2 bên má -->
+              fill="#F2F9FF" stroke="var(--bunny-outline, #221A26)" stroke-width="3.2" stroke-linejoin="round"/>
+        <path d="M23 64 C14 68 16 76 28 74" fill="#E8F6FF" stroke="var(--bunny-outline, #221A26)" stroke-width="2.6" stroke-linecap="round"/>
+        <path d="M64 68 C71 72 70 78 60 76" fill="#E8F6FF" stroke="var(--bunny-outline, #221A26)" stroke-width="2.6" stroke-linecap="round"/>
         <path d="M25 51 L31 52 M25 56 L31 55" stroke="#221A26" stroke-width="1.8" stroke-linecap="round"/>
         <path d="M75 51 L69 52 M75 56 L69 55" stroke="#221A26" stroke-width="1.8" stroke-linecap="round"/>
         ${face}
@@ -523,10 +579,14 @@
 
   function detectMood(forcedMood) {
     if (forcedMood) return forcedMood;
-    const tasksToday = state.tasks.filter(t => t.date === selectedDate);
+    const tasks = Array.isArray(state.tasks) ? state.tasks : [];
+    const curDate = (typeof selectedDate !== 'undefined' && selectedDate)
+      ? selectedDate
+      : safeFormatDateKey(new Date());
+    const tasksToday = tasks.filter(t => t.date === curDate);
     const pendingToday = tasksToday.filter(t => !t.done);
-    const hasSulkTask = state.tasks.some(t => !t.done && (t.postponed || 0) >= 3);
-    const energy = state.energyByDate[selectedDate] ?? 3;
+    const hasSulkTask = tasks.some(t => !t.done && (t.postponed || 0) >= 3);
+    const energy = (state.energyByDate && state.energyByDate[curDate]) ?? 3;
 
     if (hasSulkTask) return 'sulk';
     if (energy === 1 && pendingToday.length > 3) return 'sweat';
@@ -538,17 +598,19 @@
   window.renderBunnyMascot = function (forcedMood = null) {
     ensureAddonState();
     const mood = detectMood(forcedMood);
+    const host = document.getElementById('bunnySvgHost');
 
-    if (state.activeMascot === 'seal' && isSealUnlocked()) {
-      document.getElementById('bunnySvgHost').innerHTML = renderSealSvg(mood);
-    } else {
+    if (typeof origRenderBunnyMascot === 'function') {
       origRenderBunnyMascot(forcedMood);
-      // Nếu Bé Thỏ đang mặc bộ Lolita mới -> vẽ thêm lớp SVG Lolita lên trên
-      const lolitaSvg = getBunnyLolitaSvg(state.equippedAccessory);
-      if (lolitaSvg) {
-        const svgEl = document.getElementById('bunnySvgEl');
-        if (svgEl) {
-          svgEl.insertAdjacentHTML('beforeend', lolitaSvg);
+    }
+
+    if (host) {
+      if (state.activeMascot === 'seal' && isSealUnlocked()) {
+        host.innerHTML = renderSealSvg(mood);
+      } else {
+        const lolitaSvg = getBunnyLolitaSvg(state.equippedAccessory);
+        if (lolitaSvg && /<\/svg>/i.test(host.innerHTML)) {
+          host.innerHTML = host.innerHTML.replace(/<\/svg>\s*$/i, `${lolitaSvg}</svg>`);
         }
       }
     }
@@ -573,10 +635,10 @@
 
     bar.innerHTML = `
       <div style="display:flex; gap:6px; align-items:center;">
-        <button class="mascot-pill-btn ${state.activeMascot === 'bunny' ? 'active' : ''}" id="swBunny">
+        <button type="button" class="mascot-pill-btn ${state.activeMascot === 'bunny' ? 'active' : ''}" id="swBunny">
           🐰 Bé Thỏ
         </button>
-        <button class="mascot-pill-btn ${state.activeMascot === 'seal' ? 'active' : ''} ${sealOpen ? '' : 'locked'}" id="swSeal">
+        <button type="button" class="mascot-pill-btn ${state.activeMascot === 'seal' ? 'active' : ''} ${sealOpen ? '' : 'locked'}" id="swSeal">
           ${sealOpen ? '🦭 Hải Cẩu' : `🔒 Hải Cẩu (${Math.min(best, 7)}/7 ngày)`}
         </button>
       </div>
@@ -587,42 +649,44 @@
 
     bar.querySelector('#swBunny').addEventListener('click', () => {
       state.activeMascot = 'bunny';
-      playSound('tap');
-      saveState();
+      safeSound('tap');
+      safeSave();
       window.renderBunnyMascot('happy');
-      setMascotSpeech('Bé Thỏ quay lại trực ban rồi nè! 🐰✨');
+      safeSpeech('Bé Thỏ quay lại trực ban rồi nè! 🐰✨');
     });
 
     bar.querySelector('#swSeal').addEventListener('click', () => {
       if (!sealOpen) {
-        showToast(`Lên lịch liên tục 7 ngày để mở Bé Hải Cẩu nha! (Hiện tại: ${curStreak}/7)`);
+        safeToast(`Lên lịch liên tục 7 ngày để mở Bé Hải Cẩu nha! (Hiện tại: ${curStreak}/7)`);
         return;
       }
       state.activeMascot = 'seal';
-      playSound('check');
-      saveState();
+      safeSound('check');
+      safeSave();
       window.renderBunnyMascot('happy');
-      setMascotSpeech('Ụt ịt! Bé Hải Cẩu múp míp sẵn sàng quẩy plan cùng bạn! 🦭✨');
+      safeSpeech('Ụt ịt! Bé Hải Cẩu múp míp sẵn sàng quẩy plan cùng bạn! 🦭✨');
     });
   }
 
-  // Thêm huy hiệu Chuỗi ngày (🔥 X ngày) lên thanh RPG
   window.renderStatsAndTheme = function () {
     ensureAddonState();
-    origRenderStatsAndTheme();
+    if (typeof origRenderStatsAndTheme === 'function') {
+      origRenderStatsAndTheme();
+    }
 
     const pillsWrap = document.querySelector('.rpg-pills');
     if (pillsWrap) {
       let streakPill = document.getElementById('streakPill');
       if (!streakPill) {
         streakPill = document.createElement('button');
+        streakPill.type = 'button';
         streakPill.id = 'streakPill';
         streakPill.className = 'stat-badge streak-badge';
         streakPill.title = 'Chuỗi ngày tự lên lịch';
         streakPill.addEventListener('click', () => {
           activeShopTab = isSealUnlocked() ? 'seal' : 'bunny';
           window.renderShop();
-          openModal('shopModal');
+          safeOpenModal('shopModal');
         });
         pillsWrap.prepend(streakPill);
       }
@@ -630,7 +694,6 @@
     }
   };
 
-  // Nâng cấp Tủ đồ thành 2 Tab: Tủ Bé Thỏ (+ Lolita 15 ngày) & Tủ Hải Cẩu (7 ngày - 12 bộ)
   window.renderShop = function () {
     ensureAddonState();
     const modalSheet = document.querySelector('#shopModal .modal-sheet');
@@ -638,9 +701,10 @@
     const titleEl = document.querySelector('#shopModal .modal-title');
     if (!modalSheet || !grid) return;
 
-    titleEl.innerHTML = `🎀 Tủ đồ Linh vật (<span id="shopCoins">${state.coins}</span> xu)`;
+    if (titleEl) {
+      titleEl.innerHTML = `🎀 Tủ đồ Linh vật (<span id="shopCoins">${state.coins}</span> xu)`;
+    }
 
-    // Tạo thanh Tab 2 linh vật nếu chưa có
     let tabBar = document.getElementById('addonShopTabs');
     if (!tabBar) {
       tabBar = document.createElement('div');
@@ -654,10 +718,10 @@
     const lolitaOpen = isLolitaUnlocked();
 
     tabBar.innerHTML = `
-      <button class="sketch-btn shop-tab-btn ${activeShopTab === 'bunny' ? 'active' : ''}" data-tab="bunny">
+      <button type="button" class="sketch-btn shop-tab-btn ${activeShopTab === 'bunny' ? 'active' : ''}" data-tab="bunny">
         🐰 Bé Thỏ
       </button>
-      <button class="sketch-btn shop-tab-btn ${activeShopTab === 'seal' ? 'active' : ''}" data-tab="seal">
+      <button type="button" class="sketch-btn shop-tab-btn ${activeShopTab === 'seal' ? 'active' : ''}" data-tab="seal">
         ${sealOpen ? '🦭 Hải Cẩu (12 bộ)' : `🔒 Hải Cẩu (${Math.min(best, 7)}/7)`}
       </button>
     `;
@@ -665,12 +729,11 @@
     tabBar.querySelectorAll('button').forEach(btn => {
       btn.addEventListener('click', () => {
         activeShopTab = btn.dataset.tab;
-        playSound('tap');
+        safeSound('tap');
         window.renderShop();
       });
     });
 
-    // Thanh lọc thể loại riêng cho Hải Cẩu
     let filterBar = document.getElementById('addonSealFilters');
     if (!filterBar) {
       filterBar = document.createElement('div');
@@ -685,8 +748,8 @@
     if (activeShopTab === 'bunny') {
       filterBar.style.display = 'none';
 
-      // 1a. Đồ cơ bản của Bé Thỏ (từ file gốc)
-      SHOP_ITEMS.forEach(item => {
+      const baseShopItems = (typeof SHOP_ITEMS !== 'undefined' && Array.isArray(SHOP_ITEMS)) ? SHOP_ITEMS : [];
+      baseShopItems.forEach(item => {
         grid.appendChild(createShopCard(item, {
           owned: state.ownedAccessories.includes(item.id),
           equipped: state.equippedAccessory === item.id,
@@ -694,7 +757,6 @@
         }));
       });
 
-      // 1b. Khung BST Lolita mở ở chuỗi 15 ngày
       const banner = document.createElement('div');
       banner.className = 'shop-section-banner';
       banner.innerHTML = `
@@ -751,13 +813,13 @@
       { id: 'meme', label: '🤡 Bẩn bựa' }
     ];
     filterBar.innerHTML = filters.map(f => `
-      <button class="shop-filter-chip ${activeSealFilter === f.id ? 'active' : ''}" data-f="${f.id}">${f.label}</button>
+      <button type="button" class="shop-filter-chip ${activeSealFilter === f.id ? 'active' : ''}" data-f="${f.id}">${f.label}</button>
     `).join('');
 
     filterBar.querySelectorAll('button').forEach(btn => {
       btn.addEventListener('click', () => {
         activeSealFilter = btn.dataset.f;
-        playSound('tap');
+        safeSound('tap');
         window.renderShop();
       });
     });
@@ -782,7 +844,7 @@
       <div style="font-size:28px;">${item.icon}</div>
       ${item.tag ? `<span class="item-tag-mini">${item.tag}</span>` : ''}
       <div style="font-family:var(--font-hand); font-weight:700; font-size:13px; line-height:1.25;">${item.name}</div>
-      <button class="sketch-btn ${equipped ? '' : (owned ? 'secondary' : 'primary')}" style="width:100%; font-size:12px;">
+      <button type="button" class="sketch-btn ${equipped ? '' : (owned ? 'secondary' : 'primary')}" style="width:100%; font-size:12px;">
         ${equipped ? '✓ Đang mặc' : (owned ? 'Mặc ngay' : `Mua (${item.price} xu)`)}
       </button>
     `;
@@ -795,24 +857,24 @@
     if (owned) {
       state.activeMascot = 'bunny';
       state.equippedAccessory = item.id;
-      playSound('check');
-      saveState();
+      safeSound('check');
+      safeSave();
       window.renderShop();
       window.renderBunnyMascot('happy');
-      showToast(`Bé Thỏ đã diện: ${item.name}!`);
+      safeToast(`Bé Thỏ đã diện: ${item.name}!`);
     } else if (state.coins >= item.price) {
       state.coins -= item.price;
       state.ownedAccessories.push(item.id);
       state.activeMascot = 'bunny';
       state.equippedAccessory = item.id;
-      playSound('boss');
-      spawnDoodleBurst(window.innerWidth / 2, window.innerHeight / 2, true);
-      saveState();
+      safeSound('boss');
+      safeBurst(window.innerWidth / 2, window.innerHeight / 2, true);
+      safeSave();
       window.renderAll();
       window.renderShop();
-      showToast(`Chốt đơn ${item.name} cho Bé Thỏ!`);
+      safeToast(`Chốt đơn ${item.name} cho Bé Thỏ!`);
     } else {
-      showToast(`Thiếu ${item.price - state.coins} xu rồi, chạy thêm plan nha!`);
+      safeToast(`Thiếu ${item.price - state.coins} xu rồi, chạy thêm plan nha!`);
     }
   }
 
@@ -821,60 +883,96 @@
     if (owned) {
       state.activeMascot = 'seal';
       state.sealEquipped = item.id;
-      playSound('check');
-      saveState();
+      safeSound('check');
+      safeSave();
       window.renderShop();
       window.renderBunnyMascot('happy');
-      showToast(`Bé Hải Cẩu đã lên đồ: ${item.name}!`);
+      safeToast(`Bé Hải Cẩu đã lên đồ: ${item.name}!`);
     } else if (state.coins >= item.price) {
       state.coins -= item.price;
       state.sealOwned.push(item.id);
       state.activeMascot = 'seal';
       state.sealEquipped = item.id;
-      playSound('boss');
-      spawnDoodleBurst(window.innerWidth / 2, window.innerHeight / 2, true);
-      saveState();
+      safeSound('boss');
+      safeBurst(window.innerWidth / 2, window.innerHeight / 2, true);
+      safeSave();
       window.renderAll();
       window.renderShop();
-      showToast(`Bé Hải Cẩu quẩy ngay bộ ${item.name}! 🦭`);
+      safeToast(`Bé Hải Cẩu quẩy ngay bộ ${item.name}! 🦭`);
     } else {
-      showToast(`Thiếu ${item.price - state.coins} xu nữa mới rước được bộ này!`);
+      safeToast(`Thiếu ${item.price - state.coins} xu nữa mới rước được bộ này!`);
     }
   }
 
+  let prevDoneCount = Array.isArray(state.tasks) ? state.tasks.filter(t => t.done).length : 0;
+
   window.renderAll = function () {
     ensureAddonState();
-    origRenderAll();
+    if (typeof origRenderAll === 'function') {
+      origRenderAll();
+    }
+    const curDoneCount = Array.isArray(state.tasks) ? state.tasks.filter(t => t.done).length : 0;
+    if (curDoneCount > prevDoneCount && state.activeMascot === 'seal' && isSealUnlocked()) {
+      const persona = state.persona || 'soft';
+      const doneLines = SEAL_DIALOGUES[persona]?.done || SEAL_DIALOGUES.soft.done;
+      safeSpeech(safePick(doneLines));
+    }
+    prevDoneCount = curDoneCount;
   };
 
   /* -------------------------------------------------
      7. GẮN HOOK SỰ KIỆN LÊN LỊCH, CHỌT HẢI CẨU & TEST
      ------------------------------------------------- */
-  // Mỗi lần thêm lịch mới -> tự động tính chuỗi ngày hôm nay
   const formEl = document.getElementById('taskForm');
   if (formEl) {
+    let taskCountBeforeSubmit = 0;
     formEl.addEventListener('submit', () => {
-      recordPlanningToday();
-      window.renderStatsAndTheme();
-      renderMascotSwitcherBar();
-    });
-  }
+      taskCountBeforeSubmit = Array.isArray(state.tasks) ? state.tasks.length : 0;
+    }, true);
 
-  // Chọt linh vật: nếu đang bật Hải Cẩu thì nói thoại riêng của Hải Cẩu
-  const stageEl = document.getElementById('bunnyStage');
-  if (stageEl) {
-    stageEl.addEventListener('click', () => {
-      if (state.activeMascot === 'seal' && isSealUnlocked()) {
-        const list = SEAL_DIALOGUES[state.persona]?.poke || SEAL_DIALOGUES.soft.poke;
-        setMascotSpeech(pickRandom(list));
+    formEl.addEventListener('submit', () => {
+      const currentCount = Array.isArray(state.tasks) ? state.tasks.length : 0;
+      if (currentCount > taskCountBeforeSubmit) {
+        recordPlanningToday();
+        window.renderStatsAndTheme();
+        renderMascotSwitcherBar();
       }
     });
   }
 
-  // Thêm mục Test chuỗi ngày gọn gàng trong Cài đặt (⚙️) để bạn xem thử trước khi đủ 15 ngày thật
+  const stageEl = document.getElementById('bunnyStage');
+  if (stageEl) {
+    stageEl.addEventListener('click', () => {
+      if (state.activeMascot === 'seal' && isSealUnlocked()) {
+        const persona = state.persona || 'soft';
+        const list = SEAL_DIALOGUES[persona]?.poke || SEAL_DIALOGUES.soft.poke;
+        safeSpeech(safePick(list));
+      }
+    });
+  }
+
+  // Phòng trường hợp nút mở Tủ đồ trong index.html giữ tham chiếu renderShop cũ
+  const shopModalEl = document.getElementById('shopModal');
+  if (shopModalEl && typeof MutationObserver !== 'undefined') {
+    let wasShopOpen = false;
+    const shopObs = new MutationObserver(() => {
+      const isOpen = shopModalEl.classList.contains('open') ||
+        shopModalEl.classList.contains('show') ||
+        shopModalEl.classList.contains('active') ||
+        shopModalEl.style.display === 'flex' ||
+        shopModalEl.style.display === 'block';
+      if (isOpen && !wasShopOpen) {
+        window.renderShop();
+      }
+      wasShopOpen = isOpen;
+    });
+    shopObs.observe(shopModalEl, { attributes: true, attributeFilter: ['class', 'style'] });
+  }
+
   const settingsSheet = document.querySelector('#settingsModal .modal-sheet');
-  if (settingsSheet) {
+  if (settingsSheet && !document.getElementById('addonDevStreakBox')) {
     const devBox = document.createElement('div');
+    devBox.id = 'addonDevStreakBox';
     devBox.style.cssText = 'margin-top:14px; padding-top:12px; border-top:2px dashed var(--dot-color);';
     devBox.innerHTML = `
       <div style="font-family:var(--font-hand); font-weight:700; font-size:13.5px; margin-bottom:8px;">
@@ -892,33 +990,38 @@
       const prev = getBestStreak();
       state.testStreakBonus = (state.testStreakBonus || 0) + 1;
       const nowBest = getBestStreak();
-      saveState();
+      safeSave();
       window.renderAll();
       checkUnlockCelebration(prev, nowBest);
       if (nowBest !== 7 && nowBest !== 15) {
-        showToast(`Chuỗi hiện tại: ${getCurrentStreak()} ngày 🔥`);
+        safeToast(`Chuỗi hiện tại: ${getCurrentStreak()} ngày 🔥`);
       }
     });
 
     devBox.querySelector('#btnTestAddCoins').addEventListener('click', () => {
       state.coins += 100;
-      playSound('check');
-      saveState();
+      safeSound('check');
+      safeSave();
       window.renderAll();
-      showToast('+100 xu để thử đồ Hải Cẩu & Lolita!');
+      safeToast('+100 xu để thử đồ Hải Cẩu & Lolita!');
     });
 
     devBox.querySelector('#btnTestStreakReset').addEventListener('click', () => {
       state.testStreakBonus = 0;
-      state.maxStreak = computeRealStreak();
+      state.maxStreak = computeRealBestStreak();
       if (!isSealUnlocked()) state.activeMascot = 'bunny';
-      saveState();
+      const isWearingLolita = BUNNY_LOLITA_ITEMS.some(i => i.id === state.equippedAccessory);
+      if (!isLolitaUnlocked() && isWearingLolita) {
+        state.equippedAccessory = 'none';
+      }
+      safeSave();
       window.renderAll();
-      showToast(`Đã trả về chuỗi thật (${getCurrentStreak()} ngày).`);
+      safeToast(`Đã trả về chuỗi thật (${getCurrentStreak()} ngày).`);
     });
   }
 
   // Khởi chạy hiển thị add-on ngay khi reload trang
   ensureAddonState();
+  activeShopTab = (state.activeMascot === 'seal' && isSealUnlocked()) ? 'seal' : 'bunny';
   window.renderAll();
 })();
