@@ -1,0 +1,2411 @@
+<!DOCTYPE html>
+<html lang="vi" data-theme="neon-petal">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="InkDay" />
+  <meta name="theme-color" content="#EC2B7A" id="metaThemeColor" />
+  <title>InkDay — Lịch Vẽ Tay & Bé Thỏ Múp</title>
+
+  <!-- Giữ nguyên toàn bộ bộ font chuẩn tiếng Việt -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:ital,wght@0,400;0,500;0,600;0,700;1,400&family=Mali:wght@500;600;700&family=Patrick+Hand&family=Quicksand:wght@500;600;700&display=swap" rel="stylesheet" />
+
+  <style>
+    /* =========================================
+       1. HỆ THỐNG 4 THEME (TRÁI -> PHẢI)
+       ========================================= */
+    :root {
+      --font-hand: 'Mali', 'Patrick Hand', cursive;
+      --font-body: 'Be Vietnam Pro', 'Quicksand', sans-serif;
+      --radius-wobbly: 255px 15px 225px 15px / 15px 225px 15px 255px;
+      --radius-pill: 18px 24px 20px 26px / 22px 18px 26px 20px;
+      --radius-card: 22px 16px 24px 18px / 18px 24px 16px 22px;
+      --transition: 0.22s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    /* THEME 1 (Ảnh 1): NEON PETAL — #EC2B7A, #FE7BBF, #CEFF32 */
+    [data-theme="neon-petal"] {
+      --bg-gradient: radial-gradient(circle at 15% 10%, #EC2B7A 0%, #FE7BBF 44%, #CEFF32 100%);
+      --dot-color: rgba(35, 25, 42, 0.14);
+      --surface: #FFFDF8;
+      --surface-soft: #FFF2F8;
+      --ink: #221A26;
+      --ink-muted: #6E5D75;
+      --accent-1: #EC2B7A;
+      --accent-2: #FE7BBF;
+      --accent-3: #CEFF32;
+      --accent-4: #FF9FD2;
+      --highlight-done: #CEFF32;
+      --circle-today: #EC2B7A;
+      --shadow-color: #221A26;
+      --btn-text: #FFFFFF;
+      --badge-text: #221A26;
+      --bunny-outline: #221A26;
+      --bunny-aura: #FE7BBF;
+      --nav-bg: rgba(255, 253, 248, 0.94);
+    }
+
+    /* THEME 2 (Ảnh 2): ELECTRIC TUNDRA — #050A30, #0000FF, #00FFFF */
+    [data-theme="electric-tundra"] {
+      --bg-gradient: radial-gradient(circle at 80% 15%, #0000FF 0%, #050A30 56%, #003A5C 100%);
+      --dot-color: rgba(0, 255, 255, 0.18);
+      --surface: #0B1242;
+      --surface-soft: #111C5E;
+      --ink: #F2FEFF;
+      --ink-muted: #93C5FD;
+      --accent-1: #00FFFF;
+      --accent-2: #0000FF;
+      --accent-3: #38BDF8;
+      --accent-4: #7C3AED;
+      --highlight-done: rgba(0, 255, 255, 0.28);
+      --circle-today: #00FFFF;
+      --shadow-color: #00FFFF;
+      --btn-text: #050A30;
+      --badge-text: #050A30;
+      --bunny-outline: #00FFFF;
+      --bunny-aura: #0000FF;
+      --nav-bg: rgba(11, 18, 66, 0.94);
+    }
+
+    /* THEME 3 (Ảnh 3): COLORFUL POP — #FE3781, #FF77AD, #EEF660, #00B2D7 */
+    [data-theme="colorful-pop"] {
+      --bg-gradient: linear-gradient(160deg, #FFFDF5 0%, #FFF0F6 45%, #F0FDFF 100%);
+      --dot-color: rgba(254, 55, 129, 0.18);
+      --surface: #FFFFFF;
+      --surface-soft: #FFF7FA;
+      --ink: #221B29;
+      --ink-muted: #685E73;
+      --accent-1: #FE3781;
+      --accent-2: #FF77AD;
+      --accent-3: #EEF660;
+      --accent-4: #00B2D7;
+      --highlight-done: #EEF660;
+      --circle-today: #FE3781;
+      --shadow-color: #00B2D7;
+      --btn-text: #FFFFFF;
+      --badge-text: #221B29;
+      --bunny-outline: #FE3781;
+      --bunny-aura: #EEF660;
+      --nav-bg: rgba(255, 255, 255, 0.95);
+    }
+
+    /* THEME 4 (Bonus bản gốc): INKDAY CREAM */
+    [data-theme="ink-cream"] {
+      --bg-gradient: linear-gradient(180deg, #FFFBF2 0%, #FFFBF2 100%);
+      --dot-color: #DCD6C8;
+      --surface: #FFFDF8;
+      --surface-soft: #F7F1E3;
+      --ink: #232129;
+      --ink-muted: #6F6A78;
+      --accent-1: #F9B8C6;
+      --accent-2: #C3DFB5;
+      --accent-3: #FCE79D;
+      --accent-4: #B9DDF5;
+      --highlight-done: #C3DFB5;
+      --circle-today: #F9B8C6;
+      --shadow-color: #232129;
+      --btn-text: #232129;
+      --badge-text: #232129;
+      --bunny-outline: #232129;
+      --bunny-aura: #FCE79D;
+      --nav-bg: rgba(255, 251, 242, 0.95);
+    }
+
+    /* =========================================
+       2. RESET & NỀN GIẤY CHẤM BI + HOA VĂN
+       ========================================= */
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100vh;
+      font-family: var(--font-body);
+      color: var(--ink);
+      background: var(--bg-gradient);
+      background-attachment: fixed;
+      overflow-x: hidden;
+    }
+
+    /* Lớp chấm bi sổ tay đè lên nền theme */
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      background-image: radial-gradient(var(--dot-color) 1.5px, transparent 1.5px);
+      background-size: 20px 20px;
+      z-index: 0;
+    }
+
+    .app-shell {
+      position: relative;
+      z-index: 1;
+      max-width: 480px;
+      min-height: 100vh;
+      margin: 0 auto;
+      padding: calc(14px + env(safe-area-inset-top)) 14px 115px;
+    }
+
+    /* =========================================
+       3. KHUNG NÉT VẼ TAY & HIỆU ỨNG
+       ========================================= */
+    .sketch-card {
+      background: var(--surface);
+      border: 2.5px solid var(--ink);
+      border-radius: var(--radius-card);
+      box-shadow: 4px 4px 0px var(--shadow-color);
+      transition: transform 0.16s ease, box-shadow 0.16s ease;
+    }
+
+    [data-theme="electric-tundra"] .sketch-card {
+      border-color: #00FFFF;
+      box-shadow: 4px 4px 0px rgba(0, 255, 255, 0.45);
+    }
+
+    .sketch-btn {
+      font-family: var(--font-hand);
+      font-weight: 700;
+      border: 2.2px solid var(--ink);
+      border-radius: var(--radius-pill);
+      background: var(--surface);
+      color: var(--ink);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 7px 12px;
+      font-size: 13px;
+      box-shadow: 2.5px 2.5px 0px var(--shadow-color);
+      transition: transform 0.12s ease, box-shadow 0.12s ease;
+      user-select: none;
+    }
+
+    [data-theme="electric-tundra"] .sketch-btn {
+      border-color: #00FFFF;
+      box-shadow: 2.5px 2.5px 0px rgba(0, 255, 255, 0.55);
+    }
+
+    .sketch-btn:active {
+      transform: translate(2px, 2px);
+      box-shadow: 0.5px 0.5px 0px var(--shadow-color);
+    }
+
+    .sketch-btn.primary {
+      background: var(--accent-1);
+      color: var(--btn-text);
+    }
+
+    .sketch-btn.secondary {
+      background: var(--accent-3);
+      color: var(--badge-text);
+    }
+
+    /* =========================================
+       4. TOP BAR & BỘ CHỌN THEME 4 MÀU
+       ========================================= */
+    .top-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    .brand-box {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .brand-title {
+      font-family: var(--font-hand);
+      font-size: 22px;
+      font-weight: 700;
+      letter-spacing: -0.3px;
+      line-height: 1;
+      background: var(--surface);
+      border: 2.2px solid var(--ink);
+      padding: 5px 12px;
+      border-radius: var(--radius-wobbly);
+      box-shadow: 3px 3px 0px var(--shadow-color);
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    [data-theme="electric-tundra"] .brand-title {
+      border-color: #00FFFF;
+      box-shadow: 3px 3px 0px rgba(0, 255, 255, 0.5);
+    }
+
+    .top-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .icon-pill {
+      width: 36px;
+      height: 36px;
+      padding: 0;
+      font-size: 16px;
+      border-radius: 50% 45% 52% 48%;
+    }
+
+    /* Thanh Theme + RPG Stats */
+    .control-strip {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 8px 11px;
+      margin-bottom: 12px;
+      flex-wrap: wrap;
+    }
+
+    .theme-dots {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+
+    .theme-dot {
+      width: 26px;
+      height: 26px;
+      border-radius: 50% 45% 53% 47%;
+      border: 2.2px solid var(--ink);
+      cursor: pointer;
+      position: relative;
+      transition: transform var(--transition);
+      padding: 0;
+    }
+
+    [data-theme="electric-tundra"] .theme-dot {
+      border-color: #00FFFF;
+    }
+
+    .theme-dot.active {
+      transform: scale(1.18) rotate(-8deg);
+      box-shadow: 0 0 0 2.5px var(--surface), 0 0 0 4.5px var(--accent-1);
+    }
+
+    .dot-1 { background: linear-gradient(135deg, #EC2B7A 0%, #FE7BBF 50%, #CEFF32 100%); }
+    .dot-2 { background: linear-gradient(135deg, #050A30 0%, #0000FF 55%, #00FFFF 100%); }
+    .dot-3 { background: conic-gradient(#FE3781 0 90deg, #FF77AD 90deg 180deg, #EEF660 180deg 270deg, #00B2D7 270deg 360deg); }
+    .dot-4 { background: linear-gradient(135deg, #FFFBF2 0%, #F9B8C6 50%, #C3DFB5 100%); }
+
+    .rpg-pills {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .stat-badge {
+      font-family: var(--font-hand);
+      font-size: 12.5px;
+      font-weight: 700;
+      padding: 4px 9px;
+      border-radius: 14px 10px 14px 10px;
+      border: 2px solid var(--ink);
+      background: var(--accent-3);
+      color: var(--badge-text);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    [data-theme="electric-tundra"] .stat-badge {
+      border-color: #00FFFF;
+    }
+
+    /* =========================================
+       5. KHU VỰC MASCOT BÉ THỎ MÚP (HÌNH 4)
+       ========================================= */
+    .mascot-card {
+      padding: 12px 14px;
+      margin-bottom: 14px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .mascot-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .bunny-stage {
+      width: 86px;
+      height: 86px;
+      flex-shrink: 0;
+      position: relative;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: var(--surface-soft);
+      border: 2.2px dashed var(--accent-1);
+      border-radius: 26px 20px 28px 22px;
+      transition: transform 0.2s ease;
+    }
+
+    .bunny-stage:active {
+      transform: scale(0.92) rotate(-4deg);
+    }
+
+    .bunny-svg {
+      width: 78px;
+      height: 78px;
+      animation: floatBunny 3s ease-in-out infinite;
+      filter: drop-shadow(2px 3px 0px rgba(0, 0, 0, 0.14));
+    }
+
+    @keyframes floatBunny {
+      0%, 100% { transform: translateY(0px) rotate(0deg); }
+      50% { transform: translateY(-4px) rotate(1.5deg); }
+    }
+
+    .bunny-bounce {
+      animation: popJump 0.45s cubic-bezier(0.34, 1.56, 0.64, 1) !important;
+    }
+
+    @keyframes popJump {
+      0% { transform: scale(1); }
+      40% { transform: scale(1.2) translateY(-10px) rotate(-6deg); }
+      75% { transform: scale(0.95) translateY(2px) rotate(3deg); }
+      100% { transform: scale(1); }
+    }
+
+    .mascot-content {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .mascot-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      margin-bottom: 5px;
+    }
+
+    .rank-tag {
+      font-family: var(--font-hand);
+      font-size: 11.5px;
+      font-weight: 700;
+      background: var(--accent-2);
+      color: var(--badge-text);
+      padding: 2px 8px;
+      border-radius: 10px;
+      border: 1.5px solid var(--ink);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 155px;
+    }
+
+    [data-theme="electric-tundra"] .rank-tag {
+      color: #FFFFFF;
+      border-color: #00FFFF;
+    }
+
+    /* Nút Chữa lành / Mỏ hỗn */
+    .persona-toggle {
+      font-family: var(--font-hand);
+      font-size: 11.5px;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 12px;
+      border: 1.8px solid var(--ink);
+      background: var(--surface-soft);
+      color: var(--ink);
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    [data-theme="electric-tundra"] .persona-toggle {
+      border-color: #00FFFF;
+    }
+
+    .speech-bubble {
+      font-family: var(--font-hand);
+      font-size: 14px;
+      line-height: 1.35;
+      background: var(--surface-soft);
+      border: 2px solid var(--ink);
+      border-radius: 14px 18px 16px 4px;
+      padding: 8px 10px;
+      position: relative;
+      margin-bottom: 7px;
+    }
+
+    [data-theme="electric-tundra"] .speech-bubble {
+      border-color: #00FFFF;
+    }
+
+    .xp-bar-wrap {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--ink-muted);
+    }
+
+    .xp-track {
+      flex: 1;
+      height: 9px;
+      background: var(--surface-soft);
+      border: 1.8px solid var(--ink);
+      border-radius: 99px;
+      overflow: hidden;
+    }
+
+    [data-theme="electric-tundra"] .xp-track {
+      border-color: #00FFFF;
+    }
+
+    .xp-fill {
+      height: 100%;
+      width: 20%;
+      background: linear-gradient(90deg, var(--accent-1), var(--accent-3));
+      border-radius: 99px;
+      transition: width 0.4s ease;
+    }
+
+    /* =========================================
+       6. LỊCH THÁNG VẼ TAY & CẢM XÚC NGÀY
+       ========================================= */
+    .calendar-card {
+      padding: 14px;
+      margin-bottom: 14px;
+    }
+
+    .cal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 10px;
+    }
+
+    .cal-title {
+      font-family: var(--font-hand);
+      font-size: 20px;
+      font-weight: 700;
+      text-transform: uppercase;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .cal-nav {
+      display: flex;
+      gap: 6px;
+    }
+
+    .cal-nav button {
+      width: 32px;
+      height: 32px;
+      padding: 0;
+      font-size: 15px;
+    }
+
+    .weekdays-row {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      text-align: center;
+      font-family: var(--font-hand);
+      font-size: 12.5px;
+      font-weight: 700;
+      color: var(--ink-muted);
+      margin-bottom: 6px;
+    }
+
+    .cal-grid {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 4px;
+    }
+
+    .cal-cell {
+      aspect-ratio: 1 / 1.08;
+      border-radius: 12px 14px 11px 13px;
+      border: 1.5px solid transparent;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      padding: 4px 2px 3px;
+      cursor: pointer;
+      position: relative;
+      background: transparent;
+      color: var(--ink);
+      transition: transform 0.14s ease, background 0.14s ease;
+    }
+
+    .cal-cell:hover {
+      background: var(--surface-soft);
+    }
+
+    .cal-cell.other-month {
+      opacity: 0.3;
+    }
+
+    .cal-cell.selected {
+      background: var(--surface-soft);
+      border: 2px solid var(--ink);
+      box-shadow: 2px 2px 0px var(--shadow-color);
+      transform: translateY(-1px);
+    }
+
+    [data-theme="electric-tundra"] .cal-cell.selected {
+      border-color: #00FFFF;
+    }
+
+    .cal-day-num {
+      font-family: var(--font-body);
+      font-size: 13px;
+      font-weight: 700;
+      width: 24px;
+      height: 24px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      z-index: 1;
+    }
+
+    /* Vòng tròn khoanh bút sáp cho Hôm nay */
+    .cal-cell.is-today .cal-day-num::after {
+      content: "";
+      position: absolute;
+      inset: -3px -4px;
+      border: 2.8px solid var(--circle-today);
+      border-radius: 56% 44% 52% 48% / 48% 58% 42% 52%;
+      transform: rotate(-8deg);
+      pointer-events: none;
+    }
+
+    .cal-mood-mini {
+      font-size: 13px;
+      line-height: 1;
+      height: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .cal-dots {
+      display: flex;
+      gap: 2.5px;
+      height: 5px;
+      align-items: center;
+    }
+
+    .cal-dot {
+      width: 5px;
+      height: 5px;
+      border-radius: 50%;
+      background: var(--accent-1);
+    }
+
+    .cal-dot.done {
+      background: var(--accent-3);
+      border: 1px solid var(--ink);
+    }
+
+    /* Dải chọn cảm xúc thời tiết cho ngày đang chọn */
+    .mood-bar {
+      margin-top: 10px;
+      padding-top: 10px;
+      border-top: 2px dashed var(--dot-color);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .mood-label {
+      font-family: var(--font-hand);
+      font-size: 12.5px;
+      font-weight: 700;
+      color: var(--ink-muted);
+    }
+
+    .mood-options {
+      display: flex;
+      gap: 5px;
+    }
+
+    .mood-btn {
+      width: 32px;
+      height: 32px;
+      border-radius: 11px;
+      border: 1.8px solid transparent;
+      background: var(--surface-soft);
+      font-size: 16px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform 0.15s ease;
+    }
+
+    .mood-btn.active {
+      border-color: var(--ink);
+      background: var(--accent-3);
+      transform: scale(1.14) rotate(-6deg);
+      box-shadow: 2px 2px 0px var(--shadow-color);
+    }
+
+    [data-theme="electric-tundra"] .mood-btn.active {
+      border-color: #00FFFF;
+    }
+
+    /* =========================================
+       7. KẾ HOẠCH NGÀY + THANH PIN + NÚT CẠN PIN
+       ========================================= */
+    .day-section-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 10px;
+      padding: 0 2px;
+    }
+
+    .day-heading {
+      font-family: var(--font-hand);
+      font-size: 21px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--surface);
+      padding: 4px 12px;
+      border-radius: var(--radius-pill);
+      border: 2.2px solid var(--ink);
+      box-shadow: 3px 3px 0px var(--shadow-color);
+    }
+
+    [data-theme="electric-tundra"] .day-heading {
+      border-color: #00FFFF;
+    }
+
+    /* Thanh Pin Năng Lượng vẽ tay */
+    .energy-bar-card {
+      padding: 10px 12px;
+      margin-bottom: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .battery-wrap {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .battery-shell {
+      display: flex;
+      align-items: center;
+      gap: 3px;
+      padding: 4px;
+      border: 2.4px solid var(--ink);
+      border-radius: 9px 11px 10px 8px;
+      background: var(--surface-soft);
+      position: relative;
+    }
+
+    [data-theme="electric-tundra"] .battery-shell {
+      border-color: #00FFFF;
+    }
+
+    .battery-shell::after {
+      content: "";
+      position: absolute;
+      right: -6px;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 4px;
+      height: 11px;
+      background: var(--ink);
+      border-radius: 0 3px 3px 0;
+    }
+
+    [data-theme="electric-tundra"] .battery-shell::after {
+      background: #00FFFF;
+    }
+
+    .bat-cell {
+      width: 11px;
+      height: 16px;
+      border-radius: 3px;
+      border: 1.5px solid var(--ink);
+      background: transparent;
+      transition: background 0.2s ease, transform 0.2s ease;
+    }
+
+    [data-theme="electric-tundra"] .bat-cell {
+      border-color: #00FFFF;
+    }
+
+    .bat-cell.on-1 { background: #FF5964; }
+    .bat-cell.on-2 { background: #FFD166; }
+    .bat-cell.on-3 { background: #A7F432; }
+
+    .battery-text {
+      font-family: var(--font-hand);
+      font-size: 13px;
+      font-weight: 700;
+    }
+
+    .forgive-btn {
+      font-size: 12px;
+      padding: 6px 10px;
+      background: var(--surface-soft);
+    }
+
+    /* Danh sách Task */
+    .task-list {
+      display: flex;
+      flex-direction: column;
+      gap: 11px;
+    }
+
+    .task-card {
+      padding: 12px 13px;
+      display: flex;
+      align-items: flex-start;
+      gap: 11px;
+      position: relative;
+      animation: slideIn 0.24s ease;
+    }
+
+    @keyframes slideIn {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Ô Checkbox vẽ tay */
+    .task-check {
+      width: 26px;
+      height: 26px;
+      flex-shrink: 0;
+      margin-top: 2px;
+      border: 2.4px solid var(--ink);
+      border-radius: 8px 10px 7px 9px;
+      background: var(--surface-soft);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform 0.16s ease, background 0.16s ease;
+    }
+
+    [data-theme="electric-tundra"] .task-check {
+      border-color: #00FFFF;
+    }
+
+    .task-check:active {
+      transform: scale(0.85) rotate(-8deg);
+    }
+
+    .task-card.done .task-check {
+      background: var(--accent-3);
+    }
+
+    .task-body {
+      flex: 1;
+      min-width: 0;
+    }
+
+    /* Hiệu ứng bút dạ quang quẹt ngang khi hoàn thành */
+    .task-title-wrap {
+      display: inline-block;
+      position: relative;
+      max-width: 100%;
+    }
+
+    .task-title {
+      font-size: 15px;
+      font-weight: 700;
+      line-height: 1.4;
+      word-break: break-word;
+      position: relative;
+      z-index: 1;
+      background-image: linear-gradient(transparent 18%, var(--highlight-done) 18%, var(--highlight-done) 86%, transparent 86%);
+      background-repeat: no-repeat;
+      background-size: 0% 100%;
+      transition: background-size 0.36s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease;
+      padding: 0 3px;
+      border-radius: 4px;
+    }
+
+    .task-card.done .task-title {
+      background-size: 100% 100%;
+      text-decoration: line-through;
+      text-decoration-thickness: 2px;
+      opacity: 0.85;
+    }
+
+    .task-note {
+      font-size: 12.5px;
+      color: var(--ink-muted);
+      margin-top: 3px;
+      line-height: 1.35;
+      white-space: pre-wrap;
+    }
+
+    .task-meta {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 7px;
+    }
+
+    .meta-tag {
+      font-family: var(--font-hand);
+      font-size: 11.5px;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 9px;
+      border: 1.5px solid var(--ink);
+      background: var(--surface-soft);
+      color: var(--ink);
+    }
+
+    [data-theme="electric-tundra"] .meta-tag {
+      border-color: rgba(0, 255, 255, 0.65);
+    }
+
+    .meta-tag.cat-study { background: var(--accent-4); color: var(--badge-text); }
+    .meta-tag.cat-play { background: var(--accent-2); color: var(--badge-text); }
+    .meta-tag.cat-urgent { background: var(--accent-1); color: var(--btn-text); }
+    .meta-tag.cat-life { background: var(--accent-3); color: var(--badge-text); }
+
+    .meta-tag.diff-boss {
+      border-style: dashed;
+    }
+
+    .task-actions {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .mini-act-btn {
+      width: 28px;
+      height: 28px;
+      border-radius: 9px;
+      border: 1.6px solid var(--ink);
+      background: var(--surface-soft);
+      color: var(--ink);
+      font-size: 13px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    [data-theme="electric-tundra"] .mini-act-btn {
+      border-color: rgba(0, 255, 255, 0.7);
+    }
+
+    /* Trạng thái rỗng */
+    .empty-state {
+      text-align: center;
+      padding: 26px 18px;
+      font-family: var(--font-hand);
+    }
+
+    .empty-state p {
+      margin: 8px 0 0;
+      font-size: 15px;
+      color: var(--ink-muted);
+    }
+
+    /* =========================================
+       8. THANH NÚT DƯỚI ĐÁY (VÙNG NGÓN CÁI)
+       ========================================= */
+    .bottom-dock {
+      position: fixed;
+      bottom: calc(12px + env(safe-area-inset-bottom));
+      left: 50%;
+      transform: translateX(-50%);
+      width: calc(100% - 28px);
+      max-width: 452px;
+      background: var(--nav-bg);
+      backdrop-filter: blur(10px);
+      border: 2.5px solid var(--ink);
+      border-radius: 26px 22px 24px 20px;
+      box-shadow: 4px 4px 0px var(--shadow-color);
+      padding: 8px 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      z-index: 40;
+    }
+
+    [data-theme="electric-tundra"] .bottom-dock {
+      border-color: #00FFFF;
+      box-shadow: 0 0 18px rgba(0, 255, 255, 0.28), 3px 3px 0px #00FFFF;
+    }
+
+    .dock-btn {
+      flex: 1;
+      padding: 9px 6px;
+      font-size: 12.5px;
+      box-shadow: none;
+      border-width: 1.8px;
+    }
+
+    .fab-add {
+      flex: 1.45;
+      padding: 11px 14px;
+      font-size: 15px;
+      background: var(--accent-1);
+      color: var(--btn-text);
+      box-shadow: 3px 3px 0px var(--shadow-color);
+      transform: translateY(-2px);
+    }
+
+    /* =========================================
+       9. MODAL (THÊM LỊCH / TỦ ĐỒ THỎ / BACKUP)
+       ========================================= */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 12, 24, 0.58);
+      backdrop-filter: blur(4px);
+      display: none;
+      align-items: flex-end;
+      justify-content: center;
+      z-index: 100;
+      padding: 12px;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+      animation: fadeBg 0.18s ease;
+    }
+
+    @keyframes fadeBg {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+
+    .modal-sheet {
+      width: 100%;
+      max-width: 460px;
+      max-height: 88vh;
+      overflow-y: auto;
+      padding: 18px 16px calc(18px + env(safe-area-inset-bottom));
+      animation: sheetUp 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    @keyframes sheetUp {
+      from { transform: translateY(36px); opacity: 0; }
+      to { transform: translateY(0); opacity: 1; }
+    }
+
+    .modal-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 14px;
+    }
+
+    .modal-title {
+      font-family: var(--font-hand);
+      font-size: 20px;
+      font-weight: 700;
+      margin: 0;
+    }
+
+    .form-group {
+      margin-bottom: 12px;
+    }
+
+    .form-label {
+      display: block;
+      font-family: var(--font-hand);
+      font-size: 13.5px;
+      font-weight: 700;
+      margin-bottom: 5px;
+    }
+
+    .sketch-input, .sketch-textarea {
+      width: 100%;
+      font-family: var(--font-body);
+      font-size: 14.5px;
+      padding: 10px 12px;
+      border: 2.2px solid var(--ink);
+      border-radius: 14px 12px 15px 11px;
+      background: var(--surface-soft);
+      color: var(--ink);
+      outline: none;
+    }
+
+    [data-theme="electric-tundra"] .sketch-input,
+    [data-theme="electric-tundra"] .sketch-textarea {
+      border-color: #00FFFF;
+    }
+
+    .sketch-input:focus, .sketch-textarea:focus {
+      box-shadow: 3px 3px 0px var(--accent-1);
+    }
+
+    .chip-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 7px;
+    }
+
+    .choice-chip {
+      font-family: var(--font-hand);
+      font-size: 12.5px;
+      font-weight: 700;
+      padding: 6px 11px;
+      border-radius: 14px;
+      border: 2px solid var(--ink);
+      background: var(--surface-soft);
+      color: var(--ink);
+      cursor: pointer;
+    }
+
+    [data-theme="electric-tundra"] .choice-chip {
+      border-color: rgba(0, 255, 255, 0.7);
+    }
+
+    .choice-chip.active {
+      background: var(--accent-1);
+      color: var(--btn-text);
+      box-shadow: 2px 2px 0px var(--shadow-color);
+    }
+
+    /* Tủ đồ Sticker / Phụ kiện Bé Thỏ */
+    .shop-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+    }
+
+    .shop-item {
+      padding: 12px;
+      border: 2.2px solid var(--ink);
+      border-radius: 16px 14px 18px 13px;
+      background: var(--surface-soft);
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+    }
+
+    [data-theme="electric-tundra"] .shop-item {
+      border-color: #00FFFF;
+    }
+
+    .shop-item.equipped {
+      background: var(--accent-3);
+      color: var(--badge-text);
+      box-shadow: 3px 3px 0px var(--shadow-color);
+    }
+
+    /* Toast thông báo nổi */
+    .toast {
+      position: fixed;
+      top: calc(16px + env(safe-area-inset-top));
+      left: 50%;
+      transform: translateX(-50%) translateY(-80px);
+      background: var(--surface);
+      color: var(--ink);
+      border: 2.4px solid var(--ink);
+      border-radius: var(--radius-pill);
+      box-shadow: 4px 4px 0px var(--shadow-color);
+      padding: 9px 16px;
+      font-family: var(--font-hand);
+      font-size: 14px;
+      font-weight: 700;
+      z-index: 200;
+      transition: transform 0.28s cubic-bezier(0.34, 1.56, 0.64, 1);
+      max-width: 90vw;
+      text-align: center;
+    }
+
+    [data-theme="electric-tundra"] .toast {
+      border-color: #00FFFF;
+    }
+
+    .toast.show {
+      transform: translateX(-50%) translateY(0);
+    }
+
+    /* Canvas pháo hoa hình vẽ tay */
+    #doodleCanvas {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 150;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="doodleCanvas"></canvas>
+  <div id="toast" class="toast"></div>
+
+  <div class="app-shell">
+    <!-- 1. TOP BAR -->
+    <header class="top-bar">
+      <div class="brand-box">
+        <div class="brand-title">
+          <!-- Sao 4 cánh kiểu hình 4 -->
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+            <path d="M12 2C12.8 8.2 15.8 11.2 22 12C15.8 12.8 12.8 15.8 12 22C11.2 15.8 8.2 12.8 2 12C8.2 11.2 11.2 8.2 12 2Z" fill="var(--accent-1)" stroke="var(--ink)" stroke-width="2" stroke-linejoin="round"/>
+          </svg>
+          InkDay
+        </div>
+      </div>
+
+      <div class="top-actions">
+        <button class="sketch-btn icon-pill" id="btnSound" title="Bật/tắt âm thanh">🔊</button>
+        <button class="sketch-btn icon-pill" id="btnSettings" title="Sao lưu & Cài đặt">⚙️</button>
+      </div>
+    </header>
+
+    <!-- 2. BỘ CHỌN THEME (TRÁI -> PHẢI) + XU & LEVEL -->
+    <section class="sketch-card control-strip">
+      <div class="theme-dots" aria-label="Chọn bảng màu">
+        <button class="theme-dot dot-1 active" data-set-theme="neon-petal" title="1. Neon Petal"></button>
+        <button class="theme-dot dot-2" data-set-theme="electric-tundra" title="2. Electric Tundra"></button>
+        <button class="theme-dot dot-3" data-set-theme="colorful-pop" title="3. Colorful Pop"></button>
+        <button class="theme-dot dot-4" data-set-theme="ink-cream" title="4. Giấy Kem"></button>
+      </div>
+
+      <div class="rpg-pills">
+        <button class="stat-badge" id="btnOpenShop" title="Mở tủ đồ Bé Thỏ">
+          ✦ <span id="coinCount">0</span> xu
+        </button>
+        <div class="stat-badge" style="background: var(--accent-4);" id="levelBadge">
+          Lv.<span id="levelNum">1</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. MASCOT BÉ THỎ MÚP (STYLE HÌNH 4) -->
+    <section class="sketch-card mascot-card">
+      <div class="mascot-row">
+        <div class="bunny-stage" id="bunnyStage" title="Chọt nhẹ Bé Thỏ nè">
+          <div id="bunnySvgHost"></div>
+        </div>
+
+        <div class="mascot-content">
+          <div class="mascot-header">
+            <span class="rank-tag" id="rankTitle">Chiến thần mới nhú</span>
+            <button class="persona-toggle" id="btnPersona">🌸 Chữa lành</button>
+          </div>
+          <div class="speech-bubble" id="mascotSpeech">
+            Hôm nay lên nhẹ vài đầu việc rồi đi chơi nha!
+          </div>
+          <div class="xp-bar-wrap">
+            <span>XP</span>
+            <div class="xp-track"><div class="xp-fill" id="xpFill"></div></div>
+            <span id="xpText">0/100</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. LỊCH THÁNG & BẢN ĐỒ CẢM XÚC -->
+    <section class="sketch-card calendar-card">
+      <div class="cal-header">
+        <div class="cal-title">
+          <span id="calMonthLabel">THÁNG 12 2026</span>
+        </div>
+        <div class="cal-nav">
+          <button class="sketch-btn" id="btnPrevMonth" title="Tháng trước">‹</button>
+          <button class="sketch-btn secondary" id="btnToday" style="width:auto;padding:0 10px;font-size:12px;">Hôm nay</button>
+          <button class="sketch-btn" id="btnNextMonth" title="Tháng sau">›</button>
+        </div>
+      </div>
+
+      <div class="weekdays-row">
+        <div>T2</div><div>T3</div><div>T4</div><div>T5</div><div>T6</div><div>T7</div><div>CN</div>
+      </div>
+      <div class="cal-grid" id="calGrid"></div>
+
+      <div class="mood-bar">
+        <span class="mood-label">Thời tiết hôm ấy:</span>
+        <div class="mood-options" id="moodOptions">
+          <button class="mood-btn" data-mood="✨" title="Năng suất lấp lánh">✨</button>
+          <button class="mood-btn" data-mood="☀️" title="Nắng đẹp chill">☀️</button>
+          <button class="mood-btn" data-mood="🌸" title="Vui vẻ dễ thương">🌸</button>
+          <button class="mood-btn" data-mood="🌧️" title="Hơi mưa tâm trạng">🌧️</button>
+          <button class="mood-btn" data-mood="⚡" title="Deadline dí sấp mặt">⚡</button>
+          <button class="mood-btn" data-mood="💤" title="Ngủ đông toàn tập">💤</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 5. KẾ HOẠCH NGÀY + THANH PIN -->
+    <div class="day-section-head">
+      <div class="day-heading">
+        <span id="selectedDateLabel">Hôm nay</span>
+      </div>
+      <span class="meta-tag" id="dayProgressTag" style="font-size:12.5px;">0/0 xong</span>
+    </div>
+
+    <section class="sketch-card energy-bar-card">
+      <div class="battery-wrap" id="batteryToggle" title="Bấm để đổi mức pin hôm nay">
+        <div class="battery-shell">
+          <div class="bat-cell" id="bat1"></div>
+          <div class="bat-cell" id="bat2"></div>
+          <div class="bat-cell" id="bat3"></div>
+        </div>
+        <span class="battery-text" id="batteryLabel">Pin: Đầy 3/3</span>
+      </div>
+
+      <button class="sketch-btn forgive-btn" id="btnForgiveDay" title="Dời việc chưa xong sang ngày mai không áp lực">
+        🔋 Cạn pin — Dời mai
+      </button>
+    </section>
+
+    <main class="task-list" id="taskList"></main>
+  </div>
+
+  <!-- 6. THANH ĐIỀU HƯỚNG VÙNG NGÓN CÁI -->
+  <nav class="bottom-dock">
+    <button class="sketch-btn dock-btn" id="dockShop">🎀 Tủ Thỏ</button>
+    <button class="sketch-btn fab-add" id="btnOpenAdd">+ THÊM LỊCH</button>
+    <button class="sketch-btn dock-btn" id="dockBackup">💾 Lưu trữ</button>
+  </nav>
+
+  <!-- MODAL 1: THÊM / SỬA LỊCH (QUY TẮC <= 3 CHẠM) -->
+  <div class="modal-backdrop" id="taskModal">
+    <div class="sketch-card modal-sheet">
+      <div class="modal-head">
+        <h3 class="modal-title" id="taskModalTitle">✦ Ghi nhanh lịch mới</h3>
+        <button class="sketch-btn icon-pill" data-close="taskModal">✕</button>
+      </div>
+
+      <form id="taskForm">
+        <input type="hidden" id="editTaskId" />
+        <div class="form-group">
+          <label class="form-label">Việc cần làm / Sự kiện *</label>
+          <input type="text" id="inputTitle" class="sketch-input" placeholder="VD: Học bài, đi uống matcha, nộp bài..." required maxlength="100" />
+        </div>
+
+        <div class="form-group" style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+          <div>
+            <label class="form-label">Ngày</label>
+            <input type="date" id="inputDate" class="sketch-input" required />
+          </div>
+          <div>
+            <label class="form-label">Giờ (tuỳ chọn)</label>
+            <input type="time" id="inputTime" class="sketch-input" />
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">Nhãn màu</label>
+          <div class="chip-row" id="catChips">
+            <button type="button" class="choice-chip active" data-cat="study">📚 Học / Làm</button>
+            <button type="button" class="choice-chip" data-cat="life">🍵 Cá nhân</button>
+            <button type="button" class="choice-chip" data-cat="play">🎉 Đi chơi</button>
+            <button type="button" class="choice-chip" data-cat="urgent">🔥 Gấp lắm</button>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">Độ khó (Cày xu mở đồ cho Thỏ)</label>
+          <div class="chip-row" id="diffChips">
+            <button type="button" class="choice-chip active" data-diff="easy">🌱 Dễ (+10 xu)</button>
+            <button type="button" class="choice-chip" data-diff="medium">⚡ Căng (+25 xu)</button>
+            <button type="button" class="choice-chip" data-diff="boss">👾 Boss cuối (+50 xu)</button>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">Ghi chú nhỏ</label>
+          <textarea id="inputNote" class="sketch-textarea" rows="2" placeholder="Link, địa điểm hoặc lời dặn bản thân..."></textarea>
+        </div>
+
+        <div style="display:flex; gap:8px; margin-top:14px;">
+          <button type="submit" class="sketch-btn primary" style="flex:1; padding:11px; font-size:15px;">
+            ✦ Lưu vào lịch
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL 2: TỦ ĐỒ & PHỤ KIỆN BÉ THỎ (GACHA / ĐỔI XU) -->
+  <div class="modal-backdrop" id="shopModal">
+    <div class="sketch-card modal-sheet">
+      <div class="modal-head">
+        <h3 class="modal-title">🎀 Tủ đồ Bé Thỏ (<span id="shopCoins">0</span> xu)</h3>
+        <button class="sketch-btn icon-pill" data-close="shopModal">✕</button>
+      </div>
+      <p style="font-size:13px; color:var(--ink-muted); margin-top:0;">
+        Hoàn thành plan mỗi ngày để cày xu, mua phụ kiện kiểu hình vẽ pop-art đeo lên đầu Bé Thỏ nha!
+      </p>
+      <div class="shop-grid" id="shopGrid"></div>
+    </div>
+  </div>
+
+  <!-- MODAL 3: SAO LƯU & CÀI ĐẶT -->
+  <div class="modal-backdrop" id="settingsModal">
+    <div class="sketch-card modal-sheet">
+      <div class="modal-head">
+        <h3 class="modal-title">💾 Lưu trữ & Dữ liệu</h3>
+        <button class="sketch-btn icon-pill" data-close="settingsModal">✕</button>
+      </div>
+
+      <p style="font-size:13px; color:var(--ink-muted); margin-top:0; line-height:1.5;">
+        Lịch của bạn tự động lưu ngay trên trình duyệt máy này. Để chuyển sang máy khác hoặc phòng khi xóa bộ nhớ web, bạn xuất file dự phòng bất cứ lúc nào:
+      </p>
+
+      <div style="display:flex; flex-direction:column; gap:10px;">
+        <button class="sketch-btn primary" id="btnExportJson" style="padding:11px;">
+          ⬇️ Tải file sao lưu (.json)
+        </button>
+
+        <label class="sketch-btn secondary" style="padding:11px; cursor:pointer;">
+          ⬆️ Khôi phục từ file (.json)
+          <input type="file" id="inputImportJson" accept=".json" style="display:none;" />
+        </label>
+
+        <button class="sketch-btn" id="btnResetDemo" style="padding:10px; color:#E11D48;">
+          🗑️ Xóa toàn bộ dữ liệu làm lại từ đầu
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /* =========================================
+       1. TRẠNG THÁI & LƯU TRỮ LOCALSTORAGE
+       ========================================= */
+    const STORAGE_KEY = 'inkday_planner_v1';
+
+    function formatDateKey(dateObj) {
+      const y = dateObj.getFullYear();
+      const m = String(dateObj.getMonth() + 1).padStart(2, '0');
+      const d = String(dateObj.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+
+    function parseDateKey(str) {
+      const [y, m, d] = str.split('-').map(Number);
+      return new Date(y, m - 1, d);
+    }
+
+    const todayKey = formatDateKey(new Date());
+
+    const DEFAULT_STATE = {
+      theme: 'neon-petal',
+      persona: 'soft', // 'soft' = Chữa lành | 'spicy' = Mỏ hỗn
+      sound: true,
+      coins: 30,
+      xp: 20,
+      ownedAccessories: ['none', 'flower'],
+      equippedAccessory: 'flower',
+      moods: { [todayKey]: '✨' },
+      energyByDate: { [todayKey]: 3 },
+      tasks: [
+        {
+          id: 'demo-1',
+          title: 'Dạo 1 vòng khám phá 4 bảng màu phía trên',
+          date: todayKey,
+          time: '09:00',
+          category: 'life',
+          difficulty: 'easy',
+          note: 'Bấm thử mấy chấm tròn màu sắc để đổi vibe nha!',
+          done: false,
+          postponed: 0
+        },
+        {
+          id: 'demo-2',
+          title: 'Tick thử việc này xem pháo hoa & vệt dạ quang',
+          date: todayKey,
+          time: '14:30',
+          category: 'study',
+          difficulty: 'medium',
+          note: 'Tick xong nhớ vào Tủ Thỏ mua thêm phụ kiện.',
+          done: false,
+          postponed: 0
+        }
+      ]
+    };
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return structuredClone(DEFAULT_STATE);
+        const parsed = JSON.parse(raw);
+        return { ...structuredClone(DEFAULT_STATE), ...parsed };
+      } catch {
+        return structuredClone(DEFAULT_STATE);
+      }
+    }
+
+    let state = loadState();
+    let selectedDate = todayKey;
+    let viewYear = new Date().getFullYear();
+    let viewMonth = new Date().getMonth(); // 0-11
+    let currentCat = 'study';
+    let currentDiff = 'easy';
+
+    function saveState() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    }
+
+    /* =========================================
+       2. HỆ THỐNG LỜI THOẠI 2 TÍNH CÁCH & DANH HIỆU
+       ========================================= */
+    const DIALOGUES = {
+      soft: {
+        greet: [
+          'Hôm nay làm nhẹ từng chút một là giỏi lắm rồi nè 🌸',
+          'Nhớ uống ngụm nước rồi mình từ từ xử lý lịch nha!',
+          'Thỏ luôn ở góc này cổ vũ bạn chạy plan đó ✨'
+        ],
+        done: [
+          'Đỉnh quá trời ơi! Thêm một gạch highlight xanh mướt ✨',
+          'Giỏi xuất sắc! Tự thưởng một ly matcha liền được rồi đó 🍵',
+          'Mỗi bước nhỏ đều đáng khen, tiếp tục giữ nhịp nha!'
+        ],
+        bossDone: [
+          'Woa! Hạ gục Boss cuối luôn rồi!! Xứng đáng nhận mưa sao 🌟'
+        ],
+        lowEnergyWarn: 'Nay pin còn có 1 vạch thôi nè, nhét thêm việc sợ bạn mệt đó. Làm từ từ thôi nha 🫧',
+        forgive: 'Không sao hết á! Tui đã gói ghém mấy việc chưa xong chuyển nhẹ sang ngày mai rồi. Nay nghỉ ngơi đi ☁️',
+        sulk: 'Ơ kìa, có việc bị dời tới 3 lần rồi đó nha... Mai mình ráng làm nhẹ 5 phút mở hàng thử hen 🥺',
+        poke: [
+          'Hihi nhột quá! Chọt Thỏ lấy hên chạy deadline hả? ✨',
+          'Cố lên nhé, xong việc sớm mình đi ngủ sớm nè 🌙',
+          'Nay bạn nhìn siêu năng lượng luôn á!'
+        ]
+      },
+      spicy: {
+        greet: [
+          'Mở lịch ra nhìn cho tỉnh ngủ đi má, việc còn nguyên kìa 🌶️',
+          'Đừng lướt điện thoại nữa, vô làm lẹ còn đi chơi!',
+          'Lên plan cho dữ rồi nhớ làm nha, đừng để làm cảnh đó.'
+        ],
+        done: [
+          'Ủa nay siêng đột xuất vậy trời? Giữ phong độ nha! 🔥',
+          'Xong 1 kèo! Tưởng nằm ườn luôn rồi chứ, cũng ra gì phết.',
+          'Tick nghe cái tách đã tay chưa? Làm tiếp kèo sau lẹ!'
+        ],
+        bossDone: [
+          'Á đù, chiến thần hạ Boss cuối!! Nay cho phép bạn gáy to luôn 👑'
+        ],
+        lowEnergyWarn: 'Còn có 1 vạch pin mà bày đặt nhét cho lắm việc vô, làm nổi không đó má? 🤨',
+        forgive: 'Rồi rồi, tui tha cho hôm nay đó! Đẩy hết sang mai rồi, mai mà còn xù kèo nữa là tui dỗi thiệt nha 😤',
+        sulk: 'Alo?? Có cái task dời tận 3 lần rồi chưa đụng vô là sao vậy trời?! Thỏ cạn lời luôn á 🙄',
+        poke: [
+          'Chọt tui hoài có tự xong deadline không? Làm việc đi! 😤',
+          'Đừng có lấy tui ra giải trí để trốn việc nha bạn trẻ.',
+          'Ok ok dễ thương, giờ bấm vô tick 1 việc đi rồi nói chuyện tiếp!'
+        ]
+      }
+    };
+
+    const RANKS = [
+      { lv: 1, title: 'Chiến thần mới nhú' },
+      { lv: 2, title: 'Tập sự săn deadline' },
+      { lv: 3, title: 'Không nước tới chân' },
+      { lv: 5, title: 'Hệ điều hành năng suất' },
+      { lv: 8, title: 'Trùm cuối sổ tay' }
+    ];
+
+    const SHOP_ITEMS = [
+      { id: 'none', name: 'Mặt mộc dễ thương', price: 0, icon: '🐰' },
+      { id: 'flower', name: 'Hoa cài tai Pop-Art', price: 0, icon: '🌸' },
+      { id: 'sparkle', name: 'Hào quang Sao Y2K', price: 40, icon: '✦' },
+      { id: 'crown', name: 'Vương miện Chiến thần', price: 75, icon: '👑' },
+      { id: 'shades', name: 'Kính râm siêu ngầu', price: 90, icon: '🕶️' },
+      { id: 'cat', name: 'Mèo đen có cánh', price: 120, icon: '🐈‍⬛' }
+    ];
+
+    function pickRandom(arr) {
+      return arr[Math.floor(Math.random() * arr.length)];
+    }
+
+    function getLevelInfo() {
+      const level = Math.floor(state.xp / 100) + 1;
+      const currentXp = state.xp % 100;
+      let rank = RANKS[0].title;
+      for (const r of RANKS) {
+        if (level >= r.lv) rank = r.title;
+      }
+      return { level, currentXp, rank };
+    }
+
+    /* =========================================
+       3. ÂM THANH VUI TAI (WEB AUDIO API)
+       ========================================= */
+    let audioCtx = null;
+    function playSound(type) {
+      if (!state.sound) return;
+      try {
+        if (!audioCtx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          audioCtx = new AC();
+        }
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+
+        const now = audioCtx.currentTime;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+
+        if (type === 'check') {
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(540, now);
+          osc.frequency.exponentialRampToValueAtTime(980, now + 0.12);
+          gain.gain.setValueAtTime(0.16, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+          osc.start(now);
+          osc.stop(now + 0.23);
+        } else if (type === 'boss') {
+          [523, 659, 784, 1046].forEach((freq, idx) => {
+            const o = audioCtx.createOscillator();
+            const g = audioCtx.createGain();
+            o.type = 'sine';
+            o.frequency.setValueAtTime(freq, now + idx * 0.07);
+            g.gain.setValueAtTime(0.14, now + idx * 0.07);
+            g.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.07 + 0.22);
+            o.connect(g);
+            g.connect(audioCtx.destination);
+            o.start(now + idx * 0.07);
+            o.stop(now + idx * 0.07 + 0.24);
+          });
+        } else {
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(420, now);
+          osc.frequency.exponentialRampToValueAtTime(600, now + 0.06);
+          gain.gain.setValueAtTime(0.08, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
+          osc.start(now);
+          osc.stop(now + 0.09);
+        }
+      } catch { /* Trình duyệt chặn audio khi chưa chạm */ }
+    }
+
+    /* =========================================
+       4. PHÁO HOA NÉT VẼ TAY (SAO 4 CÁNH & HOA)
+       ========================================= */
+    const canvas = document.getElementById('doodleCanvas');
+    const ctx = canvas.getContext('2d');
+    let particles = [];
+
+    function resizeCanvas() {
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+    }
+    window.addEventListener('resize', resizeCanvas);
+    resizeCanvas();
+
+    function spawnDoodleBurst(x, y, big = false) {
+      const palette = ['#EC2B7A', '#CEFF32', '#00FFFF', '#FE3781', '#EEF660', '#00B2D7', '#FF77AD'];
+      const count = big ? 34 : 18;
+      for (let i = 0; i < count; i++) {
+        const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.5;
+        const speed = (big ? 5 : 3.2) + Math.random() * 4.5;
+        particles.push({
+          x, y,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed - 2.5,
+          size: 5 + Math.random() * 6,
+          color: palette[Math.floor(Math.random() * palette.length)],
+          shape: Math.random() > 0.45 ? 'star4' : 'dot',
+          rot: Math.random() * Math.PI,
+          vrot: (Math.random() - 0.5) * 0.2,
+          life: 1
+        });
+      }
+      if (particles.length <= count) requestAnimationFrame(animateParticles);
+    }
+
+    function animateParticles() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      particles = particles.filter(p => p.life > 0.02);
+
+      for (const p of particles) {
+        p.x += p.vx;
+        p.y += p.vy;
+        p.vy += 0.16;
+        p.rot += p.vrot;
+        p.life -= 0.022;
+
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, p.life);
+        ctx.translate(p.x, p.y);
+        ctx.rotate(p.rot);
+        ctx.fillStyle = p.color;
+        ctx.strokeStyle = '#221A26';
+        ctx.lineWidth = 1.4;
+
+        if (p.shape === 'star4') {
+          const r = p.size;
+          ctx.beginPath();
+          ctx.moveTo(0, -r);
+          ctx.quadraticCurveTo(r * 0.2, -r * 0.2, r, 0);
+          ctx.quadraticCurveTo(r * 0.2, r * 0.2, 0, r);
+          ctx.quadraticCurveTo(-r * 0.2, r * 0.2, -r, 0);
+          ctx.quadraticCurveTo(-r * 0.2, -r * 0.2, 0, -r);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+        } else {
+          ctx.beginPath();
+          ctx.arc(0, 0, p.size * 0.55, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      if (particles.length > 0) requestAnimationFrame(animateParticles);
+    }
+
+    /* =========================================
+       5. VẼ MASCOT BÉ THỎ MÚP SVG (ĐÚNG VIBE HÌNH 4)
+       ========================================= */
+    function renderBunnyMascot(forcedMood = null) {
+      const tasksToday = state.tasks.filter(t => t.date === selectedDate);
+      const pendingToday = tasksToday.filter(t => !t.done);
+      const hasSulkTask = state.tasks.some(t => !t.done && (t.postponed || 0) >= 3);
+      const energy = state.energyByDate[selectedDate] ?? 3;
+
+      let mood = forcedMood;
+      if (!mood) {
+        if (hasSulkTask) mood = 'sulk';
+        else if (energy === 1 && pendingToday.length > 3) mood = 'sweat';
+        else if (energy === 1) mood = 'sleepy';
+        else if (tasksToday.length > 0 && pendingToday.length === 0) mood = 'happy';
+        else mood = 'chill';
+      }
+
+      // Biểu cảm mặt Bé Thỏ
+      let faceSvg = `
+        <path d="M52 55 Q56 61 60 55" stroke="#221A26" stroke-width="2.8" fill="none" stroke-linecap="round"/>
+        <circle cx="44" cy="51" r="2.6" fill="#221A26"/>
+        <circle cx="67" cy="51" r="2.6" fill="#221A26"/>
+        <ellipse cx="39" cy="56" rx="4.5" ry="2.5" fill="#FE7BBF" opacity="0.8"/>
+        <ellipse cx="72" cy="56" rx="4.5" ry="2.5" fill="#FE7BBF" opacity="0.8"/>
+      `;
+
+      if (mood === 'happy') {
+        faceSvg = `
+          <path d="M40 52 Q44 47 48 52" stroke="#221A26" stroke-width="2.6" fill="none" stroke-linecap="round"/>
+          <path d="M63 52 Q67 47 71 52" stroke="#221A26" stroke-width="2.6" fill="none" stroke-linecap="round"/>
+          <path d="M50 56 Q56 64 62 56" stroke="#221A26" stroke-width="2.8" fill="#FE7BBF" stroke-linecap="round"/>
+          <ellipse cx="38" cy="57" rx="5" ry="2.8" fill="#EC2B7A" opacity="0.55"/>
+          <ellipse cx="73" cy="57" rx="5" ry="2.8" fill="#EC2B7A" opacity="0.55"/>
+        `;
+      } else if (mood === 'sulk') {
+        faceSvg = `
+          <path d="M40 48 L48 51" stroke="#221A26" stroke-width="2.6" stroke-linecap="round"/>
+          <path d="M71 48 L63 51" stroke="#221A26" stroke-width="2.6" stroke-linecap="round"/>
+          <circle cx="44" cy="53" r="2.3" fill="#221A26"/>
+          <circle cx="67" cy="53" r="2.3" fill="#221A26"/>
+          <path d="M51 61 Q56 56 61 61" stroke="#221A26" stroke-width="2.6" fill="none" stroke-linecap="round"/>
+        `;
+      } else if (mood === 'sweat') {
+        faceSvg = `
+          <circle cx="44" cy="52" r="2.8" fill="#221A26"/>
+          <circle cx="67" cy="52" r="2.8" fill="#221A26"/>
+          <ellipse cx="56" cy="59" rx="4" ry="3" fill="none" stroke="#221A26" stroke-width="2.5"/>
+          <path d="M78 39 C78 39 83 45 83 48 C83 51 80.5 53 78 53 C75.5 53 73 51 73 48 C73 45 78 39 78 39 Z" fill="#00FFFF" stroke="#221A26" stroke-width="2"/>
+        `;
+      } else if (mood === 'sleepy') {
+        faceSvg = `
+          <path d="M40 53 Q44 56 48 53" stroke="#221A26" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+          <path d="M63 53 Q67 56 71 53" stroke="#221A26" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+          <circle cx="56" cy="59" r="2.5" fill="#FE7BBF" stroke="#221A26" stroke-width="1.8"/>
+          <text x="73" y="34" font-family="Mali" font-weight="700" font-size="13" fill="var(--accent-1)">zZ</text>
+        `;
+      }
+
+      // Phụ kiện đeo trên Bé Thỏ (từ Tủ đồ)
+      let accSvg = '';
+      const acc = state.equippedAccessory;
+      if (acc === 'flower') {
+        accSvg = `
+          <g transform="translate(65, 22) rotate(12)">
+            <circle cx="0" cy="-6" r="5" fill="#FE7BBF" stroke="#221A26" stroke-width="1.8"/>
+            <circle cx="6" cy="-1" r="5" fill="#FE7BBF" stroke="#221A26" stroke-width="1.8"/>
+            <circle cx="4" cy="6" r="5" fill="#FE7BBF" stroke="#221A26" stroke-width="1.8"/>
+            <circle cx="-4" cy="6" r="5" fill="#FE7BBF" stroke="#221A26" stroke-width="1.8"/>
+            <circle cx="-6" cy="-1" r="5" fill="#FE7BBF" stroke="#221A26" stroke-width="1.8"/>
+            <circle cx="0" cy="1" r="4" fill="#CEFF32" stroke="#221A26" stroke-width="1.8"/>
+          </g>`;
+      } else if (acc === 'sparkle') {
+        accSvg = `
+          <path d="M18 22 C19 28 22 31 28 32 C22 33 19 36 18 42 C17 36 14 33 8 32 C14 31 17 28 18 22 Z" fill="#CEFF32" stroke="#221A26" stroke-width="2"/>
+          <path d="M84 18 C85 22 87 24 91 25 C87 26 85 28 84 32 C83 28 81 26 77 25 C81 24 83 22 84 18 Z" fill="#EC2B7A" stroke="#221A26" stroke-width="2"/>`;
+      } else if (acc === 'crown') {
+        accSvg = `
+          <path d="M36 22 L41 9 L50 17 L56 7 L62 17 L71 9 L75 22 Z" fill="#EEF660" stroke="#221A26" stroke-width="2.2" stroke-linejoin="round"/>`;
+      } else if (acc === 'shades') {
+        accSvg = `
+          <rect x="35" y="45" width="18" height="11" rx="4" fill="#221A26" stroke="#00FFFF" stroke-width="2"/>
+          <rect x="58" y="45" width="18" height="11" rx="4" fill="#221A26" stroke="#00FFFF" stroke-width="2"/>
+          <line x1="53" y1="50" x2="58" y2="50" stroke="#00FFFF" stroke-width="2.5"/>`;
+      } else if (acc === 'cat') {
+        accSvg = `
+          <g transform="translate(72, 62) scale(0.55)">
+            <ellipse cx="18" cy="22" rx="14" ry="12" fill="#221A26"/>
+            <polygon points="8,14 11,3 17,12" fill="#221A26"/>
+            <polygon points="28,14 25,3 19,12" fill="#221A26"/>
+            <path d="M5 20 Q-6 12 2 28 Z" fill="#FFFFFF" stroke="#221A26" stroke-width="2"/>
+            <path d="M31 20 Q42 12 34 28 Z" fill="#FFFFFF" stroke="#221A26" stroke-width="2"/>
+            <circle cx="14" cy="21" r="2" fill="#CEFF32"/>
+            <circle cx="22" cy="21" r="2" fill="#CEFF32"/>
+          </g>`;
+      }
+
+      document.getElementById('bunnySvgHost').innerHTML = `
+        <svg class="bunny-svg" id="bunnySvgEl" viewBox="0 0 100 100" fill="none">
+          <!-- Hào quang pop-art kiểu hình 4 -->
+          <path d="M32 36 C28 16 40 12 45 28 C48 27 53 27 57 28 C61 12 74 15 69 36 C82 44 85 66 76 78 C68 88 34 88 25 78 C15 66 19 45 32 36 Z"
+                fill="none" stroke="var(--bunny-aura)" stroke-width="9" stroke-linejoin="round" opacity="0.6"/>
+          <!-- Thân Bé Thỏ Trắng Múp -->
+          <path d="M32 36 C28 16 40 12 45 28 C48 27 53 27 57 28 C61 12 74 15 69 36 C82 44 85 66 76 78 C68 88 34 88 25 78 C15 66 19 45 32 36 Z"
+                fill="#FFFFFF" stroke="var(--bunny-outline)" stroke-width="3.2" stroke-linejoin="round"/>
+          <!-- Đôi tay bé xíu -->
+          <path d="M27 65 Q33 63 34 69" stroke="#221A26" stroke-width="2.6" stroke-linecap="round"/>
+          <path d="M74 65 Q68 63 67 69" stroke="#221A26" stroke-width="2.6" stroke-linecap="round"/>
+          ${faceSvg}
+          ${accSvg}
+        </svg>`;
+    }
+
+    function setMascotSpeech(text, bounce = true) {
+      document.getElementById('mascotSpeech').textContent = text;
+      if (bounce) {
+        const el = document.getElementById('bunnySvgEl');
+        if (el) {
+          el.classList.remove('bunny-bounce');
+          void el.offsetWidth;
+          el.classList.add('bunny-bounce');
+        }
+      }
+    }
+
+    /* =========================================
+       6. HIỂN THỊ LỊCH THÁNG & TASK NGÀY
+       ========================================= */
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function renderCalendar() {
+      const monthNames = ['Tháng 1', 'Tháng 2', 'Tháng 3', 'Tháng 4', 'Tháng 5', 'Tháng 6', 'Tháng 7', 'Tháng 8', 'Tháng 9', 'Tháng 10', 'Tháng 11', 'Tháng 12'];
+      document.getElementById('calMonthLabel').textContent = `${monthNames[viewMonth]} ${viewYear}`;
+
+      const grid = document.getElementById('calGrid');
+      grid.innerHTML = '';
+
+      const firstDay = new Date(viewYear, viewMonth, 1);
+      // Quy đổi sang T2 = 0 ... CN = 6
+      let startOffset = firstDay.getDay() - 1;
+      if (startOffset < 0) startOffset = 6;
+
+      const daysInMonth = new Date(viewYear, viewMonth + 1, 0).getDate();
+      const prevMonthDays = new Date(viewYear, viewMonth, 0).getDate();
+      const totalCells = Math.ceil((startOffset + daysInMonth) / 7) * 7;
+
+      for (let i = 0; i < totalCells; i++) {
+        let dayNum, cellDate, isOther = false;
+        if (i < startOffset) {
+          dayNum = prevMonthDays - startOffset + i + 1;
+          cellDate = new Date(viewYear, viewMonth - 1, dayNum);
+          isOther = true;
+        } else if (i >= startOffset + daysInMonth) {
+          dayNum = i - (startOffset + daysInMonth) + 1;
+          cellDate = new Date(viewYear, viewMonth + 1, dayNum);
+          isOther = true;
+        } else {
+          dayNum = i - startOffset + 1;
+          cellDate = new Date(viewYear, viewMonth, dayNum);
+        }
+
+        const key = formatDateKey(cellDate);
+        const dayTasks = state.tasks.filter(t => t.date === key);
+        const mood = state.moods[key] || '';
+
+        const btn = document.createElement('button');
+        btn.className = 'cal-cell';
+        if (isOther) btn.classList.add('other-month');
+        if (key === todayKey) btn.classList.add('is-today');
+        if (key === selectedDate) btn.classList.add('selected');
+
+        const dotsHtml = dayTasks.slice(0, 3).map(t => `<span class="cal-dot ${t.done ? 'done' : ''}"></span>`).join('');
+
+        btn.innerHTML = `
+          <span class="cal-day-num">${dayNum}</span>
+          <span class="cal-mood-mini">${mood}</span>
+          <span class="cal-dots">${dotsHtml}</span>
+        `;
+
+        btn.addEventListener('click', () => {
+          playSound('tap');
+          selectedDate = key;
+          viewYear = cellDate.getFullYear();
+          viewMonth = cellDate.getMonth();
+          renderAll();
+        });
+
+        grid.appendChild(btn);
+      }
+
+      // Cập nhật thanh cảm xúc
+      const activeMood = state.moods[selectedDate] || '';
+      document.querySelectorAll('.mood-btn').forEach(b => {
+        b.classList.toggle('active', b.dataset.mood === activeMood);
+      });
+    }
+
+    function buildGoogleCalUrl(task) {
+      const cleanDate = task.date.replace(/-/g, '');
+      let datesParam = `${cleanDate}/${cleanDate}`;
+      if (task.time) {
+        const [hh, mm] = task.time.split(':');
+        const endH = String((Number(hh) + 1) % 24).padStart(2, '0');
+        datesParam = `${cleanDate}T${hh}${mm}00/${cleanDate}T${endH}${mm}00`;
+      }
+      const params = new URLSearchParams({
+        action: 'TEMPLATE',
+        text: task.title,
+        dates: datesParam,
+        details: task.note || 'Tạo từ InkDay Planner'
+      });
+      return `https://calendar.google.com/calendar/render?${params.toString()}`;
+    }
+
+    function renderTasksAndEnergy() {
+      // Nhãn ngày đang chọn
+      const dObj = parseDateKey(selectedDate);
+      const dayNames = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
+      const dateStr = `${dayNames[dObj.getDay()]}, ${dObj.getDate()}/${dObj.getMonth() + 1}`;
+      document.getElementById('selectedDateLabel').textContent = selectedDate === todayKey ? `Hôm nay (${dateStr})` : dateStr;
+
+      // Thanh pin năng lượng
+      const energy = state.energyByDate[selectedDate] ?? 3;
+      const batLabels = { 1: 'Pin: Cạn 1/3 🪫', 2: 'Pin: Tạm ổn 2/3', 3: 'Pin: Căng đét 3/3 ⚡' };
+      document.getElementById('batteryLabel').textContent = batLabels[energy];
+      [1, 2, 3].forEach(n => {
+        const el = document.getElementById(`bat${n}`);
+        el.className = 'bat-cell' + (n <= energy ? ` on-${energy}` : '');
+      });
+
+      // Lọc & sắp xếp task trong ngày
+      const list = document.getElementById('taskList');
+      const tasks = state.tasks
+        .filter(t => t.date === selectedDate)
+        .sort((a, b) => {
+          if (a.done !== b.done) return a.done ? 1 : -1;
+          return (a.time || '99:99').localeCompare(b.time || '99:99');
+        });
+
+      const doneCount = tasks.filter(t => t.done).length;
+      document.getElementById('dayProgressTag').textContent = `${doneCount}/${tasks.length} xong`;
+
+      if (tasks.length === 0) {
+        list.innerHTML = `
+          <div class="sketch-card empty-state">
+            <div style="font-size:30px;">✦ 🐰 ✦</div>
+            <p>Ngày này trống trơn siêu chill! Bấm <b>+ THÊM LỊCH</b> bên dưới để ghi plan nha.</p>
+          </div>`;
+        return;
+      }
+
+      const catLabels = { study: '📚 Học / Làm', life: '🍵 Cá nhân', play: '🎉 Đi chơi', urgent: '🔥 Gấp lắm' };
+      const diffLabels = { easy: '🌱 +10 xu', medium: '⚡ +25 xu', boss: '👾 Boss +50 xu' };
+
+      list.innerHTML = '';
+      tasks.forEach(task => {
+        const card = document.createElement('article');
+        card.className = `sketch-card task-card ${task.done ? 'done' : ''}`;
+
+        const postponedTag = task.postponed > 0
+          ? `<span class="meta-tag" style="border-style:dotted;">⏳ Dời ${task.postponed} lần</span>`
+          : '';
+
+        card.innerHTML = `
+          <button class="task-check" aria-label="Đánh dấu hoàn thành">
+            ${task.done ? '<svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M4 13L9.5 18.5L20 6" stroke="#221A26" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/></svg>' : ''}
+          </button>
+
+          <div class="task-body">
+            <div class="task-title-wrap">
+              <span class="task-title">${escapeHtml(task.title)}</span>
+            </div>
+            ${task.note ? `<div class="task-note">${escapeHtml(task.note)}</div>` : ''}
+            <div class="task-meta">
+              ${task.time ? `<span class="meta-tag">⏰ ${escapeHtml(task.time)}</span>` : ''}
+              <span class="meta-tag cat-${task.category}">${catLabels[task.category] || 'Ghi chú'}</span>
+              <span class="meta-tag diff-${task.difficulty}">${diffLabels[task.difficulty] || '+10 xu'}</span>
+              ${postponedTag}
+            </div>
+          </div>
+
+          <div class="task-actions">
+            <a class="mini-act-btn" href="${buildGoogleCalUrl(task)}" target="_blank" rel="noopener" title="Đẩy sang Google Calendar">📅</a>
+            <button class="mini-act-btn btn-edit" title="Sửa">✏️</button>
+            <button class="mini-act-btn btn-del" title="Xóa">🗑️</button>
+          </div>
+        `;
+
+        // Tick hoàn thành
+        card.querySelector('.task-check').addEventListener('click', (e) => {
+          toggleTaskDone(task.id, e.clientX, e.clientY);
+        });
+
+        // Sửa task
+        card.querySelector('.btn-edit').addEventListener('click', () => {
+          openTaskModal(task);
+        });
+
+        // Xóa task
+        card.querySelector('.btn-del').addEventListener('click', () => {
+          state.tasks = state.tasks.filter(t => t.id !== task.id);
+          saveState();
+          renderAll();
+          showToast('Đã dọn gọn 1 lịch khỏi sổ!');
+        });
+
+        list.appendChild(card);
+      });
+    }
+
+    function toggleTaskDone(id, cx, cy) {
+      const task = state.tasks.find(t => t.id === id);
+      if (!task) return;
+      const rewards = { easy: { coin: 10, xp: 15 }, medium: { coin: 25, xp: 35 }, boss: { coin: 50, xp: 65 } };
+      const r = rewards[task.difficulty] || rewards.easy;
+
+      task.done = !task.done;
+      const lines = DIALOGUES[state.persona];
+
+      if (task.done) {
+        state.coins += r.coin;
+        state.xp += r.xp;
+        const isBoss = task.difficulty === 'boss';
+        playSound(isBoss ? 'boss' : 'check');
+        spawnDoodleBurst(cx || window.innerWidth / 2, cy || window.innerHeight / 2, isBoss);
+        setMascotSpeech(isBoss ? pickRandom(lines.bossDone) : pickRandom(lines.done));
+        showToast(`+${r.coin} xu ✦ +${r.xp} XP!`);
+      } else {
+        state.coins = Math.max(0, state.coins - r.coin);
+        state.xp = Math.max(0, state.xp - r.xp);
+        playSound('tap');
+      }
+
+      saveState();
+      renderAll();
+    }
+
+    /* =========================================
+       7. CẬP NHẬT CHỈ SỐ RPG, THEME & TỦ ĐỒ
+       ========================================= */
+    function renderStatsAndTheme() {
+      // Theme
+      document.documentElement.setAttribute('data-theme', state.theme);
+      const themeColors = {
+        'neon-petal': '#EC2B7A',
+        'electric-tundra': '#050A30',
+        'colorful-pop': '#FE3781',
+        'ink-cream': '#FFFBF2'
+      };
+      document.getElementById('metaThemeColor').setAttribute('content', themeColors[state.theme] || '#EC2B7A');
+      document.querySelectorAll('.theme-dot').forEach(dot => {
+        dot.classList.toggle('active', dot.dataset.setTheme === state.theme);
+      });
+
+      // Persona
+      const pBtn = document.getElementById('btnPersona');
+      pBtn.textContent = state.persona === 'soft' ? '🌸 Chữa lành' : '🌶️ Mỏ hỗn';
+
+      // Sound
+      document.getElementById('btnSound').textContent = state.sound ? '🔊' : '🔇';
+
+      // RPG
+      const { level, currentXp, rank } = getLevelInfo();
+      document.getElementById('coinCount').textContent = state.coins;
+      document.getElementById('shopCoins').textContent = state.coins;
+      document.getElementById('levelNum').textContent = level;
+      document.getElementById('rankTitle').textContent = rank;
+      document.getElementById('xpFill').style.width = `${currentXp}%`;
+      document.getElementById('xpText').textContent = `${currentXp}/100`;
+    }
+
+    function renderShop() {
+      const grid = document.getElementById('shopGrid');
+      document.getElementById('shopCoins').textContent = state.coins;
+      grid.innerHTML = '';
+
+      SHOP_ITEMS.forEach(item => {
+        const owned = state.ownedAccessories.includes(item.id);
+        const equipped = state.equippedAccessory === item.id;
+
+        const card = document.createElement('div');
+        card.className = `shop-item ${equipped ? 'equipped' : ''}`;
+        card.innerHTML = `
+          <div style="font-size:28px;">${item.icon}</div>
+          <div style="font-family:var(--font-hand); font-weight:700; font-size:13.5px;">${item.name}</div>
+          <button class="sketch-btn ${equipped ? '' : (owned ? 'secondary' : 'primary')}" style="width:100%; font-size:12px;">
+            ${equipped ? '✓ Đang đeo' : (owned ? 'Đeo lên Thỏ' : `Mua (${item.price} xu)`)}
+          </button>
+        `;
+
+        card.querySelector('button').addEventListener('click', () => {
+          if (owned) {
+            state.equippedAccessory = item.id;
+            playSound('check');
+            saveState();
+            renderShop();
+            renderBunnyMascot('happy');
+            showToast(`Bé Thỏ đã diện: ${item.name}!`);
+          } else if (state.coins >= item.price) {
+            state.coins -= item.price;
+            state.ownedAccessories.push(item.id);
+            state.equippedAccessory = item.id;
+            playSound('boss');
+            spawnDoodleBurst(window.innerWidth / 2, window.innerHeight / 2, true);
+            saveState();
+            renderAll();
+            renderShop();
+            showToast(`Chốt đơn thành công ${item.name}!`);
+          } else {
+            showToast(`Thiếu ${item.price - state.coins} xu rồi, chạy thêm plan nha!`);
+          }
+        });
+
+        grid.appendChild(card);
+      });
+    }
+
+    function renderAll() {
+      renderStatsAndTheme();
+      renderCalendar();
+      renderTasksAndEnergy();
+      renderBunnyMascot();
+    }
+
+    /* =========================================
+       8. SỰ KIỆN TƯƠNG TÁC & MODAL
+       ========================================= */
+    let toastTimer = null;
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => t.classList.remove('show'), 2600);
+    }
+
+    function openModal(id) {
+      document.getElementById(id).classList.add('open');
+    }
+    function closeModal(id) {
+      document.getElementById(id).classList.remove('open');
+    }
+
+    document.querySelectorAll('.modal-backdrop').forEach(bg => {
+      bg.addEventListener('click', (e) => {
+        if (e.target === bg) bg.classList.remove('open');
+      });
+    });
+
+    document.querySelectorAll('[data-close]').forEach(btn => {
+      btn.addEventListener('click', () => closeModal(btn.dataset.close));
+    });
+
+    // Đổi 4 theme
+    document.querySelectorAll('.theme-dot').forEach(dot => {
+      dot.addEventListener('click', () => {
+        state.theme = dot.dataset.setTheme;
+        playSound('tap');
+        saveState();
+        renderAll();
+      });
+    });
+
+    // Chuyển Chữa lành / Mỏ hỗn
+    document.getElementById('btnPersona').addEventListener('click', () => {
+      state.persona = state.persona === 'soft' ? 'spicy' : 'soft';
+      playSound('tap');
+      saveState();
+      renderStatsAndTheme();
+      setMascotSpeech(pickRandom(DIALOGUES[state.persona].greet));
+    });
+
+    // Bật tắt tiếng
+    document.getElementById('btnSound').addEventListener('click', () => {
+      state.sound = !state.sound;
+      saveState();
+      renderStatsAndTheme();
+      if (state.sound) playSound('tap');
+    });
+
+    // Chọt Bé Thỏ
+    document.getElementById('bunnyStage').addEventListener('click', (e) => {
+      playSound('tap');
+      spawnDoodleBurst(e.clientX, e.clientY, false);
+      setMascotSpeech(pickRandom(DIALOGUES[state.persona].poke));
+    });
+
+    // Điều hướng tháng
+    document.getElementById('btnPrevMonth').addEventListener('click', () => {
+      viewMonth--;
+      if (viewMonth < 0) { viewMonth = 11; viewYear--; }
+      renderCalendar();
+    });
+    document.getElementById('btnNextMonth').addEventListener('click', () => {
+      viewMonth++;
+      if (viewMonth > 11) { viewMonth = 0; viewYear++; }
+      renderCalendar();
+    });
+    document.getElementById('btnToday').addEventListener('click', () => {
+      const now = new Date();
+      selectedDate = formatDateKey(now);
+      viewYear = now.getFullYear();
+      viewMonth = now.getMonth();
+      renderAll();
+    });
+
+    // Chọn thời tiết cảm xúc cho ngày
+    document.querySelectorAll('.mood-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const m = btn.dataset.mood;
+        state.moods[selectedDate] = state.moods[selectedDate] === m ? '' : m;
+        playSound('tap');
+        saveState();
+        renderCalendar();
+      });
+    });
+
+    // Đổi mức pin năng lượng (3 -> 2 -> 1 -> 3)
+    document.getElementById('batteryToggle').addEventListener('click', () => {
+      const cur = state.energyByDate[selectedDate] ?? 3;
+      const next = cur === 1 ? 3 : cur - 1;
+      state.energyByDate[selectedDate] = next;
+      playSound('tap');
+      saveState();
+      renderTasksAndEnergy();
+      renderBunnyMascot();
+
+      const pendingCount = state.tasks.filter(t => t.date === selectedDate && !t.done).length;
+      if (next === 1 && pendingCount > 3) {
+        setMascotSpeech(DIALOGUES[state.persona].lowEnergyWarn);
+      }
+    });
+
+    // Nút tha thứ: "Hôm nay tui cạn pin — Dời mai"
+    document.getElementById('btnForgiveDay').addEventListener('click', () => {
+      const pending = state.tasks.filter(t => t.date === selectedDate && !t.done);
+      if (pending.length === 0) {
+        showToast('Ngày này đâu còn việc nào chưa xong đâu nè!');
+        return;
+      }
+
+      const nextDay = parseDateKey(selectedDate);
+      nextDay.setDate(nextDay.getDate() + 1);
+      const nextKey = formatDateKey(nextDay);
+
+      let hasSulk = false;
+      pending.forEach(t => {
+        t.date = nextKey;
+        t.postponed = (t.postponed || 0) + 1;
+        if (t.postponed >= 3) hasSulk = true;
+      });
+
+      state.energyByDate[selectedDate] = 1;
+      playSound('tap');
+      saveState();
+      renderAll();
+
+      if (hasSulk) {
+        renderBunnyMascot('sulk');
+        setMascotSpeech(DIALOGUES[state.persona].sulk);
+      } else {
+        renderBunnyMascot('sleepy');
+        setMascotSpeech(DIALOGUES[state.persona].forgive);
+      }
+      showToast(`Đã dời ${pending.length} việc sang ngày mai!`);
+    });
+
+    // Mở Modal Thêm / Sửa Task
+    function setChipSelection(containerId, attr, value) {
+      document.querySelectorAll(`#${containerId} .choice-chip`).forEach(c => {
+        c.classList.toggle('active', c.dataset[attr] === value);
+      });
+    }
+
+    document.querySelectorAll('#catChips .choice-chip').forEach(c => {
+      c.addEventListener('click', () => {
+        currentCat = c.dataset.cat;
+        setChipSelection('catChips', 'cat', currentCat);
+      });
+    });
+
+    document.querySelectorAll('#diffChips .choice-chip').forEach(c => {
+      c.addEventListener('click', () => {
+        currentDiff = c.dataset.diff;
+        setChipSelection('diffChips', 'diff', currentDiff);
+      });
+    });
+
+    function openTaskModal(task = null) {
+      document.getElementById('editTaskId').value = task ? task.id : '';
+      document.getElementById('taskModalTitle').textContent = task ? '✏️ Chỉnh sửa lịch' : '✦ Ghi nhanh lịch mới';
+      document.getElementById('inputTitle').value = task ? task.title : '';
+      document.getElementById('inputDate').value = task ? task.date : selectedDate;
+      document.getElementById('inputTime').value = task ? (task.time || '') : '';
+      document.getElementById('inputNote').value = task ? (task.note || '') : '';
+      currentCat = task ? task.category : 'study';
+      currentDiff = task ? task.difficulty : 'easy';
+      setChipSelection('catChips', 'cat', currentCat);
+      setChipSelection('diffChips', 'diff', currentDiff);
+
+      openModal('taskModal');
+      setTimeout(() => document.getElementById('inputTitle').focus(), 120);
+    }
+
+    document.getElementById('btnOpenAdd').addEventListener('click', () => {
+      playSound('tap');
+      openTaskModal();
+    });
+
+    document.getElementById('taskForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const id = document.getElementById('editTaskId').value;
+      const title = document.getElementById('inputTitle').value.trim();
+      const date = document.getElementById('inputDate').value || selectedDate;
+      const time = document.getElementById('inputTime').value;
+      const note = document.getElementById('inputNote').value.trim();
+
+      if (!title) return;
+
+      if (id) {
+        const target = state.tasks.find(t => t.id === id);
+        if (target) {
+          Object.assign(target, { title, date, time, note, category: currentCat, difficulty: currentDiff });
+        }
+        showToast('Đã cập nhật lịch!');
+      } else {
+        state.tasks.push({
+          id: 't-' + Date.now(),
+          title, date, time, note,
+          category: currentCat,
+          difficulty: currentDiff,
+          done: false,
+          postponed: 0
+        });
+        showToast('Đã lưu vô lịch! ✦');
+
+        // Cảnh báo nếu đang để 1 vạch pin mà nhét hơn 3 việc
+        const dayEnergy = state.energyByDate[date] ?? 3;
+        const dayPending = state.tasks.filter(t => t.date === date && !t.done).length;
+        if (dayEnergy === 1 && dayPending > 3) {
+          setMascotSpeech(DIALOGUES[state.persona].lowEnergyWarn);
+        }
+      }
+
+      selectedDate = date;
+      const dObj = parseDateKey(date);
+      viewYear = dObj.getFullYear();
+      viewMonth = dObj.getMonth();
+
+      playSound('tap');
+      saveState();
+      closeModal('taskModal');
+      renderAll();
+    });
+
+    // Tủ đồ & Sao lưu
+    document.getElementById('btnOpenShop').addEventListener('click', () => { renderShop(); openModal('shopModal'); });
+    document.getElementById('dockShop').addEventListener('click', () => { renderShop(); openModal('shopModal'); });
+    document.getElementById('btnSettings').addEventListener('click', () => openModal('settingsModal'));
+    document.getElementById('dockBackup').addEventListener('click', () => openModal('settingsModal'));
+
+    // Xuất JSON
+    document.getElementById('btnExportJson').addEventListener('click', () => {
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `inkday-backup-${todayKey}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('Đã tải file sao lưu về máy!');
+    });
+
+    // Nhập JSON
+    document.getElementById('inputImportJson').addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const imported = JSON.parse(reader.result);
+          if (!Array.isArray(imported.tasks)) throw new Error('Invalid');
+          state = { ...structuredClone(DEFAULT_STATE), ...imported };
+          saveState();
+          renderAll();
+          closeModal('settingsModal');
+          showToast('Khôi phục toàn bộ lịch thành công! ✨');
+        } catch {
+          showToast('File không hợp lệ, chọn lại file sao lưu InkDay nha!');
+        }
+      };
+      reader.readAsText(file);
+      e.target.value = '';
+    });
+
+    // Xóa dữ liệu
+    document.getElementById('btnResetDemo').addEventListener('click', () => {
+      if (confirm('Bạn chắc chắn muốn xóa sạch lịch và reset xu về ban đầu chứ?')) {
+        state = structuredClone(DEFAULT_STATE);
+        saveState();
+        renderAll();
+        closeModal('settingsModal');
+        showToast('Đã làm mới toàn bộ sổ lịch!');
+      }
+    });
+
+    // Khởi chạy lần đầu
+    renderAll();
+    setMascotSpeech(pickRandom(DIALOGUES[state.persona].greet), false);
+  </script>
+</body>
+</html>
