@@ -2,15 +2,22 @@
   "name": "InkDay — Lịch Vẽ Tay",
   "short_name": "InkDay",
   "start_url": "./index.html",
+  "scope": "./",
   "display": "standalone",
   "background_color": "#FFFDF8",
-  "theme_color": "#00B2D7",
+  "theme_color": "#EC2B7A",
   "icons": [
     {
-      "src": "icon-seal.png.png?v=2",
+      "src": "icon-seal.png?v=2",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-seal.png?v=2",
       "sizes": "512x512",
       "type": "image/png",
-      "purpose": "any maskable"
+      "purpose": "any"
     }
   ]
 }
