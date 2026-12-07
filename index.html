@@ -3,10 +3,12 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" id="metaThemeColor" content="#EC2B7A" />
+  <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="InkDay" />
- <link rel="icon" type="image/png" href="icon-seal.png?v=2" />
+  <link rel="icon" type="image/png" href="icon-seal.png?v=2" />
   <link rel="apple-touch-icon" href="icon-seal.png?v=2" />
   <link rel="apple-touch-icon" sizes="180x180" href="icon-seal.png?v=2" />
   <link rel="manifest" href="manifest.json?v=2" />
@@ -54,6 +56,7 @@
 
     /* THEME 2 (Ảnh 2): ELECTRIC TUNDRA — #050A30, #0000FF, #00FFFF */
     [data-theme="electric-tundra"] {
+      color-scheme: dark;
       --bg-gradient: radial-gradient(circle at 80% 15%, #0000FF 0%, #050A30 56%, #003A5C 100%);
       --dot-color: rgba(0, 255, 255, 0.18);
       --surface: #0B1242;
@@ -329,6 +332,10 @@
 
     [data-theme="electric-tundra"] .stat-badge {
       border-color: #00FFFF;
+    }
+
+    [data-theme="electric-tundra"] #levelBadge {
+      color: #FFFFFF;
     }
 
     /* =========================================
@@ -904,6 +911,11 @@
     .meta-tag.cat-urgent { background: var(--accent-1); color: var(--btn-text); }
     .meta-tag.cat-life { background: var(--accent-3); color: var(--badge-text); }
 
+    [data-theme="electric-tundra"] .meta-tag.cat-study,
+    [data-theme="electric-tundra"] .meta-tag.cat-play {
+      color: #FFFFFF;
+    }
+
     .meta-tag.diff-boss {
       border-style: dashed;
     }
@@ -926,6 +938,7 @@
       display: flex;
       align-items: center;
       justify-content: center;
+      text-decoration: none;
     }
 
     [data-theme="electric-tundra"] .mini-act-btn {
@@ -1318,11 +1331,11 @@
         </div>
 
         <div class="form-group" style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
-          <div>
+          <div style="min-width:0;">
             <label class="form-label">Ngày</label>
             <input type="date" id="inputDate" class="sketch-input" required />
           </div>
-          <div>
+          <div style="min-width:0;">
             <label class="form-label">Giờ (tuỳ chọn)</label>
             <input type="time" id="inputTime" class="sketch-input" />
           </div>
@@ -1623,6 +1636,7 @@
     const canvas = document.getElementById('doodleCanvas');
     const ctx = canvas.getContext('2d');
     let particles = [];
+    let isAnimatingParticles = false;
 
     function resizeCanvas() {
       canvas.width = window.innerWidth;
@@ -1649,7 +1663,10 @@
           life: 1
         });
       }
-      if (particles.length <= count) requestAnimationFrame(animateParticles);
+      if (!isAnimatingParticles) {
+        isAnimatingParticles = true;
+        requestAnimationFrame(animateParticles);
+      }
     }
 
     function animateParticles() {
@@ -1691,7 +1708,11 @@
         ctx.restore();
       }
 
-      if (particles.length > 0) requestAnimationFrame(animateParticles);
+      if (particles.length > 0) {
+        requestAnimationFrame(animateParticles);
+      } else {
+        isAnimatingParticles = false;
+      }
     }
 
     /* =========================================
@@ -1866,6 +1887,7 @@
         const mood = state.moods[key] || '';
 
         const btn = document.createElement('button');
+        btn.type = 'button';
         btn.className = 'cal-cell';
         if (isOther) btn.classList.add('other-month');
         if (key === todayKey) btn.classList.add('is-today');
@@ -1898,13 +1920,22 @@
     }
 
     function buildGoogleCalUrl(task) {
-      const cleanDate = task.date.replace(/-/g, '');
-      let datesParam = `${cleanDate}/${cleanDate}`;
+      const startObj = parseDateKey(task.date);
+      const nextDayObj = new Date(startObj);
+      nextDayObj.setDate(nextDayObj.getDate() + 1);
+
+      const cleanStart = task.date.replace(/-/g, '');
+      const cleanNext = formatDateKey(nextDayObj).replace(/-/g, '');
+
+      let datesParam = `${cleanStart}/${cleanNext}`;
       if (task.time) {
-        const [hh, mm] = task.time.split(':');
-        const endH = String((Number(hh) + 1) % 24).padStart(2, '0');
-        datesParam = `${cleanDate}T${hh}${mm}00/${cleanDate}T${endH}${mm}00`;
+        const [hhStr, mmStr] = task.time.split(':');
+        const hh = Number(hhStr);
+        const endDateStr = hh + 1 >= 24 ? cleanNext : cleanStart;
+        const endH = String((hh + 1) % 24).padStart(2, '0');
+        datesParam = `${cleanStart}T${hhStr}${mmStr}00/${endDateStr}T${endH}${mmStr}00`;
       }
+
       const params = new URLSearchParams({
         action: 'TEMPLATE',
         text: task.title,
@@ -1975,8 +2006,8 @@
             ${task.note ? `<div class="task-note">${escapeHtml(task.note)}</div>` : ''}
             <div class="task-meta">
               ${task.time ? `<span class="meta-tag">⏰ ${escapeHtml(task.time)}</span>` : ''}
-              <span class="meta-tag cat-${task.category}">${catLabels[task.category] || 'Ghi chú'}</span>
-              <span class="meta-tag diff-${task.difficulty}">${diffLabels[task.difficulty] || '+10 xu'}</span>
+              <span class="meta-tag cat-${escapeHtml(task.category)}">${catLabels[task.category] || 'Ghi chú'}</span>
+              <span class="meta-tag diff-${escapeHtml(task.difficulty)}">${diffLabels[task.difficulty] || '+10 xu'}</span>
               ${postponedTag}
             </div>
           </div>
@@ -2022,19 +2053,23 @@
       if (task.done) {
         state.coins += r.coin;
         state.xp += r.xp;
+      } else {
+        state.coins = Math.max(0, state.coins - r.coin);
+        state.xp = Math.max(0, state.xp - r.xp);
+      }
+
+      saveState();
+      renderAll();
+
+      if (task.done) {
         const isBoss = task.difficulty === 'boss';
         playSound(isBoss ? 'boss' : 'check');
         spawnDoodleBurst(cx || window.innerWidth / 2, cy || window.innerHeight / 2, isBoss);
         setMascotSpeech(isBoss ? pickRandom(lines.bossDone) : pickRandom(lines.done));
         showToast(`+${r.coin} xu ✦ +${r.xp} XP!`);
       } else {
-        state.coins = Math.max(0, state.coins - r.coin);
-        state.xp = Math.max(0, state.xp - r.xp);
         playSound('tap');
       }
-
-      saveState();
-      renderAll();
     }
 
     /* =========================================
@@ -2049,7 +2084,10 @@
         'colorful-pop': '#FE3781',
         'ink-cream': '#FFFBF2'
       };
-      document.getElementById('metaThemeColor').setAttribute('content', themeColors[state.theme] || '#EC2B7A');
+      const metaTheme = document.getElementById('metaThemeColor');
+      if (metaTheme) {
+        metaTheme.setAttribute('content', themeColors[state.theme] || '#EC2B7A');
+      }
       document.querySelectorAll('.theme-dot').forEach(dot => {
         dot.classList.toggle('active', dot.dataset.setTheme === state.theme);
       });
@@ -2319,6 +2357,8 @@
 
       if (!title) return;
 
+      let shouldWarnLowEnergy = false;
+
       if (id) {
         const target = state.tasks.find(t => t.id === id);
         if (target) {
@@ -2336,11 +2376,10 @@
         });
         showToast('Đã lưu vô lịch! ✦');
 
-        // Cảnh báo nếu đang để 1 vạch pin mà nhét hơn 3 việc
         const dayEnergy = state.energyByDate[date] ?? 3;
         const dayPending = state.tasks.filter(t => t.date === date && !t.done).length;
         if (dayEnergy === 1 && dayPending > 3) {
-          setMascotSpeech(DIALOGUES[state.persona].lowEnergyWarn);
+          shouldWarnLowEnergy = true;
         }
       }
 
@@ -2353,6 +2392,10 @@
       saveState();
       closeModal('taskModal');
       renderAll();
+
+      if (shouldWarnLowEnergy) {
+        setMascotSpeech(DIALOGUES[state.persona].lowEnergyWarn);
+      }
     });
 
     // Tủ đồ & Sao lưu
