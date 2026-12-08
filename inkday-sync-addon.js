@@ -19,9 +19,9 @@ import {
   onSnapshot
 } from 'https://www.gstatic.com/firebasejs/11.0.0/firebase-firestore.js';
 
-// FIREBASE CONFIG CỦA BẠN
+// FIREBASE CONFIG CỦA BẠN (ĐÃ FIX CHUẨN CHỮ O HOA TRONG API KEY)
 const FIREBASE_CONFIG = {
-  apiKey: "AIzaSyAAMSZjgs312L68V6GvPbWJHDx05OHNo8Y",
+  apiKey: "AIzaSyAAMSZjgs312L68V6GvPbWJHDxO5OHNo8Y",
   authDomain: "plans-2009510.firebaseapp.com",
   projectId: "plans-2009510",
   storageBucket: "plans-2009510.firebasestorage.app",
@@ -150,6 +150,7 @@ const injectStyles = () => {
       border-radius: 50%;
       border: 2px solid #2b2b2b;
       background: #fff;
+      color: #2b2b2b;
       font-weight: 800;
       cursor: pointer;
     }
@@ -161,6 +162,7 @@ const injectStyles = () => {
       border: 2px solid #2b2b2b;
       border-radius: 12px;
       background: #fff;
+      color: #2b2b2b;
       font-family: inherit;
       font-size: 14px;
       outline: none;
