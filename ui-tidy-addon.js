@@ -1,18 +1,15 @@
 /* =====================================================================
-   INKDAY UI TIDY ADD-ON (BẢN FIX SẠCH LỖI):
-   - Khóa chặt không bao giờ chạm vào nút trong Modal/Popup ẩn
-   - Chỉ gom đúng các nút nổi: Túi Mù, Boss & Lặp, Vào Trận, Tổng Kết, Vứt tạm, Đã đồng bộ
-   - Ẩn nút "Cày cùng Thỏ" và nút "Sync" bị trùng
-   - Có nút Thu gọn / Mở rộng gọn gàng ngay phía trên thanh dock
+   INKDAY UI TIDY ADD-ON (V3 - DỨT ĐIỂM):
+   - Chỉ quét trực tiếp các thanh nổi nhỏ (không bao giờ đụng vào Modal/Popup)
+   - Gom chung: Túi Mù, Boss & Lặp, Vào Trận, Tổng Kết, Vứt tạm, Đã đồng bộ
+   - Ẩn nút "Cày cùng Thỏ" & nút "Sync" bị trùng
+   - Có nút Thu gọn / Mở tiện ích cực gọn
    ===================================================================== */
 (function () {
   const COLLAPSE_KEY = 'inkday_utility_tray_collapsed';
   let isCollapsed = localStorage.getItem(COLLAPSE_KEY) === 'true';
   let isOrganizing = false;
 
-  /* -------------------------------------------------
-     1. CSS CHO KHUNG TIỆN ÍCH THU GỌN / MỞ RỘNG
-     ------------------------------------------------- */
   const style = document.createElement('style');
   style.textContent = `
     .app-shell {
@@ -26,7 +23,7 @@
       transform: translateX(-50%);
       width: calc(100% - 28px);
       max-width: 452px;
-      max-height: 150px;
+      max-height: 145px;
       overflow-y: auto;
       background: var(--nav-bg, rgba(255, 253, 248, 0.96));
       backdrop-filter: blur(10px);
@@ -190,9 +187,6 @@
   `;
   document.head.appendChild(style);
 
-  /* -------------------------------------------------
-     2. TẠO KHUNG #inkdayUtilityTray
-     ------------------------------------------------- */
   const tray = document.createElement('section');
   tray.id = 'inkdayUtilityTray';
   tray.className = 'tidy-empty' + (isCollapsed ? ' collapsed' : '');
@@ -221,57 +215,31 @@
     if (typeof playSound === 'function') playSound('tap');
   });
 
-  /* -------------------------------------------------
-     3. BỘ LỌC 3 LỚP AN TOÀN (CHỈ BẮT ĐÚNG NÚT NỔI THẬT)
-     ------------------------------------------------- */
-  function isProtected(el) {
-    if (!el || el === document.body || el === document.documentElement) return true;
+  function isProtectedRoot(el) {
+    if (!el || el.nodeType !== 1) return true;
+    if (['SCRIPT', 'STYLE', 'LINK', 'CANVAS'].includes(el.tagName)) return true;
     return Boolean(
-      el.matches('#inkdayUtilityTray, .bottom-dock, .modal-backdrop, #toast, #doodleCanvas, #blinkLayer, .app-shell') ||
-      el.closest('#inkdayUtilityTray, .bottom-dock, .modal-backdrop, #toast, #doodleCanvas, #blinkLayer, .app-shell')
+      el.matches('#inkdayUtilityTray, .bottom-dock, .modal-backdrop, #toast, #doodleCanvas, #blinkLayer, .app-shell')
     );
   }
 
-  function isModalOrHiddenAncestor(el) {
-    let cur = el;
-    while (cur && cur !== document.body && cur !== document.documentElement) {
-      const cs = window.getComputedStyle(cur);
-      if (cs.display === 'none' || cs.visibility === 'hidden' || parseFloat(cs.opacity) === 0) {
-        return true;
-      }
-      const meta = ((cur.id || '') + ' ' + (typeof cur.className === 'string' ? cur.className : '')).toLowerCase();
-      if (/(modal|backdrop|overlay|dialog|popup|sheet|drawer)/.test(meta)) {
-        return true;
-      }
-      cur = cur.parentElement;
-    }
+  function isModalOrTooBig(el) {
+    const cs = window.getComputedStyle(el);
+    if (cs.position !== 'fixed') return true;
+    if (cs.display === 'none' || cs.visibility === 'hidden' || parseFloat(cs.opacity) === 0) return true;
+
+    const meta = ((el.id || '') + ' ' + (typeof el.className === 'string' ? el.className : '')).toLowerCase();
+    if (/(modal|backdrop|overlay|dialog|popup|sheet|drawer)/.test(meta)) return true;
+
+    // Bảng hộp thoại luôn có ô nhập liệu hoặc tiêu đề -> loại ngay
+    if (el.querySelector('input, textarea, select, form, h1, h2, h3, h4')) return true;
+
+    const r = el.getBoundingClientRect();
+    if (r.width === 0 || r.height === 0) return true;
+    if (r.height > 260) return true;
     return false;
   }
 
-  function isSmallVisiblePill(el) {
-    if (isModalOrHiddenAncestor(el)) return false;
-    const r = el.getBoundingClientRect();
-    // Chỉ nhận nút nhỏ gọn đang thực sự hiện trên màn hình
-    return r.width >= 28 && r.height >= 20 && r.width <= 260 && r.height <= 64;
-  }
-
-  function findSmallFixedShell(el) {
-    let cur = el;
-    while (cur && cur !== document.body && cur !== document.documentElement) {
-      if (isProtected(cur)) return null;
-      const cs = window.getComputedStyle(cur);
-      if (cs.position === 'fixed') {
-        const r = cur.getBoundingClientRect();
-        // Khung chứa thanh nổi phải là thanh ngang thấp hoặc nút nhỏ, tuyệt đối không phải khung modal to
-        if (r.height > 120) return null;
-        return cur;
-      }
-      cur = cur.parentElement;
-    }
-    return null;
-  }
-
-  // Danh sách trắng (Whitelist) đúng các nút được phép xử lý
   function classifyFloatingText(rawText) {
     const txt = (rawText || '').replace(/\s+/g, ' ').trim().toLowerCase();
     if (!txt || txt.length > 28) return null;
@@ -296,7 +264,6 @@
     ) {
       return { action: 'adopt', order: 'tidy-order-6', isSync: true };
     }
-
     return null;
   }
 
@@ -306,59 +273,94 @@
       syncBtns.forEach(b => b.classList.remove('tidy-hidden-redundant'));
       return;
     }
-    // Giữ nút "Đã đồng bộ / Đang đồng bộ", ẩn nút "Sync" thừa
     let keeper = syncBtns.find(b => (b.textContent || '').toLowerCase().includes('đồng bộ'));
     if (!keeper) keeper = syncBtns[syncBtns.length - 1];
+    syncBtns.forEach(b => b.classList.toggle('tidy-hidden-redundant', b !== keeper));
+  }
 
-    syncBtns.forEach(b => {
-      b.classList.toggle('tidy-hidden-redundant', b !== keeper);
+  function processFixedContainer(container) {
+    if (isProtectedRoot(container)) return;
+    if (container.classList.contains('tidy-hidden-shell') || container.classList.contains('tidy-hidden-redundant')) return;
+    if (isModalOrTooBig(container)) return;
+
+    // 1. Trường hợp chính container là 1 nút bấm độc lập
+    const selfButtons = Array.from(container.querySelectorAll('button, [role="button"], a'));
+    if (selfButtons.length === 0) {
+      const selfInfo = classifyFloatingText(container.textContent);
+      if (selfInfo) {
+        if (selfInfo.action === 'hide') {
+          container.classList.add('tidy-hidden-redundant');
+        } else {
+          container.classList.add('tidy-adopted-btn', selfInfo.order);
+          if (selfInfo.isSync) container.classList.add('tidy-sync-btn');
+          itemsHost.appendChild(container);
+        }
+        return;
+      }
+
+      // Trường hợp các thẻ con là <div> thay vì <button>
+      const subDivs = Array.from(container.children);
+      let touched = false;
+      subDivs.forEach(child => {
+        const info = classifyFloatingText(child.textContent);
+        if (!info) return;
+        touched = true;
+        if (info.action === 'hide') {
+          child.classList.add('tidy-hidden-redundant');
+        } else {
+          child.classList.add('tidy-adopted-btn', info.order);
+          if (info.isSync) child.classList.add('tidy-sync-btn');
+          itemsHost.appendChild(child);
+        }
+      });
+      if (touched) {
+        const left = Array.from(container.children).filter(
+          c => !c.classList.contains('tidy-hidden-redundant') && window.getComputedStyle(c).display !== 'none'
+        );
+        if (left.length === 0) container.classList.add('tidy-hidden-shell');
+      }
+      return;
+    }
+
+    // 2. Trường hợp container là thanh chứa nhiều <button>
+    let adoptedAny = false;
+    selfButtons.forEach(btn => {
+      if (btn.classList.contains('tidy-hidden-redundant')) return;
+      const info = classifyFloatingText(btn.textContent);
+      if (!info) return;
+      adoptedAny = true;
+      if (info.action === 'hide') {
+        btn.classList.add('tidy-hidden-redundant');
+      } else {
+        btn.classList.add('tidy-adopted-btn', info.order);
+        if (info.isSync) btn.classList.add('tidy-sync-btn');
+        itemsHost.appendChild(btn);
+      }
     });
+
+    if (adoptedAny) {
+      const leftVisible = Array.from(container.querySelectorAll('button, [role="button"], a')).filter(
+        b => !b.classList.contains('tidy-hidden-redundant') && window.getComputedStyle(b).display !== 'none'
+      );
+      if (leftVisible.length === 0) container.classList.add('tidy-hidden-shell');
+    }
   }
 
   function organizeFloatingUI() {
     if (isOrganizing) return;
     isOrganizing = true;
-
     try {
-      const touchedShells = new Set();
+      Array.from(document.body.children).forEach(processFixedContainer);
 
-      // Quét các nút & thẻ nổi trực tiếp nằm ngoài .app-shell và ngoài modal
-      const candidates = Array.from(document.querySelectorAll('body button, body [role="button"], body > div'));
-
-      candidates.forEach(el => {
-        if (isProtected(el)) return;
-        if (el.classList.contains('tidy-hidden-redundant') || el.classList.contains('tidy-hidden-shell')) return;
-        // Nếu là div chứa button bên trong thì bỏ qua, để vòng lặp tự xử lý từng button con
-        if (el.tagName === 'DIV' && el.querySelector('button, [role="button"]')) return;
-
-        const info = classifyFloatingText(el.textContent);
-        if (!info) return;
-        if (!isSmallVisiblePill(el)) return;
-
-        const shell = findSmallFixedShell(el);
-        if (!shell) return;
-
-        if (info.action === 'hide') {
-          el.classList.add('tidy-hidden-redundant');
-          if (shell !== el) touchedShells.add(shell);
-          return;
-        }
-
-        if (shell !== el) touchedShells.add(shell);
-        el.classList.add('tidy-adopted-btn', info.order);
-        if (info.isSync) el.classList.add('tidy-sync-btn');
-        itemsHost.appendChild(el);
-      });
-
-      // Chỉ ẩn các thanh vỏ rỗng sau khi đã rút nút ra
-      touchedShells.forEach(shell => {
-        const leftVisible = Array.from(shell.querySelectorAll('button, [role="button"]')).filter(
-          b => !b.classList.contains('tidy-hidden-redundant') && window.getComputedStyle(b).display !== 'none'
-        );
-        if (leftVisible.length === 0) {
-          shell.classList.add('tidy-hidden-shell');
-        }
-      });
+      const appShell = document.querySelector('.app-shell');
+      if (appShell) {
+        Array.from(appShell.children).forEach(child => {
+          if (child.matches('.top-bar, .control-strip, .mascot-card, .calendar-card, .day-section-head, .energy-bar-card, .task-list, .desktop-top-row, .desktop-workspace')) {
+            return;
+          }
+          processFixedContainer(child);
+        });
+      }
 
       dedupeSyncButtons();
 
@@ -376,7 +378,7 @@
     if (isOrganizing) return;
     const needScan = mutations.some(m => {
       const t = m.target;
-      return t && t.nodeType === 1 && !t.closest('#blinkLayer, #doodleCanvas, .modal-backdrop, .app-shell');
+      return t && t.nodeType === 1 && !t.closest('#blinkLayer, #doodleCanvas, .modal-backdrop');
     });
     if (!needScan) return;
     clearTimeout(debounceTimer);
@@ -387,6 +389,6 @@
 
   organizeFloatingUI();
   setTimeout(organizeFloatingUI, 300);
-  setTimeout(organizeFloatingUI, 900);
-  setTimeout(organizeFloatingUI, 2000);
+  setTimeout(organizeFloatingUI, 1000);
+  setTimeout(organizeFloatingUI, 2200);
 })();
