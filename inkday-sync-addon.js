@@ -1,6 +1,8 @@
 /* ==========================================================================
-   InkDay Cloud Sync Add-on (Firestore + Email/Password)
-   Tự đồng bộ toàn bộ dữ liệu InkDay & các add-on giữa Laptop và Điện thoại
+   InkDay Cloud Sync Add-on V2 (Smart Merge + Chống đè mất đồ)
+   - Bỏ qua các phím UI cục bộ (Thu gọn Tiện ích, Đếm ngược) để tránh đẩy bản cũ
+   - Chặn đẩy lên mây trước khi tải xong bản đồng bộ đầu tiên lúc mở app
+   - Gộp thông minh (Smart Merge): KHÔNG BAO GIỜ mất đồ/set/nền/túi mù đã mua
    ========================================================================== */
 
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.0.0/firebase-app.js';
@@ -19,7 +21,7 @@ import {
   onSnapshot
 } from 'https://www.gstatic.com/firebasejs/11.0.0/firebase-firestore.js';
 
-// FIREBASE CONFIG CỦA BẠN (ĐÃ FIX CHUẨN CHỮ O HOA TRONG API KEY)
+// FIREBASE CONFIG CỦA BẠN (GIỮ NGUYÊN 100%)
 const FIREBASE_CONFIG = {
   apiKey: "AIzaSyAAMSZjgs312L68V6GvPbWJHDxO5OHNo8Y",
   authDomain: "plans-2009510.firebaseapp.com",
@@ -33,14 +35,24 @@ const FIREBASE_CONFIG = {
 const COLLECTION_NAME = 'inkday_users';
 const INTERNAL_PREFIX = 'iks_';
 const LAST_TS_KEY = 'iks_last_sync_ts';
+const LAST_HASH_KEY = 'iks_last_sync_hash';
 const DEVICE_ID_KEY = 'iks_device_id';
 
-// Lưu lại hàm localStorage gốc trước khi gắn bộ theo dõi
+// Các key giao diện riêng từng máy -> tuyệt đối KHÔNG đồng bộ để khỏi đẩy đè nhầm
+const IGNORED_UI_KEYS = new Set([
+  'inkday_utility_tray_collapsed',
+  'inkday_countdown_collapsed',
+  'inkday_blink_mode'
+]);
+
 const origSetItem = Storage.prototype.setItem;
 const origRemoveItem = Storage.prototype.removeItem;
 
-const isInternalKey = (key = '') =>
-  key.startsWith(INTERNAL_PREFIX) || key.startsWith('firebase:');
+const isIgnoredKey = (key = '') =>
+  !key ||
+  key.startsWith(INTERNAL_PREFIX) ||
+  key.startsWith('firebase:') ||
+  IGNORED_UI_KEYS.has(key);
 
 const getDeviceId = () => {
   let id = localStorage.getItem(DEVICE_ID_KEY);
@@ -53,13 +65,14 @@ const getDeviceId = () => {
 
 const getLastSyncTs = () => Number(localStorage.getItem(LAST_TS_KEY) || 0);
 const setLastSyncTs = (ts) => origSetItem.call(localStorage, LAST_TS_KEY, String(ts));
+const getLastSyncHash = () => localStorage.getItem(LAST_HASH_KEY) || '';
+const setLastSyncHash = (h) => origSetItem.call(localStorage, LAST_HASH_KEY, String(h));
 
-// Gom toàn bộ dữ liệu lịch & add-on hiện có trong localStorage
 const collectLocalPayload = () => {
   const payload = {};
   for (let i = 0; i < localStorage.length; i += 1) {
     const key = localStorage.key(i);
-    if (key && !isInternalKey(key)) {
+    if (key && !isIgnoredKey(key)) {
       payload[key] = localStorage.getItem(key);
     }
   }
@@ -69,9 +82,102 @@ const collectLocalPayload = () => {
 const stableStringify = (obj = {}) => {
   const sorted = {};
   Object.keys(obj).sort().forEach((k) => {
-    sorted[k] = obj[k];
+    if (!isIgnoredKey(k)) sorted[k] = obj[k];
   });
   return JSON.stringify(sorted);
+};
+
+/* --- BỘ GỘP THÔNG MINH (SMART MERGE): KHÔNG BAO GIỜ MẤT ĐỒ ĐÃ MUA --- */
+const unionArrays = (a, b) => Array.from(new Set([
+  ...(Array.isArray(a) ? a : []),
+  ...(Array.isArray(b) ? b : [])
+]));
+
+const safeParseJson = (str) => {
+  try {
+    return typeof str === 'string' ? JSON.parse(str) : null;
+  } catch {
+    return null;
+  }
+};
+
+const mergePlannerJson = (localStr, cloudStr, preferCloud) => {
+  const loc = safeParseJson(localStr);
+  const cld = safeParseJson(cloudStr);
+  if (!loc) return cloudStr;
+  if (!cld) return localStr;
+
+  const winner = preferCloud ? cld : loc;
+  const loser = preferCloud ? loc : cld;
+  const merged = { ...loser, ...winner };
+
+  // Luôn cộng gộp tất cả phụ kiện, set đồ, phông nền & lịch sử chuỗi từ cả 2 máy
+  merged.ownedAccessories = unionArrays(loc.ownedAccessories, cld.ownedAccessories);
+  merged.sealOwned = unionArrays(loc.sealOwned, cld.sealOwned);
+  merged.swanOwned = unionArrays(loc.swanOwned, cld.swanOwned);
+  merged.planLogDates = unionArrays(loc.planLogDates, cld.planLogDates).sort();
+  merged.maxStreak = Math.max(Number(loc.maxStreak || 0), Number(cld.maxStreak || 0));
+
+  const locKd = loc.khoDo && typeof loc.khoDo === 'object' ? loc.khoDo : {};
+  const cldKd = cld.khoDo && typeof cld.khoDo === 'object' ? cld.khoDo : {};
+  const winKd = preferCloud ? cldKd : locKd;
+  const losKd = preferCloud ? locKd : cldKd;
+
+  merged.khoDo = {
+    ...losKd,
+    ...winKd,
+    ownedSets: unionArrays(locKd.ownedSets, cldKd.ownedSets),
+    ownedBgs: unionArrays(locKd.ownedBgs, cldKd.ownedBgs)
+  };
+  delete merged.khoDo.walletSync;
+
+  return JSON.stringify(merged);
+};
+
+const mergeUpgradeJson = (localStr, cloudStr, preferCloud) => {
+  const loc = safeParseJson(localStr);
+  const cld = safeParseJson(cloudStr);
+  if (!loc) return cloudStr;
+  if (!cld) return localStr;
+
+  const winner = preferCloud ? cld : loc;
+  const loser = preferCloud ? loc : cld;
+  const merged = { ...loser, ...winner };
+
+  // Không bao giờ mất phụ kiện Túi Mù & quà Streak đã mở ở bất kỳ máy nào
+  merged.inventory = unionArrays(loc.inventory, cld.inventory);
+  merged.sealCompanion = Boolean(loc.sealCompanion || cld.sealCompanion);
+  merged.lolitaOutfit = Boolean(loc.lolitaOutfit || cld.lolitaOutfit);
+  merged.moodLog = { ...(loser.moodLog || {}), ...(winner.moodLog || {}) };
+  merged.bonusCoins = 0;
+  merged.coinsMigratedToMain = true;
+
+  return JSON.stringify(merged);
+};
+
+const smartMergePayloads = (localPayload = {}, cloudPayload = {}, preferCloud = true) => {
+  const allKeys = new Set([...Object.keys(localPayload), ...Object.keys(cloudPayload)]);
+  const result = {};
+
+  allKeys.forEach((key) => {
+    if (isIgnoredKey(key)) return;
+    const locVal = localPayload[key];
+    const cldVal = cloudPayload[key];
+
+    if (key === 'inkday_planner_v1') {
+      result[key] = mergePlannerJson(locVal, cldVal, preferCloud);
+    } else if (key === 'inkday_upgrade_v2_data') {
+      result[key] = mergeUpgradeJson(locVal, cldVal, preferCloud);
+    } else if (preferCloud) {
+      if (typeof cldVal === 'string') result[key] = cldVal;
+      else if (typeof locVal === 'string') result[key] = locVal;
+    } else {
+      if (typeof locVal === 'string') result[key] = locVal;
+      else if (typeof cldVal === 'string') result[key] = cldVal;
+    }
+  });
+
+  return result;
 };
 
 // --- GIAO DIỆN ĐỒNG BỘ PHONG CÁCH INKDAY ---
@@ -312,7 +418,10 @@ const bootSync = () => {
   overlay.addEventListener('click', (e) => {
     if (e.target === overlay) overlay.classList.remove('iks-open');
   });
-  fab.addEventListener('click', () => overlay.classList.add('iks-open'));
+  fab.addEventListener('click', () => {
+    renderModal();
+    overlay.classList.add('iks-open');
+  });
 
   const app = initializeApp(FIREBASE_CONFIG);
   const auth = getAuth(app);
@@ -323,73 +432,110 @@ const bootSync = () => {
   let unsubscribeDoc = null;
   let pushTimer = null;
   let isApplyingCloud = false;
+  let isInitialSyncDone = false; // Khóa đẩy lên mây cho tới khi kiểm tra Cloud xong lúc mới mở app
   let lastPushedHash = '';
+  let lastKnownCloudPayload = null;
 
-  const setFabStatus = (state, text) => {
+  const setFabStatus = (st, text) => {
     fab.classList.remove('iks-fab-ok', 'iks-fab-busy');
-    if (state === 'ok') fab.classList.add('iks-fab-ok');
-    if (state === 'busy') fab.classList.add('iks-fab-busy');
+    if (st === 'ok') fab.classList.add('iks-fab-ok');
+    if (st === 'busy') fab.classList.add('iks-fab-busy');
     fab.textContent = text;
   };
 
-  // Áp dữ liệu từ mây xuống máy hiện tại và tải lại trang để UI cập nhật sạch
-  const applyCloudPayload = (cloudPayload, cloudTs, silent = false) => {
-    const localHash = stableStringify(collectLocalPayload());
-    const cloudHash = stableStringify(cloudPayload || {});
+  // Áp dữ liệu từ mây xuống máy hiện tại (CÓ GỘP THÔNG MINH ĐỂ KHÔNG MẤT ĐỒ ĐÃ MUA)
+  const applyCloudPayload = async (cloudPayload, cloudTs, silent = false) => {
+    const localPayload = collectLocalPayload();
+    const mergedPayload = smartMergePayloads(localPayload, cloudPayload || {}, true);
 
-    if (localHash === cloudHash) {
+    const localHash = stableStringify(localPayload);
+    const cloudHash = stableStringify(cloudPayload || {});
+    const mergedHash = stableStringify(mergedPayload);
+
+    lastKnownCloudPayload = mergedPayload;
+
+    if (localHash === mergedHash) {
       setLastSyncTs(cloudTs);
-      lastPushedHash = cloudHash;
+      setLastSyncHash(mergedHash);
+      lastPushedHash = mergedHash;
+      setFabStatus('ok', '☁️ Đã đồng bộ');
       return;
     }
 
     isApplyingCloud = true;
     try {
-      const keysToRemove = [];
-      for (let i = 0; i < localStorage.length; i += 1) {
-        const k = localStorage.key(i);
-        if (k && !isInternalKey(k) && !(k in cloudPayload)) {
-          keysToRemove.push(k);
-        }
-      }
-      keysToRemove.forEach((k) => origRemoveItem.call(localStorage, k));
-
-      Object.entries(cloudPayload).forEach(([k, v]) => {
-        if (!isInternalKey(k) && typeof v === 'string') {
+      Object.entries(mergedPayload).forEach(([k, v]) => {
+        if (!isIgnoredKey(k) && typeof v === 'string') {
           origSetItem.call(localStorage, k, v);
         }
       });
 
-      setLastSyncTs(cloudTs);
-      lastPushedHash = cloudHash;
+      let finalTs = cloudTs;
+      // Nếu máy hiện tại có món đồ mới gộp thêm so với Cloud -> đẩy bản đã gộp lên Cloud luôn
+      if (mergedHash !== cloudHash && currentUser) {
+        finalTs = Math.max(Date.now(), cloudTs + 1);
+        const ref = doc(db, COLLECTION_NAME, currentUser.uid);
+        await setDoc(ref, {
+          payload: mergedPayload,
+          updatedAt: finalTs,
+          deviceId
+        });
+      }
+
+      setLastSyncTs(finalTs);
+      setLastSyncHash(mergedHash);
+      lastPushedHash = mergedHash;
     } finally {
       isApplyingCloud = false;
     }
 
-    if (!silent) showToast('☁️ Có lịch mới từ máy khác, đang cập nhật...');
-    setTimeout(() => window.location.reload(), 650);
+    if (!silent) showToast('☁️ Đã gộp dữ liệu mới nhất, đang làm mới...');
+    setTimeout(() => window.location.reload(), 550);
   };
 
-  // Đẩy toàn bộ dữ liệu máy hiện tại lên Firestore
+  // Đẩy dữ liệu máy hiện tại lên Firestore (gộp giữ đồ đã mua từ bản Cloud gần nhất)
   const pushToCloud = async (force = false) => {
     if (!currentUser || isApplyingCloud) return;
-    const payload = collectLocalPayload();
-    const hash = stableStringify(payload);
-    if (!force && hash === lastPushedHash) return;
+    if (!force && !isInitialSyncDone) return;
+
+    const rawLocal = collectLocalPayload();
+    let payloadToPush = lastKnownCloudPayload
+      ? smartMergePayloads(rawLocal, lastKnownCloudPayload, false)
+      : rawLocal;
+
+    const hash = stableStringify(payloadToPush);
+    if (!force && hash === lastPushedHash) {
+      setFabStatus('ok', '☁️ Đã đồng bộ');
+      return;
+    }
 
     setFabStatus('busy', '☁️ Đang lưu...');
-    const now = Date.now();
     try {
       const ref = doc(db, COLLECTION_NAME, currentUser.uid);
+
+      // Nếu bấm ép đẩy thủ công -> đọc bản Cloud hiện tại để bảo vệ đồ đã mua bên máy kia
+      if (force) {
+        const snap = await getDoc(ref);
+        if (snap.exists()) {
+          const cloudData = snap.data()?.payload || {};
+          payloadToPush = smartMergePayloads(rawLocal, cloudData, false);
+        }
+      }
+
+      const finalHash = stableStringify(payloadToPush);
+      const now = Date.now();
       await setDoc(ref, {
-        payload,
+        payload: payloadToPush,
         updatedAt: now,
         deviceId
       });
+
+      lastKnownCloudPayload = payloadToPush;
       setLastSyncTs(now);
-      lastPushedHash = hash;
+      setLastSyncHash(finalHash);
+      lastPushedHash = finalHash;
       setFabStatus('ok', '☁️ Đã đồng bộ');
-      if (force) showToast('⬆️ Đã đẩy lịch máy này lên mây!');
+      if (force) showToast('⬆️ Đã đẩy lịch & đồ máy này lên mây!');
     } catch (err) {
       setFabStatus('idle', '☁️ Lỗi đồng bộ');
       showToast(translateAuthError(err));
@@ -409,7 +555,7 @@ const bootSync = () => {
       const data = snap.data();
       const cloudTs = Number(data.updatedAt || 0);
       if (force || cloudTs > getLastSyncTs()) {
-        applyCloudPayload(data.payload || {}, cloudTs, false);
+        await applyCloudPayload(data.payload || {}, cloudTs, false);
         setFabStatus('ok', '☁️ Đã đồng bộ');
       } else {
         setFabStatus('ok', '☁️ Đã đồng bộ');
@@ -421,35 +567,43 @@ const bootSync = () => {
     }
   };
 
-  // Tự động lên lịch đẩy lên mây sau 1.5 giây kể từ lúc bạn sửa lịch
+  // Đẩy nhanh sau 650ms kể từ lúc bạn tick lịch / mua đồ (chỉ chạy sau khi init sync xong)
   const schedulePush = () => {
-    if (!currentUser || isApplyingCloud) return;
+    if (!currentUser || isApplyingCloud || !isInitialSyncDone) return;
     clearTimeout(pushTimer);
     setFabStatus('busy', '☁️ Chờ lưu...');
-    pushTimer = setTimeout(() => pushToCloud(false), 1500);
+    pushTimer = setTimeout(() => pushToCloud(false), 650);
   };
 
-  // Bắt mọi thay đổi localStorage từ app chính & các add-on khác
+  // Khi chuyển tab / ẩn app trên điện thoại -> đẩy ngay lập tức nếu đang có thay đổi chờ lưu
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden' && pushTimer) {
+      clearTimeout(pushTimer);
+      pushTimer = null;
+      pushToCloud(false);
+    }
+  });
+
+  // Chỉ theo dõi các key dữ liệu thật (bỏ qua key UI đóng/mở khung)
   Storage.prototype.setItem = function (key, value) {
     origSetItem.call(this, key, value);
-    if (this === window.localStorage && !isInternalKey(String(key)) && !isApplyingCloud) {
+    if (this === window.localStorage && !isIgnoredKey(String(key)) && !isApplyingCloud) {
       schedulePush();
     }
   };
 
   Storage.prototype.removeItem = function (key) {
     origRemoveItem.call(this, key);
-    if (this === window.localStorage && !isInternalKey(String(key)) && !isApplyingCloud) {
+    if (this === window.localStorage && !isIgnoredKey(String(key)) && !isApplyingCloud) {
       schedulePush();
     }
   };
 
-  // Render nội dung bên trong cửa sổ Đồng bộ
   const renderModal = () => {
     if (!currentUser) {
       bodyEl.innerHTML = `
         <div class="iks-box">
-          Đăng nhập cùng 1 tài khoản trên <b>laptop</b> và <b>điện thoại</b> để lịch, xu và Bé Thỏ tự đi theo nhau nha.
+          Đăng nhập cùng 1 tài khoản trên <b>laptop</b> và <b>điện thoại</b> để lịch, xu, Kho Đồ và Túi Mù tự đi theo nhau nha.
         </div>
         <input type="email" id="iks-email" class="iks-field" placeholder="Email của bạn..." autocomplete="email" />
         <input type="password" id="iks-pass" class="iks-field" placeholder="Mật khẩu (ít nhất 6 ký tự)..." autocomplete="current-password" />
@@ -458,7 +612,7 @@ const bootSync = () => {
           <button type="button" id="iks-signup" class="iks-btn iks-btn-blue">✨ Tạo tài khoản</button>
         </div>
         <div class="iks-err" id="iks-err"></div>
-        <p class="iks-note">💡 Mẹo: Lần đầu tiên hãy đăng nhập trên máy đang có sẵn lịch chuẩn trước, đợi hiện "☁️ Đã đồng bộ" rồi mới đăng nhập trên máy thứ 2.</p>
+        <p class="iks-note">💡 Mẹo: Đăng nhập trước trên máy có dữ liệu chuẩn, đợi hiện "☁️ Đã đồng bộ" rồi mở máy thứ 2.</p>
       `;
 
       const emailEl = bodyEl.querySelector('#iks-email');
@@ -503,6 +657,7 @@ const bootSync = () => {
       <div class="iks-box">
         <div><b>Tài khoản:</b> ${currentUser.email}</div>
         <div><b>Đồng bộ gần nhất:</b> ${lastTime}</div>
+        <div style="color:#15803d;font-weight:700;margin-top:3px;">🛡️ Đã bật Gộp Thông Minh (chống mất đồ đã mua)</div>
       </div>
       <div class="iks-actions">
         <button type="button" id="iks-push" class="iks-btn iks-btn-mint">⬆️ Đẩy máy này lên mây</button>
@@ -511,7 +666,7 @@ const bootSync = () => {
       <div class="iks-actions">
         <button type="button" id="iks-logout" class="iks-btn iks-btn-danger">🚪 Đăng xuất</button>
       </div>
-      <p class="iks-note">Mỗi lần bạn thêm/tick lịch, add-on tự lưu lên Firestore sau 1.5 giây. 2 nút trên dùng khi bạn muốn ép đồng bộ ngay lập tức.</p>
+      <p class="iks-note">Tự lưu sau 0.65 giây mỗi khi tick lịch hay mua đồ. Đồ đã mua ở cả 2 máy luôn được cộng gộp an toàn.</p>
     `;
 
     bodyEl.querySelector('#iks-push').addEventListener('click', () => pushToCloud(true));
@@ -525,6 +680,8 @@ const bootSync = () => {
   // Lắng nghe trạng thái đăng nhập & bật đồng bộ thời gian thực
   onAuthStateChanged(auth, async (user) => {
     currentUser = user;
+    isInitialSyncDone = false;
+
     if (unsubscribeDoc) {
       unsubscribeDoc();
       unsubscribeDoc = null;
@@ -543,18 +700,28 @@ const bootSync = () => {
     try {
       const snap = await getDoc(ref);
       const localTs = getLastSyncTs();
+      const localPayload = collectLocalPayload();
+      const localHash = stableStringify(localPayload);
 
       if (!snap.exists()) {
+        isInitialSyncDone = true;
         await pushToCloud(true);
       } else {
         const data = snap.data();
         const cloudTs = Number(data.updatedAt || 0);
+        const cloudPayload = data.payload || {};
+        lastKnownCloudPayload = cloudPayload;
+
         if (cloudTs > localTs) {
-          applyCloudPayload(data.payload || {}, cloudTs, false);
-        } else if (localTs > cloudTs) {
+          await applyCloudPayload(cloudPayload, cloudTs, false);
+          isInitialSyncDone = true;
+        } else if (localTs > cloudTs || (getLastSyncHash() && localHash !== getLastSyncHash())) {
+          isInitialSyncDone = true;
           await pushToCloud(true);
         } else {
-          lastPushedHash = stableStringify(collectLocalPayload());
+          lastPushedHash = localHash;
+          setLastSyncHash(localHash);
+          isInitialSyncDone = true;
           setFabStatus('ok', '☁️ Đã đồng bộ');
         }
       }
@@ -569,13 +736,14 @@ const bootSync = () => {
         if (cloudTs > getLastSyncTs()) {
           const tag = document.activeElement?.tagName;
           if (tag === 'INPUT' || tag === 'TEXTAREA') {
-            showToast('☁️ Máy kia vừa sửa lịch — bấm nút ☁️ để kéo về nha!');
+            showToast('☁️ Máy kia vừa cập nhật — bấm nút ☁️ để gộp về nha!');
             return;
           }
           applyCloudPayload(data.payload || {}, cloudTs, false);
         }
       });
     } catch (err) {
+      isInitialSyncDone = true;
       setFabStatus('idle', '☁️ Lỗi đồng bộ');
       showToast(translateAuthError(err));
     }
