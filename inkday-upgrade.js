@@ -1,7 +1,7 @@
 /**
  * ============================================================================
- * INKDAY UPGRADE PACK v2.0 (Neo-Doodle Edition - Fixed)
- * Drop-in module cho index.html - Không xung đột code cũ
+ * INKDAY UPGRADE PACK v2.1 (Unified Single Coin Wallet Edition)
+ * Gộp chung 100% xu Vào Trận / Boss / Lặp / Túi Mù vào túi xu gốc state.coins
  * ============================================================================
  */
 (function () {
@@ -92,7 +92,8 @@
 
   function createDefaultState() {
     return {
-      bonusCoins: 50, // Tặng 50 xu trải nghiệm mở túi mù lần đầu
+      bonusCoins: 50,
+      coinsMigratedToMain: false,
       streak: { count: 1, lastDate: getTodayStr() },
       inventory: ['item_sprout'],
       equipped: 'item_sprout',
@@ -130,10 +131,11 @@
     if (!Array.isArray(merged.recurring)) merged.recurring = def.recurring;
     if (!merged.moodLog || typeof merged.moodLog !== 'object') merged.moodLog = def.moodLog;
     if (typeof merged.bonusCoins !== 'number' || Number.isNaN(merged.bonusCoins)) merged.bonusCoins = 0;
+    if (typeof merged.coinsMigratedToMain !== 'boolean') merged.coinsMigratedToMain = false;
     return merged;
   }
 
-  function loadState() {
+  function loadUpgState() {
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
       if (raw) return normalizeState(JSON.parse(raw));
@@ -143,13 +145,48 @@
     return createDefaultState();
   }
 
-  let state = loadState();
+  // Đổi tên thành upgState để KHÔNG che mất túi xu chung (state) của app chính
+  let upgState = loadUpgState();
 
-  function saveState() {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  /* --- TÚI XU CHUNG DUY NHẤT (ĐỌC / GHI THẲNG VÀO state.coins) --- */
+  function getTotalCoins() {
+    if (typeof state !== 'undefined' && state && typeof state.coins === 'number') {
+      return Math.max(0, Math.round(state.coins));
+    }
+    try {
+      const raw = localStorage.getItem(BASE_STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (typeof parsed.coins === 'number') return Math.max(0, Math.round(parsed.coins));
+      }
+    } catch (e) {}
+    return 0;
+  }
+
+  function syncCoinBadge() {
+    const total = String(getTotalCoins());
+    ['coinCount', 'shopCoins', 'kdCoinDisplay'].forEach(id => {
+      const el = document.getElementById(id);
+      if (el && el.textContent !== total) el.textContent = total;
+    });
+    const gachaSpan = document.getElementById('id-gacha-coins');
+    if (gachaSpan) gachaSpan.textContent = `${total} xu`; }  function spendOrAddCoins(delta) { const nextVal = Math.max(0, getTotalCoins() + Number(delta \vert{}\vert{} 0)); if (typeof state !== 'undefined' && state) { state.coins = nextVal; if (typeof saveState === 'function') { saveState(); } else { try { localStorage.setItem(BASE_STORAGE_KEY, JSON.stringify(state)); } catch (e) {} } } else { try { const raw = localStorage.getItem(BASE_STORAGE_KEY); const parsed = raw ? JSON.parse(raw) : {}; parsed.coins = nextVal; localStorage.setItem(BASE_STORAGE_KEY, JSON.stringify(parsed)); } catch (e) {} }  if (typeof window.renderStatsAndTheme === 'function') { window.renderStatsAndTheme(); } syncCoinBadge(); }  // Gộp 1 lần duy nhất số bonusCoins cũ đang nằm tách biệt sang túi xu chung state.coins function migrateBonusCoinsToMainWallet() { if (upgState.coinsMigratedToMain) { if (upgState.bonusCoins !== 0) { upgState.bonusCoins = 0; localStorage.setItem(STORAGE_KEY, JSON.stringify(upgState)); } return; }  const oldBonus = Number(upgState.bonusCoins) \vert{}\vert{} 0; const alreadyMergedByKhoDo = Boolean( typeof state !== 'undefined' && state && state.khoDo && state.khoDo.walletSync && state.khoDo.walletSync.initialized );  if (oldBonus !== 0 && !alreadyMergedByKhoDo) { spendOrAddCoins(oldBonus); }  // Đặt mốc ví phụ về 0 để không bao giờ bị trừ ngược hay cộng đúp if ( typeof state !== 'undefined' && state && state.khoDo && state.khoDo.walletSync && state.khoDo.walletSync.extKeyBaselines ) { state.khoDo.walletSync.extKeyBaselines[`${STORAGE_KEY}::bonusCoins`] = 0;
+      if (typeof saveState === 'function') saveState();
+    }
+
+    upgState.bonusCoins = 0;
+    upgState.coinsMigratedToMain = true;
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(upgState));
+    syncCoinBadge();
+  }
+
+  function saveUpgState() {
+    upgState.bonusCoins = 0;
+    upgState.coinsMigratedToMain = true;
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(upgState));
     syncCoinBadge();
     renderMascotBadge();
-    if (state.firebaseUrl) {
+    if (upgState.firebaseUrl) {
       pushToFirebaseSilent();
     }
   }
@@ -157,25 +194,25 @@
   // --- 2. CẬP NHẬT STREAK HẰNG NGÀY ---
   function checkDailyStreak() {
     const today = getTodayStr();
-    if (state.streak.lastDate === today) return;
+    if (upgState.streak.lastDate === today) return;
 
-    const last = parseLocalDate(state.streak.lastDate);
+    const last = parseLocalDate(upgState.streak.lastDate);
     const now = parseLocalDate(today);
     const diffDays = last && now ? Math.round((now - last) / (1000 * 60 * 60 * 24)) : 0;
 
     if (diffDays === 1) {
-      state.streak.count = (Number(state.streak.count) || 0) + 1;
+      upgState.streak.count = (Number(upgState.streak.count) || 0) + 1;
     } else if (diffDays > 1 || !last) {
-      state.streak.count = 1;
+      upgState.streak.count = 1;
     }
-    state.streak.lastDate = today;
+    upgState.streak.lastDate = today;
 
-    if (state.streak.count >= 7) state.sealCompanion = true;
-    if (state.streak.count >= 15) state.lolitaOutfit = true;
-    saveState();
+    if (upgState.streak.count >= 7) upgState.sealCompanion = true;
+    if (upgState.streak.count >= 15) upgState.lolitaOutfit = true;
+    saveUpgState();
   }
 
-  // --- 3. ÂM THANH CUTE (WEB AUDIO API - DÙNG CHUNG 1 AUDIOCONTEXT) ---
+  // --- 3. ÂM THANH CUTE (WEB AUDIO API) ---
   let sharedAudioCtx = null;
 
   function playCuteTone(type = 'pop') {
@@ -240,12 +277,10 @@
         --id-shadow-sm: 2px 2px 0px #2D2A32;
       }
 
-      /* Chừa thêm khoảng trống đáy để không bị che task cuối */
       .app-shell {
         padding-bottom: 180px !important;
       }
 
-      /* Dock Nâng Cấp nằm gọn phía trên .bottom-dock, không đè nút + THÊM LỊCH */
       #id-upgrade-dock {
         position: fixed;
         bottom: calc(78px + env(safe-area-inset-bottom));
@@ -301,7 +336,6 @@
       .id-dock-btn.mint { background: #E3F6EF; }
       .id-dock-btn.lav { background: #F1EAFF; }
 
-      /* Thanh Lọc & Tìm Kiếm Nhanh */
       #id-quick-filter-bar {
         margin: 0 0 12px;
         padding: 10px 12px;
@@ -354,7 +388,6 @@
         box-shadow: 2px 2px 0px var(--id-ink);
       }
 
-      /* Huy hiệu Phụ kiện & Streak trên Mascot */
       #id-mascot-companion-bar {
         display: inline-flex;
         align-items: center;
@@ -373,7 +406,6 @@
         user-select: none;
       }
 
-      /* Bong bóng thoại khi chọc Thỏ */
       #id-bunny-toast {
         position: fixed;
         top: calc(18px + env(safe-area-inset-top));
@@ -397,7 +429,6 @@
         transform: translateX(-50%) translateY(0);
       }
 
-      /* Modal Chung Neo-Doodle */
       .id-modal-backdrop {
         position: fixed;
         inset: 0;
@@ -465,7 +496,6 @@
         box-shadow: var(--id-shadow-sm);
       }
 
-      /* Gacha Box Animation */
       .id-gacha-box {
         width: 120px;
         height: 120px;
@@ -491,7 +521,6 @@
         75% { transform: rotate(10deg) scale(1.08); }
       }
 
-      /* Boss HP Bar */
       .id-boss-card {
         background: #fff;
         color: var(--id-ink);
@@ -528,7 +557,6 @@
         opacity: 0.55;
       }
 
-      /* Sparkle Click Particle */
       .id-sparkle {
         position: fixed;
         pointer-events: none;
@@ -541,7 +569,6 @@
         100% { transform: translate(-50%, -160%) scale(1.3); opacity: 0; }
       }
 
-      /* Shake màn hình khi chém Boss */
       .id-hit-shake {
         animation: idHit 0.25s ease;
       }
@@ -551,7 +578,6 @@
         75% { transform: translateX(5px); }
       }
 
-      /* Timer Circle */
       .id-timer-display {
         font-family: 'Mali', monospace;
         font-size: 46px;
@@ -575,84 +601,19 @@
     el.className = 'id-sparkle';
     el.textContent = emoji;
     el.style.left = `${x}px`;
-    el.style.top = `${y}px`;
-    document.body.appendChild(el);
-    setTimeout(() => el.remove(), 850);
-  }
-
-  let toastTimer = null;
-  function showBunnyToast(msg) {
-    let toast = document.getElementById('id-bunny-toast');
-    if (!toast) {
-      toast = document.createElement('div');
-      toast.id = 'id-bunny-toast';
-      document.body.appendChild(toast);
-    }
-    toast.textContent = `🐰 ${msg}`;
+    el.style.top = `${y}px`; document.body.appendChild(el); setTimeout(() => el.remove(), 850); }  let toastTimer = null; function showBunnyToast(msg) { let toast = document.getElementById('id-bunny-toast'); if (!toast) { toast = document.createElement('div'); toast.id = 'id-bunny-toast'; document.body.appendChild(toast); } toast.textContent = `🐰 ${msg}`;
     toast.classList.add('show');
     clearTimeout(toastTimer);
     toastTimer = setTimeout(() => toast.classList.remove('show'), 3200);
   }
 
-  // --- 6. ĐỒNG BỘ XU & HUY HIỆU MASCOT TRÊN TRANG GỐC ---
-  let isSyncingCoins = false;
-
-  function getBaseCoins() {
-    try {
-      const raw = localStorage.getItem(BASE_STORAGE_KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        if (typeof parsed.coins === 'number') return parsed.coins;
-      }
-    } catch (e) {}
-
-    const coinEl = document.getElementById('coinCount');
-    if (coinEl) {
-      if (!coinEl.dataset.baseCoinsCaptured) {
-        coinEl.dataset.baseCoinsCaptured = String(parseInt(coinEl.textContent, 10) || 0);
-      }
-      return parseInt(coinEl.dataset.baseCoinsCaptured, 10) || 0;
-    }
-    return 0;
-  }
-
-  function getTotalCoins() {
-    return Math.max(0, getBaseCoins() + state.bonusCoins);
-  }
-
-  function syncCoinBadge() {
-    const coinEl = document.getElementById('coinCount');
-    if (!coinEl) return;
-    const total = String(getTotalCoins());
-    if (coinEl.textContent !== total) {
-      isSyncingCoins = true;
-      coinEl.textContent = total;
-      isSyncingCoins = false;
-    }
-  }
-
-  function watchBaseCoinUpdates() {
-    const coinEl = document.getElementById('coinCount');
-    if (!coinEl || coinEl.dataset.upgradeObserved) return;
-    coinEl.dataset.upgradeObserved = '1';
-    const observer = new MutationObserver(() => {
-      if (isSyncingCoins) return;
-      syncCoinBadge();
-    });
-    observer.observe(coinEl, { childList: true, characterData: true, subtree: true });
-  }
-
-  function spendOrAddCoins(delta) {
-    state.bonusCoins += delta;
-    saveState();
-  }
-
+  // --- 6. HUY HIỆU MASCOT TRÊN TRANG GỐC ---
   function renderMascotBadge() {
     let bar = document.getElementById('id-mascot-companion-bar');
-    const equippedObj = GACHA_POOL.find(i => i.id === state.equipped);
+    const equippedObj = GACHA_POOL.find(i => i.id === upgState.equipped);
     const accIcon = equippedObj ? equippedObj.icon : '🌱';
-    const sealText = state.sealCompanion ? ' + 🦭 Hải Cẩu' : '';
-    const lolitaText = state.lolitaOutfit ? ' • 👗 Lolita' : '';
+    const sealText = upgState.sealCompanion ? ' + 🦭 Hải Cẩu' : '';
+    const lolitaText = upgState.lolitaOutfit ? ' • 👗 Lolita' : '';
 
     if (!bar) {
       bar = document.createElement('div');
@@ -667,7 +628,7 @@
       bindBunnyPoke(bar);
     }
 
-    bar.innerHTML = `🐰 Đang đeo: ${accIcon}${sealText}${lolitaText} &nbsp;|&nbsp; 🔥 Streak ${state.streak.count} ngày`;
+    bar.innerHTML = `🐰 Đang đeo: ${accIcon}${sealText}${lolitaText} &nbsp;\vert{}&nbsp; 🔥 Streak ${upgState.streak.count} ngày`;
   }
 
   // --- 7. CHỌC BÉ THỎ & ĐỒNG BỘ THỜI TIẾT / PIN ---
@@ -699,13 +660,11 @@
   }
 
   function hookExistingMascotAndMood() {
-    // Gắn lên khung cố định #bunnyStage để không mất sự kiện khi SVG vẽ lại
     const bunnyStage = document.getElementById('bunnyStage');
     if (bunnyStage) {
       bindBunnyPoke(bunnyStage);
     }
 
-    // Chỉ lắng nghe khi bấm đúng button (tránh bấm vùng trống bị nhầm)
     document.body.addEventListener('click', (e) => {
       const btn = e.target.closest('button');
       if (!btn) return;
@@ -715,17 +674,26 @@
       if (btn.classList.contains('mood-btn')) {
         const mood = btn.dataset.mood || btn.textContent.trim();
         if (BUNNY_QUOTES.weather[mood]) {
-          state.moodLog[getTodayStr()] = mood;
-          saveState();
+          upgState.moodLog[getTodayStr()] = mood;
+          saveUpgState();
           playCuteTone('pop');
           showBunnyToast(BUNNY_QUOTES.weather[mood]);
         }
       } else if (btn.id === 'btnForgiveDay') {
-        state.moodLog[getTodayStr()] = '💤';
-        saveState();
+        upgState.moodLog[getTodayStr()] = '💤';
+        saveUpgState();
         playCuteTone('pop');
         showBunnyToast(BUNNY_QUOTES.lowBattery);
       }
+    });
+
+    // Nhận luôn xu thưởng nếu người dùng chạy đồng hồ "Cày cùng Thỏ" từ inkday-fun-addon.js
+    window.addEventListener('inkday:focus-complete', (e) => {
+      const mins = Number(e.detail?.minutes) || 25;
+      const reward = mins >= 45 ? 25 : (mins >= 25 ? 15 : 10);
+      spendOrAddCoins(reward);
+      playCuteTone('win');
+      showBunnyToast(`Xong ${mins} phút cày cùng Thỏ, cộng +${reward} xu vào túi chung! ✦`);
     });
   }
 
@@ -774,7 +742,6 @@
       });
     });
 
-    // Tự lọc lại khi trang gốc vẽ lại danh sách task (đổi ngày, thêm/tick việc)
     const listObserver = new MutationObserver(() => {
       if (searchInput.value.trim() || activeTag !== 'ALL') {
         applyFilter();
@@ -808,7 +775,7 @@
             <button type="button" class="id-close-btn">✕</button>
           </div>
           <div style="text-align:center;">
-            <p style="margin:4px 0;font-weight:700;">Số dư hiện tại: <span id="id-gacha-coins" style="color:#D6336C;">0 xu</span></p>
+            <p style="margin:4px 0;font-weight:700;">Số dư túi xu chung: <span id="id-gacha-coins" style="color:#D6336C;">0 xu</span></p>
             <div class="id-gacha-box" id="id-gacha-box" title="Bấm để xé túi mù!">🎁</div>
             <button type="button" class="id-dock-btn pink" id="id-pull-gacha-btn" style="font-size:15px;padding:8px 18px;">
               ✨ Xé Túi Mù (30 xu)
@@ -817,7 +784,7 @@
           </div>
 
           <hr style="border:1px dashed #2D2A32;margin:14px 0;">
-          <h4 id="id-streak-heading" style="margin:0 0 8px;">🔥 Quà Chuỗi Streak (${state.streak.count} ngày)</h4>
+          <h4 id="id-streak-heading" style="margin:0 0 8px;">🔥 Quà Chuỗi Streak (${upgState.streak.count} ngày)</h4>
           <div id="id-milestone-list" style="display:grid;gap:8px;margin-bottom:14px;"></div>
 
           <h4 style="margin:0 0 8px;">🎀 Phụ kiện đã mở (Bấm để đeo cho Thỏ)</h4>
@@ -853,702 +820,4 @@
           <hr style="border:1px dashed #2D2A32;margin:14px 0;">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
             <span style="font-size:12.5px;font-weight:700;">⏰ Đẩy nhắc việc sang Lịch điện thoại:</span>
-            <button type="button" class="id-dock-btn" id="id-export-ics-btn">📅 Xuất file nhắc lịch (.ics)</button>
-          </div>
-        </div>
-      </div>
-
-      <!-- 3. MODAL FOCUS TIMER "VÀO TRẬN" -->
-      <div class="id-modal-backdrop" id="modal-focus">
-        <div class="id-modal-card" style="text-align:center;">
-          <div class="id-modal-header">
-            <h3 class="id-modal-title">⏱️ Chế Độ Vào Trận Cùng Thỏ</h3>
-            <button type="button" class="id-close-btn">✕</button>
-          </div>
-          <div style="font-size:48px;margin:4px 0;" id="id-focus-bunny">🐰📖</div>
-          <p id="id-focus-status" style="font-weight:700;margin:4px 0;">Chọn thời gian tập trung. Hoàn thành phiên nhận ngay <b>+15 xu</b>!</p>
-          <div class="id-timer-display" id="id-timer-clock">25:00</div>
-          <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-bottom:10px;">
-            <button type="button" class="id-chip active" data-mins="25">25 phút (Pomodoro)</button>
-            <button type="button" class="id-chip" data-mins="15">15 phút (Chạy nhanh)</button>
-            <button type="button" class="id-chip" data-mins="45">45 phút (Cày sâu)</button>
-          </div>
-          <div style="display:flex;gap:10px;justify-content:center;">
-            <button type="button" class="id-dock-btn mint" id="id-timer-start" style="font-size:15px;padding:8px 20px;">▶️ Bắt đầu cày</button>
-            <button type="button" class="id-dock-btn" id="id-timer-reset" style="font-size:15px;padding:8px 16px;">🔄 Đặt lại</button>
-          </div>
-        </div>
-      </div>
-
-      <!-- 4. MODAL TỔNG KẾT THÁNG & STORY CARD 9:16 -->
-      <div class="id-modal-backdrop" id="modal-recap">
-        <div class="id-modal-card">
-          <div class="id-modal-header">
-            <h3 class="id-modal-title">📊 Bản Đồ Cảm Xúc & Tổng Kết</h3>
-            <button type="button" class="id-close-btn">✕</button>
-          </div>
-          <div id="id-recap-stats" style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center;margin-bottom:14px;"></div>
-          <h4 style="margin:0 0 8px;">🌤️ Thống kê Thời tiết tâm trạng tháng này:</h4>
-          <div id="id-mood-bars" style="background:#fff;border:2px solid #2D2A32;border-radius:14px;padding:10px;margin-bottom:14px;"></div>
-          <div style="text-align:center;">
-            <button type="button" class="id-dock-btn pink" id="id-download-story-btn" style="font-size:14px;padding:9px 18px;">
-              📸 Tải Ảnh Thẻ Story (9:16) Khoe Bạn Bè
-            </button>
-          </div>
-        </div>
-      </div>
-
-      <!-- 5. MODAL ĐỒNG BỘ ĐÁM MÂY & MÃ SYNC -->
-      <div class="id-modal-backdrop" id="modal-sync">
-        <div class="id-modal-card">
-          <div class="id-modal-header">
-            <h3 class="id-modal-title">☁️ Đồng Bộ Laptop ↔ Điện Thoại</h3>
-            <button type="button" class="id-close-btn">✕</button>
-          </div>
-          <p style="font-size:13px;margin-top:0;"><b>Cách 1: Mã đồng bộ nhanh (Không cần cài đặt)</b> — Copy mã ở máy này và dán sang máy kia:</p>
-          <textarea id="id-sync-code-box" rows="3" style="width:100%;box-sizing:border-box;border:2px solid #2D2A32;border-radius:12px;padding:8px;font-size:11.5px;font-family:monospace;"></textarea>
-          <div style="display:flex;gap:8px;margin:8px 0 14px;flex-wrap:wrap;">
-            <button type="button" class="id-dock-btn mint" id="id-copy-sync-btn">📋 Copy Mã Đồng Bộ</button>
-            <button type="button" class="id-dock-btn pink" id="id-apply-sync-btn">📥 Nạp Mã Từ Máy Khác</button>
-          </div>
-
-          <hr style="border:1px dashed #2D2A32;margin:12px 0;">
-          <p style="font-size:13px;margin:0 0 6px;"><b>Cách 2: Tự động qua Firebase Realtime DB (Tuỳ chọn)</b></p>
-          <input id="id-firebase-url" type="text" placeholder="Dán link RTDB (VD: https://ten-du-an.firebaseio.com)" value="${escapeHtml(state.firebaseUrl || '')}" style="width:100%;box-sizing:border-box;border:2px solid #2D2A32;border-radius:10px;padding:7px 10px;font-size:12.5px;margin-bottom:8px;">
-          <div style="display:flex;gap:8px;">
-            <button type="button" class="id-dock-btn lav" id="id-save-fb-btn">💾 Lưu & Đẩy Lên Cloud</button>
-            <button type="button" class="id-dock-btn" id="id-pull-fb-btn">⬇️ Kéo Dữ Liệu Về</button>
-          </div>
-        </div>
-      </div>
-    `;
-    document.body.appendChild(modalsWrap);
-
-    dock.querySelectorAll('[data-open]').forEach(btn => {
-      btn.addEventListener('click', () => {
-        const targetId = btn.dataset.open;
-        const modal = document.getElementById(targetId);
-        if (!modal) return;
-        refreshAllModalViews();
-        modal.classList.add('open');
-      });
-    });
-
-    modalsWrap.querySelectorAll('.id-close-btn').forEach(btn => {
-      btn.addEventListener('click', () => {
-        btn.closest('.id-modal-backdrop').classList.remove('open');
-      });
-    });
-    modalsWrap.querySelectorAll('.id-modal-backdrop').forEach(bg => {
-      bg.addEventListener('click', (e) => {
-        if (e.target === bg) bg.classList.remove('open');
-      });
-    });
-
-    setupGachaLogic();
-    setupBossAndRecurringLogic();
-    setupFocusTimerLogic();
-    setupRecapLogic();
-    setupSyncLogic();
-  }
-
-  // --- 10. LOGIC CHI TIẾT TỪNG TÍNH NĂNG ---
-  function refreshAllModalViews() {
-    renderGachaModal();
-    renderBossModal();
-    renderRecapModal();
-    const syncBox = document.getElementById('id-sync-code-box');
-    if (syncBox) {
-      syncBox.value = encodeBase64Utf8(JSON.stringify(state));
-    }
-    const fbInput = document.getElementById('id-firebase-url');
-    if (fbInput) {
-      fbInput.value = state.firebaseUrl || '';
-    }
-  }
-
-  // 10A. Gacha & Milestone
-  function renderGachaModal() {
-    const coinSpan = document.getElementById('id-gacha-coins');
-    if (coinSpan) coinSpan.textContent = `${getTotalCoins()} xu`;
-
-    const streakHead = document.getElementById('id-streak-heading');
-    if (streakHead) streakHead.textContent = `🔥 Quà Chuỗi Streak (${state.streak.count} ngày)`;
-
-    const msList = document.getElementById('id-milestone-list');
-    if (msList) {
-      msList.innerHTML = MILESTONE_ITEMS.map(m => {
-        const unlocked = (m.reqDays === 7 && state.sealCompanion) || (m.reqDays === 15 && state.lolitaOutfit);
-        return `
-          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;background:#fff;border:2px solid #2D2A32;border-radius:12px;padding:8px 10px;font-size:13px;">
-            <span>${m.icon} <b>${escapeHtml(m.name)}</b></span>
-            ${unlocked
-              ? '<span style="background:#B8E0D2;padding:2px 8px;border-radius:8px;font-weight:800;white-space:nowrap;">Đã mở ✅</span>'
-              : `<button type="button" class="id-chip" data-demo-ms="${m.reqDays}">Dùng thử (${state.streak.count}/${m.reqDays}d)</button>`
-            }
-          </div>
-        `;
-      }).join('');
-
-      msList.querySelectorAll('[data-demo-ms]').forEach(btn => {
-        btn.addEventListener('click', () => {
-          const d = Number(btn.dataset.demoMs);
-          if (d === 7) state.sealCompanion = true;
-          if (d === 15) state.lolitaOutfit = true;
-          saveState();
-          playCuteTone('win');
-          showBunnyToast('Đã mở khóa quà Streak đặc biệt! 🎉');
-          renderGachaModal();
-        });
-      });
-    }
-
-    const invGrid = document.getElementById('id-inventory-grid');
-    if (invGrid) {
-      invGrid.innerHTML = GACHA_POOL.map(item => {
-        const owned = state.inventory.includes(item.id);
-        const equipped = state.equipped === item.id;
-        return `
-          <div data-equip="${item.id}" style="background:${equipped ? '#FFF099' : (owned ? '#fff' : '#F2EFE9')};border:2px solid #2D2A32;border-radius:14px;padding:8px;text-align:center;cursor:${owned ? 'pointer' : 'not-allowed'};opacity:${owned ? '1' : '0.55'};">
-            <div style="font-size:28px;">${owned ? item.icon : '🔒'}</div>
-            <div style="font-size:12px;font-weight:800;margin-top:4px;">${owned ? escapeHtml(item.name) : 'Chưa mở'}</div>
-            <div style="font-size:11px;color:#666;">${escapeHtml(item.label)}</div>
-          </div>
-        `;
-      }).join('');
-
-      invGrid.querySelectorAll('[data-equip]').forEach(card => {
-        card.addEventListener('click', () => {
-          const id = card.dataset.equip;
-          if (!state.inventory.includes(id)) return;
-          state.equipped = id;
-          saveState();
-          playCuteTone('pop');
-          renderGachaModal();
-          showBunnyToast('Bé Thỏ đã đeo phụ kiện mới siêu xinh! 🎀');
-        });
-      });
-    }
-  }
-
-  function setupGachaLogic() {
-    const pullBtn = document.getElementById('id-pull-gacha-btn');
-    const box = document.getElementById('id-gacha-box');
-    const resText = document.getElementById('id-gacha-result');
-    let isPulling = false;
-
-    const doPull = () => {
-      if (isPulling) return;
-      if (getTotalCoins() < 30) {
-        playCuteTone('grumpy');
-        resText.textContent = '⚠️ Không đủ 30 xu rồi! Hoàn thành thêm việc hoặc Vào Trận để cày xu nha!';
-        return;
-      }
-      isPulling = true;
-      spendOrAddCoins(-30);
-      box.classList.add('shaking');
-      resText.textContent = 'Đang xé túi mù... Hồi hộp quá điii~ ✨';
-
-      setTimeout(() => {
-        box.classList.remove('shaking');
-        isPulling = false;
-
-        const roll = Math.random();
-        let pool = GACHA_POOL.filter(i => i.rarity === 'common');
-        if (roll > 0.85) pool = GACHA_POOL.filter(i => i.rarity === 'ssr');
-        else if (roll > 0.55) pool = GACHA_POOL.filter(i => i.rarity === 'rare');
-
-        const won = pool[Math.floor(Math.random() * pool.length)];
-        const isNew = !state.inventory.includes(won.id);
-        if (isNew) {
-          state.inventory.push(won.id);
-          state.equipped = won.id;
-          resText.innerHTML = `🎉 Trúng đồ mới: <b>${won.icon} ${escapeHtml(won.name)}</b> (${escapeHtml(won.label)})!`;
-        } else {
-          spendOrAddCoins(15); // Hoàn lại 15 xu nếu trùng
-          resText.innerHTML = `✨ Trúng trùng <b>${won.icon} ${escapeHtml(won.name)}</b> — Hoàn lại +15 xu nha!`;
-        }
-        saveState();
-        playCuteTone('win');
-        renderGachaModal();
-      }, 650);
-    };
-
-    pullBtn.addEventListener('click', doPull);
-    box.addEventListener('click', doPull);
-  }
-
-  // 10B. Boss HP + Recurring + .ics
-  function renderBossModal() {
-    const bossWrap = document.getElementById('id-boss-list');
-    if (bossWrap) {
-      bossWrap.innerHTML = state.bosses.map(b => {
-        const subTasks = Array.isArray(b.subTasks) ? b.subTasks : [];
-        const total = subTasks.length || 1;
-        const doneCount = subTasks.filter(s => s.done).length;
-        const hpPercent = Math.max(0, Math.round(((total - doneCount) / total) * 100));
-
-        return `
-          <div class="id-boss-card">
-            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
-              <strong style="font-size:14.5px;">👾 ${escapeHtml(b.title)}</strong>
-              <span style="font-size:12px;font-weight:800;white-space:nowrap;color:${hpPercent === 0 ? '#2B8A3E' : '#D6336C'};">
-                ${hpPercent === 0 ? '🏆 ĐÃ HẠ GỤC!' : `❤️ ${hpPercent}% HP`}
-              </span>
-            </div>
-            <div class="id-hp-track">
-              <div class="id-hp-fill" style="width:${hpPercent}%;"></div>
-            </div>
-            <div>
-              ${subTasks.map((st, idx) => `
-                <label class="id-subtask-row ${st.done ? 'done' : ''}">
-                  <input type="checkbox" data-boss="${escapeHtml(b.id)}" data-step="${idx}" ${st.done ? 'checked' : ''}>
-                  <span>${escapeHtml(st.text)}</span>
-                </label>
-              `).join('')}
-            </div>
-          </div>
-        `;
-      }).join('');
-
-      bossWrap.querySelectorAll('input[type="checkbox"]').forEach(chk => {
-        chk.addEventListener('change', () => {
-          const boss = state.bosses.find(x => x.id === chk.dataset.boss);
-          if (!boss) return;
-          const stepIdx = Number(chk.dataset.step);
-          boss.subTasks[stepIdx].done = chk.checked;
-
-          const card = chk.closest('.id-boss-card');
-          if (chk.checked) {
-            card.classList.add('id-hit-shake');
-            playCuteTone('pop');
-            const rect = chk.getBoundingClientRect();
-            spawnSparkle(rect.left + 20, rect.top, '💥 -HP!');
-          }
-
-          const allDone = boss.subTasks.every(s => s.done);
-          if (allDone && !boss.defeated) {
-            boss.defeated = true;
-            spendOrAddCoins(boss.reward || 50);
-            playCuteTone('win');
-            showBunnyToast(`CHÚC MỪNG! Hạ gục Boss "${boss.title}" nhận +${boss.reward || 50} xu! 🎉`);
-          }
-          saveState();
-          renderBossModal();
-        });
-      });
-    }
-
-    const recWrap = document.getElementById('id-recurring-list');
-    if (recWrap) {
-      const today = getTodayStr();
-      recWrap.innerHTML = state.recurring.map(r => {
-        const doneDates = Array.isArray(r.doneDates) ? r.doneDates : [];
-        const isDone = doneDates.includes(today);
-        return `
-          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;background:#fff;border:2px solid #2D2A32;border-radius:12px;padding:7px 10px;margin-bottom:6px;">
-            <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:13px;font-weight:700;">
-              <input type="checkbox" data-rec="${escapeHtml(r.id)}" ${isDone ? 'checked' : ''}>
-              <span style="${isDone ? 'text-decoration:line-through;opacity:0.55;' : ''}">🔁 ${escapeHtml(r.title)}</span>
-            </label>
-            <span style="font-size:11px;background:#FFE5EC;padding:2px 8px;border-radius:999px;font-weight:700;white-space:nowrap;">+10 xu</span>
-          </div>
-        `;
-      }).join('');
-
-      recWrap.querySelectorAll('[data-rec]').forEach(chk => {
-        chk.addEventListener('change', () => {
-          const item = state.recurring.find(x => x.id === chk.dataset.rec);
-          if (!item) return;
-          if (!Array.isArray(item.doneDates)) item.doneDates = [];
-          const today = getTodayStr();
-          if (chk.checked && !item.doneDates.includes(today)) {
-            item.doneDates.push(today);
-            spendOrAddCoins(10);
-            playCuteTone('pop');
-            showBunnyToast('Xong thói quen hằng ngày +10 xu! 🌟');
-          } else if (!chk.checked && item.doneDates.includes(today)) {
-            item.doneDates = item.doneDates.filter(d => d !== today);
-            spendOrAddCoins(-10);
-          }
-          saveState();
-          renderBossModal();
-          renderRecapModal();
-        });
-      });
-    }
-  }
-
-  function setupBossAndRecurringLogic() {
-    document.getElementById('id-add-boss-btn').addEventListener('click', () => {
-      const titleInput = document.getElementById('id-new-boss-title');
-      const stepsInput = document.getElementById('id-new-boss-steps');
-      const title = titleInput.value.trim();
-      if (!title) return;
-
-      const steps = stepsInput.value
-        .split(',')
-        .map(s => s.trim())
-        .filter(Boolean)
-        .map(text => ({ text, done: false }));
-
-      if (steps.length === 0) {
-        steps.push({ text: 'Giai đoạn 1: Khởi động', done: false }, { text: 'Giai đoạn 2: Về đích', done: false });
-      }
-
-      state.bosses.unshift({
-        id: 'boss_' + Date.now(),
-        title,
-        tag: '👾 Boss cuối',
-        reward: 50,
-        defeated: false,
-        subTasks: steps
-      });
-      titleInput.value = '';
-      stepsInput.value = '';
-      saveState();
-      playCuteTone('pop');
-      renderBossModal();
-    });
-
-    document.getElementById('id-add-rec-btn').addEventListener('click', () => {
-      const input = document.getElementById('id-rec-title');
-      const title = input.value.trim();
-      if (!title) return;
-      state.recurring.push({
-        id: 'rec_' + Date.now(),
-        title,
-        tag: '🍵 Cá nhân',
-        days: [0, 1, 2, 3, 4, 5, 6],
-        doneDates: []
-      });
-      input.value = '';
-      saveState();
-      playCuteTone('pop');
-      renderBossModal();
-    });
-
-    document.getElementById('id-export-ics-btn').addEventListener('click', () => {
-      const now = new Date();
-      const pad = n => String(n).padStart(2, '0');
-      const dtStart = `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}T090000`;
-      const dtEnd = `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}T100000`;
-      const utcStamp = now.toISOString().replace(/[-:]/g, '').split('.')[0] + 'Z';
-      const activeBoss = state.bosses.find(b => !b.defeated);
-      const summary = (activeBoss ? `[InkDay Boss] ${activeBoss.title}` : '[InkDay] Kiểm tra kế hoạch hôm nay cùng Bé Thỏ!')
-        .replace(/[\r\n]+/g, ' ');
-
-      const icsContent = [
-        'BEGIN:VCALENDAR',
-        'VERSION:2.0',
-        'PRODID:-//InkDay//NeoDoodle Planner//VI',
-        'BEGIN:VEVENT',
-        `UID:inkday-${Date.now()}@appplans`,
-        `DTSTAMP:${utcStamp}`,
-        `DTSTART:${dtStart}`,
-        `DTEND:${dtEnd}`,
-        `SUMMARY:${summary}`,
-        'DESCRIPTION:Nhắc nhở từ Bé Thỏ Múp InkDay!',
-        'BEGIN:VALARM',
-        'TRIGGER:-PT15M',
-        'ACTION:DISPLAY',
-        'DESCRIPTION:Reminder',
-        'END:VALARM',
-        'END:VEVENT',
-        'END:VCALENDAR'
-      ].join('\r\n');
-
-      const blob = new Blob([icsContent], { type: 'text/calendar;charset=utf-8' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = 'InkDay-NhacLich.ics';
-      a.click();
-      URL.revokeObjectURL(url);
-      showBunnyToast('Đã tải file .ics! Mở file lên để lưu báo thức vào Lịch máy nha ⏰');
-    });
-  }
-
-  // 10C. Focus Timer "Vào Trận"
-  function setupFocusTimerLogic() {
-    let selectedMins = 25;
-    let remainingSec = 25 * 60;
-    let intervalId = null;
-
-    const clockEl = document.getElementById('id-timer-clock');
-    const statusEl = document.getElementById('id-focus-status');
-    const bunnyEl = document.getElementById('id-focus-bunny');
-    const startBtn = document.getElementById('id-timer-start');
-    const resetBtn = document.getElementById('id-timer-reset');
-
-    function updateClockText() {
-      const m = String(Math.floor(remainingSec / 60)).padStart(2, '0');
-      const s = String(remainingSec % 60).padStart(2, '0');
-      clockEl.textContent = `${m}:${s}`;
-    }
-
-    document.querySelectorAll('#modal-focus [data-mins]').forEach(chip => {
-      chip.addEventListener('click', () => {
-        if (intervalId) return;
-        document.querySelectorAll('#modal-focus [data-mins]').forEach(c => c.classList.remove('active'));
-        chip.classList.add('active');
-        selectedMins = Number(chip.dataset.mins);
-        remainingSec = selectedMins * 60;
-        updateClockText();
-      });
-    });
-
-    startBtn.addEventListener('click', () => {
-      if (intervalId) {
-        clearInterval(intervalId);
-        intervalId = null;
-        startBtn.textContent = '▶️ Tiếp tục';
-        bunnyEl.textContent = '🐰☕';
-        statusEl.textContent = 'Đang tạm nghỉ giải lao xíu...';
-        return;
-      }
-
-      startBtn.textContent = '⏸️ Tạm dừng';
-      bunnyEl.textContent = '🐰✍️';
-      statusEl.textContent = 'Bé Thỏ đang cắm cúi học chung với cậu nè, cố lên!! 🔥';
-
-      intervalId = setInterval(() => {
-        remainingSec--;
-        updateClockText();
-        if (remainingSec <= 0) {
-          clearInterval(intervalId);
-          intervalId = null;
-          startBtn.textContent = '▶️ Bắt đầu cày';
-          bunnyEl.textContent = '🐰🎉';
-          statusEl.innerHTML = 'Hoàn thành phiên tập trung! Thưởng nóng <b>+15 xu</b>!';
-          spendOrAddCoins(15);
-          playCuteTone('win');
-          showBunnyToast('Xong phiên Vào Trận +15 xu! Quá đỉnh luôn 👏');
-          remainingSec = selectedMins * 60;
-          updateClockText();
-        }
-      }, 1000);
-    });
-
-    resetBtn.addEventListener('click', () => {
-      clearInterval(intervalId);
-      intervalId = null;
-      remainingSec = selectedMins * 60;
-      updateClockText();
-      startBtn.textContent = '▶️ Bắt đầu cày';
-      bunnyEl.textContent = '🐰📖';
-      statusEl.innerHTML = 'Chọn thời gian tập trung. Hoàn thành phiên nhận ngay <b>+15 xu</b>!';
-    });
-  }
-
-  // 10D. Tổng Kết Tháng & Xuất Thẻ Story 9:16
-  function renderRecapModal() {
-    const statsEl = document.getElementById('id-recap-stats');
-    const barsEl = document.getElementById('id-mood-bars');
-    if (!statsEl || !barsEl) return;
-
-    const defeatedCount = state.bosses.filter(b => b.defeated).length;
-    statsEl.innerHTML = `
-      <div style="background:#FFE5EC;border:2px solid #2D2A32;border-radius:14px;padding:8px;">
-        <div style="font-size:20px;font-weight:900;">🔥 ${state.streak.count}</div>
-        <div style="font-size:11.5px;font-weight:700;">Chuỗi Streak</div>
-      </div>
-      <div style="background:#FFF099;border:2px solid #2D2A32;border-radius:14px;padding:8px;">
-        <div style="font-size:20px;font-weight:900;">👾 ${defeatedCount}</div>
-        <div style="font-size:11.5px;font-weight:700;">Boss Hạ Gục</div>
-      </div>
-      <div style="background:#E3F6EF;border:2px solid #2D2A32;border-radius:14px;padding:8px;">
-        <div style="font-size:20px;font-weight:900;">🎀 ${state.inventory.length}</div>
-        <div style="font-size:11.5px;font-weight:700;">Phụ Kiện Thỏ</div>
-      </div>
-    `;
-
-    const counts = { '✨': 0, '☀️': 0, '🌸': 0, '🌧️': 0, '⚡': 0, '💤': 0 };
-    Object.values(state.moodLog).forEach(m => {
-      if (counts[m] !== undefined) counts[m]++;
-    });
-    const totalDays = Math.max(1, Object.keys(state.moodLog).length);
-
-    barsEl.innerHTML = Object.entries(counts).map(([emoji, cnt]) => {
-      const pct = Math.round((cnt / totalDays) * 100);
-      return `
-        <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px;font-size:13px;">
-          <span style="width:26px;font-size:16px;">${emoji}</span>
-          <div style="flex:1;height:12px;background:#F1EFEA;border:1.5px solid #2D2A32;border-radius:999px;overflow:hidden;">
-            <div style="width:${pct}%;height:100%;background:#FFB5C2;"></div>
-          </div>
-          <span style="width:36px;text-align:right;font-weight:700;">${cnt}d</span>
-        </div>
-      `;
-    }).join('');
-  }
-
-  function setupRecapLogic() {
-    document.getElementById('id-download-story-btn').addEventListener('click', () => {
-      const canvas = document.createElement('canvas');
-      canvas.width = 720;
-      canvas.height = 1280;
-      const ctx = canvas.getContext('2d');
-
-      ctx.fillStyle = '#FFFDF7';
-      ctx.fillRect(0, 0, 720, 1280);
-      ctx.fillStyle = '#DCD6C8';
-      for (let x = 24; x < 720; x += 32) {
-        for (let y = 24; y < 1280; y += 32) {
-          ctx.beginPath();
-          ctx.arc(x, y, 2, 0, Math.PI * 2);
-          ctx.fill();
-        }
-      }
-
-      ctx.strokeStyle = '#2D2A32';
-      ctx.lineWidth = 6;
-      ctx.fillStyle = '#FFE5EC';
-      ctx.fillRect(48, 70, 624, 1140);
-      ctx.strokeRect(48, 70, 624, 1140);
-
-      ctx.fillStyle = '#2D2A32';
-      ctx.font = 'bold 48px sans-serif';
-      ctx.textAlign = 'center';
-      ctx.fillText('INKDAY • MONTHLY RECAP', 360, 175);
-
-      ctx.font = '110px sans-serif';
-      ctx.fillText('🐰✨', 360, 340);
-
-      const defeated = state.bosses.filter(b => b.defeated).length;
-      const lines = [
-        `🔥 Chuỗi Streak: ${state.streak.count} ngày liên tiếp`,
-        `✦ Tổng Xu Tích Lũy: ${getTotalCoins()} xu`,
-        `👾 Boss Đã Hạ Gục: ${defeated} Boss`,
-        `🎀 Bộ Sưu Tập Thỏ: ${state.inventory.length}/${GACHA_POOL.length} món`,
-        `🌤️ Mood Hôm Nay: ${state.moodLog[getTodayStr()] || '🌸'}`
-      ];
-
-      ctx.fillStyle = '#FFFDF7';
-      ctx.fillRect(90, 420, 540, 520);
-      ctx.strokeRect(90, 420, 540, 520);
-
-      ctx.fillStyle = '#2D2A32';
-      ctx.font = 'bold 30px sans-serif';
-      lines.forEach((line, idx) => {
-        ctx.fillText(line, 360, 510 + idx * 85);
-      });
-
-      ctx.font = 'italic 26px sans-serif';
-      ctx.fillText('"Từng bước nhỏ mỗi ngày cùng Bé Thỏ Múp"', 360, 1060);
-
-      const link = document.createElement('a');
-      link.download = `InkDay-Recap-${getTodayStr()}.png`;
-      link.href = canvas.toDataURL('image/png');
-      link.click();
-      playCuteTone('win');
-      showBunnyToast('Đã xuất ảnh thẻ Story 9:16 siêu xinh! 📸');
-    });
-  }
-
-  // 10E. Đồng Bộ Mã Sync & Firebase REST
-  async function pushToFirebaseSilent() {
-    if (!state.firebaseUrl) return false;
-    const base = state.firebaseUrl.replace(/\/+$/, '');
-    try {
-      const res = await fetch(`${base}/inkday_backup.json`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(state)
-      });
-      return res.ok;
-    } catch (e) {
-      return false;
-    }
-  }
-
-  function setupSyncLogic() {
-    document.getElementById('id-copy-sync-btn').addEventListener('click', () => {
-      const box = document.getElementById('id-sync-code-box');
-      box.select();
-      if (navigator.clipboard?.writeText) {
-        navigator.clipboard.writeText(box.value).catch(() => document.execCommand('copy'));
-      } else {
-        document.execCommand('copy');
-      }
-      playCuteTone('pop');
-      showBunnyToast('Đã copy Mã Đồng Bộ! Dán sang máy kia là xong 📋');
-    });
-
-    document.getElementById('id-apply-sync-btn').addEventListener('click', () => {
-      try {
-        const code = document.getElementById('id-sync-code-box').value.trim();
-        const decoded = JSON.parse(decodeBase64Utf8(code));
-        if (decoded && typeof decoded === 'object') {
-          state = normalizeState({ ...state, ...decoded });
-          saveState();
-          refreshAllModalViews();
-          playCuteTone('win');
-          showBunnyToast('Khôi phục dữ liệu từ mã đồng bộ thành công! 🎉');
-        }
-      } catch (e) {
-        playCuteTone('grumpy');
-        showBunnyToast('Mã đồng bộ không hợp lệ, kiểm tra lại nha!');
-      }
-    });
-
-    document.getElementById('id-save-fb-btn').addEventListener('click', async () => {
-      const url = document.getElementById('id-firebase-url').value.trim();
-      if (!url) {
-        showBunnyToast('Dán link Firebase Realtime DB vào trước nha!');
-        return;
-      }
-      state.firebaseUrl = url;
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-      const ok = await pushToFirebaseSilent();
-      if (ok) {
-        playCuteTone('win');
-        showBunnyToast('Đã lưu link Firebase và đẩy dữ liệu lên mây! ☁️');
-      } else {
-        playCuteTone('grumpy');
-        showBunnyToast('Lưu link rồi nhưng chưa đẩy được lên Firebase — kiểm tra URL/Rules nha!');
-      }
-    });
-
-    document.getElementById('id-pull-fb-btn').addEventListener('click', async () => {
-      const url = document.getElementById('id-firebase-url').value.trim();
-      if (!url) return;
-      const base = url.replace(/\/+$/, '');
-      try {
-        const res = await fetch(`${base}/inkday_backup.json`);
-        if (!res.ok) throw new Error('HTTP error');
-        const cloudData = await res.json();
-        if (cloudData && typeof cloudData === 'object') {
-          state = normalizeState({ ...state, ...cloudData, firebaseUrl: url });
-          saveState();
-          refreshAllModalViews();
-          playCuteTone('win');
-          showBunnyToast('Đã kéo dữ liệu mới nhất từ đám mây về! ⬇️');
-        } else {
-          showBunnyToast('Trên đám mây chưa có bản sao lưu nào!');
-        }
-      } catch (e) {
-        playCuteTone('grumpy');
-        showBunnyToast('Không kết nối được Firebase, kiểm tra lại URL/Rules nha!');
-      }
-    });
-  }
-
-  // --- 11. KHỞI CHẠY TOÀN BỘ MODULE ---
-  function initUpgradePack() {
-    injectStyles();
-    checkDailyStreak();
-    syncCoinBadge();
-    watchBaseCoinUpdates();
-    renderMascotBadge();
-    hookExistingMascotAndMood();
-    injectQuickFilterBar();
-    createUpgradeUI();
-  }
-
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', initUpgradePack);
-  } else {
-    initUpgradePack();
-  }
-})();
+            <button type="button" class="id-dock-btn" id="id-export-ics
