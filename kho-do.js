@@ -1,15 +1,14 @@
 /* =====================================================================
-   INKDAY UPDATE: KHO ĐỒ V2 — ĐỒNG BỘ VÍ XU CHUNG + KẾT HỢP TỦ ĐỒ
-   - Đồng bộ 100% xu Plan + xu Vào Trận + Túi Mù + Cloud về chung 1 ví
-   - 20 Bộ Mix & Match 3 tầng (Đầu + Đồ + Hiệu ứng) cho cả 🐰 Thỏ, 🦭 Hải Cẩu & 🦢 Thiên Nga
-   - 8 Phông Nền Động cho khung ở linh vật
-   - Kết nối 1 chạm với Tủ đồ Linh vật & giữ trọn chu kỳ hoạt cảnh 10s
+   INKDAY UPDATE: KHO ĐỒ V3 (SẠCH LỖI ĐỒNG BỘ & VÍ XU CHUNG)
+   - Dùng thẳng túi xu duy nhất state.coins (gỡ bỏ hoàn toàn bộ đếm ví phụ gây trừ xu)
+   - Mua set / phông nền lưu nguyên khối đúng 1 lần duy nhất (trừ xu + mở đồ cùng lúc)
+   - Giữ đủ 20 Set Mix & Match + 8 Phông nền cho Thỏ, Hải Cẩu & Thiên Nga + 10s hoạt cảnh
    ===================================================================== */
 (function () {
   if (typeof state === 'undefined' || typeof window.renderBunnyMascot !== 'function') return;
 
   /* -------------------------------------------------
-     1. CSS HIỆU ỨNG ĐỘNG, 8 PHÔNG NỀN & GIAO DIỆN KHO ĐỒ V2
+     1. CSS HIỆU ỨNG ĐỘNG, 8 PHÔNG NỀN & GIAO DIỆN KHO ĐỒ
      ------------------------------------------------- */
   const kdStyle = document.createElement('style');
   kdStyle.textContent = `
@@ -40,7 +39,6 @@
     [data-theme="electric-tundra"] .kd-action-pill { border-color: #00FFFF; }
     .kd-action-pill.show { opacity: 1; transform: translateX(-50%) scale(1); }
 
-    /* === 8 PHÔNG NỀN CHO KHUNG ĐỨNG LINH VẬT === */
     .kd-bg-matcha-rain {
       background: linear-gradient(160deg, #DCFCE7 0%, #BEF264 55%, #86EFAC 100%) !important;
       border-color: #4D7C0F !important;
@@ -70,7 +68,6 @@
       border-color: #FACC15 !important;
     }
 
-    /* === ANIMATION SVG CHO BỘ ĐỒ === */
     .kd-blink { transform-box: fill-box; transform-origin: center; animation: kdBlinkAnim 1.5s ease-in-out infinite; }
     .kd-blink-delay { transform-box: fill-box; transform-origin: center; animation: kdBlinkAnim 1.5s ease-in-out 0.75s infinite; }
     @keyframes kdBlinkAnim {
@@ -111,7 +108,6 @@
       50% { transform: scaleX(0.74) rotate(-6deg); }
     }
 
-    /* === CHU KỲ 10S: NHAI CÀ RỐT / CÁ HỒI & NHÚN NHẢY === */
     .kd-chew-body { animation: kdBodyMunch 0.42s ease-in-out infinite !important; }
     @keyframes kdBodyMunch {
       0%, 100% { transform: scale(1, 1) translateY(0px); }
@@ -148,7 +144,6 @@
       100% { opacity: 0; transform: translateY(-16px) scale(1.15) rotate(14deg); }
     }
 
-    /* === MODAL KHO ĐỒ V2 === */
     .kd-open-btn {
       background: var(--accent-1) !important;
       color: var(--btn-text) !important;
@@ -230,9 +225,7 @@
       color: var(--badge-text);
       box-shadow: 3px 3px 0px var(--shadow-color);
     }
-    .kd-card.is-new {
-      border-color: var(--accent-1);
-    }
+    .kd-card.is-new { border-color: var(--accent-1); }
     .kd-style-badge {
       font-family: var(--font-hand);
       font-size: 10px;
@@ -282,34 +275,22 @@
   `;
   document.head.appendChild(kdStyle);
 
-  /* -------------------------------------------------
-     2. TRỢ GIÚP TỌA ĐỘ TỰ ĐỘNG CHO CẢ 3 LINH VẬT
-     ------------------------------------------------- */
   function wrapHead(m, innerSvg) {
-    if (m === 'swan') {
-      return `<g transform="translate(6, -2) scale(0.76)">${innerSvg}</g>`;
-    }
-    if (m === 'seal') {
-      return `<g transform="translate(0, 2)">${innerSvg}</g>`;
-    }
+    if (m === 'swan') return `<g transform="translate(6, -2) scale(0.76)">${innerSvg}</g>`;
+    if (m === 'seal') return `<g transform="translate(0, 2)">${innerSvg}</g>`;
     return `<g transform="translate(0, -4)">${innerSvg}</g>`;
   }
 
   function wrapBody(m, innerSvg) {
-    if (m === 'swan') {
-      return `<g transform="translate(2, 1)">${innerSvg}</g>`;
-    }
-    if (m === 'seal') {
-      return `<g transform="translate(0, 2)">${innerSvg}</g>`;
-    }
+    if (m === 'swan') return `<g transform="translate(2, 1)">${innerSvg}</g>`;
+    if (m === 'seal') return `<g transform="translate(0, 2)">${innerSvg}</g>`;
     return `<g>${innerSvg}</g>`;
   }
 
   /* -------------------------------------------------
-     3. DANH SÁCH 20 BỘ MIX & MATCH (12 CŨ + 8 MỚI ĐỘC LẠ)
+     2. 20 BỘ MIX & MATCH + 8 PHÔNG NỀN
      ------------------------------------------------- */
   const KHO_DO_SETS = [
-    // === 12 BỘ CŨ (GIỮ NGUYÊN KHÔNG MẤT ĐỒ ĐÃ MỞ) ===
     {
       id: 'tarot',
       name: 'Tarot Hắc Nguyệt',
@@ -657,7 +638,6 @@
         <path class="kd-blink-delay" d="M84 74 L85.5 77.5 L89 79 L85.5 80.5 L84 84 L82.5 80.5 L79 79 L82.5 77.5 Z" fill="#00FFFF"/>`
     },
 
-    // === 8 BỘ MỚI TINH V2 (ĐA PHONG CÁCH: CUTE / NHẬT / KPOP / BALLET / TRƯỢT BĂNG / CỔ ĐIỂN) ===
     {
       id: 'patisserie',
       name: 'Tiệm Bánh Dâu Kem',
@@ -881,9 +861,6 @@
     }
   ];
 
-  /* -------------------------------------------------
-     4. DANH SÁCH 8 PHÔNG NỀN CHO KHUNG Ở LINH VẬT
-     ------------------------------------------------- */
   const KHO_DO_BACKGROUNDS = [
     { id: 'bg-default', name: 'Giấy Chấm Bi Gốc', icon: '📄', price: 0, cssClass: '', previewBg: 'var(--surface-soft)' },
     { id: 'bg-matcha-rain', name: 'Quán Matcha Ngày Mưa', icon: '🍵', price: 50, cssClass: 'kd-bg-matcha-rain', previewBg: 'linear-gradient(160deg,#DCFCE7,#BEF264,#86EFAC)' },
@@ -898,7 +875,7 @@
   const ALL_BG_CLASSES = KHO_DO_BACKGROUNDS.map(b => b.cssClass).filter(Boolean);
 
   /* -------------------------------------------------
-     5. TRẠNG THÁI KHO ĐỒ & BỘ ĐỒNG BỘ VÍ XU CHUNG (INKDAY WALLET)
+     3. TRẠNG THÁI KHO ĐỒ & VÍ XU CHUNG SẠCH LỖI
      ------------------------------------------------- */
   function ensureKhoDoState() {
     if (!state.khoDo || typeof state.khoDo !== 'object') {
@@ -916,233 +893,43 @@
     if (!state.khoDo.bunny) state.khoDo.bunny = { head: '', body: '', aura: '', bg: 'bg-default' };
     if (!state.khoDo.seal) state.khoDo.seal = { head: '', body: '', aura: '', bg: 'bg-default' };
     if (!state.khoDo.swan) state.khoDo.swan = { head: '', body: '', aura: '', bg: 'bg-default' };
-    if (!state.khoDo.walletSync || typeof state.khoDo.walletSync !== 'object') {
-      state.khoDo.walletSync = { initialized: false, extKeyBaselines: {}, lastDomCoins: null };
-    }
-    if (!state.khoDo.walletSync.extKeyBaselines) state.khoDo.walletSync.extKeyBaselines = {};
     if (typeof state.khoDo.idleEnabled !== 'boolean') state.khoDo.idleEnabled = true;
-  }
 
-  let isInternalStorageWrite = false;
-  let isPaintingCoins = false;
-  let lastPaintedCoins = null;
-
-  function parseCoinInt(text) {
-    const m = String(text || '').replace(/[.,]/g, '').match(/-?\d+/);
-    return m ? parseInt(m[0], 10) : null;
-  }
-
-  function extractCoinFieldsFromObject(obj, prefix = '', depth = 0, out = {}) {
-    if (!obj || typeof obj !== 'object' || depth > 2) return out;
-    const coinFieldRegex = /^(coins?|xu|gold|wallet|balance|bonusCoins|extraCoins|funCoins|battleCoins|pomoCoins|rewardCoins)$/i;
-    for (const [k, v] of Object.entries(obj)) {
-      const path = prefix ? `${prefix}.${k}` : k;
-      if (typeof v === 'number' && Number.isFinite(v) && coinFieldRegex.test(k)) {
-        out[path] = v;
-      } else if (v && typeof v === 'object' && !Array.isArray(v)) {
-        extractCoinFieldsFromObject(v, path, depth + 1, out);
-      }
-    }
-    return out;
-  }
-
-  function scanExternalLocalStorageCoins() {
-    const found = {};
-    const skipKeys = new Set([
-      'inkday_planner_v1',
-      'inkday_blink_mode',
-      'inkday_utility_tray_collapsed',
-      'inkday_countdown_collapsed'
-    ]);
-    try {
-      for (let i = 0; i < localStorage.length; i++) {
-        const key = localStorage.key(i);
-        if (!key || skipKeys.has(key)) continue;
-        const raw = localStorage.getItem(key);
-        if (!raw || raw[0] !== '{') continue;
-        try {
-          const parsed = JSON.parse(raw);
-          const fields = extractCoinFieldsFromObject(parsed);
-          for (const [fPath, val] of Object.entries(fields)) {
-            found[`${key}::${fPath}`] = val;
-          }
-        } catch { /* bỏ qua key không phải JSON */ }
-      }
-    } catch { /* an toàn trình duyệt */ }
-    return found;
+    // Dọn bỏ hoàn toàn walletSync cũ từng gây trừ xu ngược
+    if (state.khoDo.walletSync) delete state.khoDo.walletSync;
   }
 
   function paintAllCoinDisplays() {
     const val = Math.max(0, Math.round(Number(state.coins) || 0));
     state.coins = val;
-    isPaintingCoins = true;
-    lastPaintedCoins = val;
-
-    const elMain = document.getElementById('coinCount');
-    const elShop = document.getElementById('shopCoins');
-    const elKd = document.getElementById('kdCoinDisplay');
-
-    if (elMain && elMain.textContent !== String(val)) elMain.textContent = String(val);
-    if (elShop && elShop.textContent !== String(val)) elShop.textContent = String(val);
-    if (elKd && elKd.textContent !== String(val)) elKd.textContent = String(val);
-
-    Promise.resolve().then(() => { isPaintingCoins = false; });
+    ['coinCount', 'shopCoins', 'kdCoinDisplay'].forEach(id => {
+      const el = document.getElementById(id);
+      if (el && el.textContent !== String(val)) el.textContent = String(val);
+    });
   }
 
-  function persistStateSafely() {
-    isInternalStorageWrite = true;
-    try {
-      saveState();
-    } finally {
-      isInternalStorageWrite = false;
-    }
-  }
-
-  function syncUnifiedCoins(source = 'auto') {
-    ensureKhoDoState();
-    const ws = state.khoDo.walletSync;
-    let changed = false;
-    let earnedDelta = 0;
-
-    // 1. Kiểm tra nếu add-on khác / Cloud Sync vừa ghi trực tiếp vào inkday_planner_v1
-    try {
-      const lsRaw = localStorage.getItem('inkday_planner_v1');
-      if (lsRaw) {
-        const lsObj = JSON.parse(lsRaw);
-        if (typeof lsObj.coins === 'number' && lsObj.coins !== state.coins && source === 'external-main') {
-          const diff = lsObj.coins - state.coins;
-          state.coins = Math.max(0, lsObj.coins);
-          if (diff > 0) earnedDelta += diff;
-          changed = true;
-        }
-      }
-    } catch { /* ignore */ }
-
-    // 2. Quét các key ví phụ của Vào Trận / Túi Mù / Boss trong localStorage
-    const extMap = scanExternalLocalStorageCoins();
-    const domEl = document.getElementById('coinCount');
-    const domCoins = domEl ? parseCoinInt(domEl.textContent) : null;
-
-    if (!ws.initialized) {
-      // Lần đầu nâng cấp Ví Chung: lấy đúng số lớn hơn giữa state.coins và số đang hiển thị trên thanh trên (vd: 260)
-      if (domCoins !== null && domCoins > state.coins) {
-        state.coins = domCoins;
-        changed = true;
-      }
-      // Lưu mốc nền của tất cả ví phụ để từ giờ chỉ cộng phần chênh lệch MỚI kiếm thêm
-      for (const [k, v] of Object.entries(extMap)) {
-        ws.extKeyBaselines[k] = v;
-      }
-      ws.lastDomCoins = state.coins;
-      ws.initialized = true;
-      changed = true;
-    } else {
-      // Đã khởi tạo -> chỉ cộng/trừ phần chênh lệch mới phát sinh ở ví phụ (Vào Trận / Túi Mù)
-      for (const [k, v] of Object.entries(extMap)) {
-        if (typeof ws.extKeyBaselines[k] !== 'number') {
-          ws.extKeyBaselines[k] = v;
-          changed = true;
-        } else if (v !== ws.extKeyBaselines[k]) {
-          const delta = v - ws.extKeyBaselines[k];
-          state.coins = Math.max(0, state.coins + delta);
-          ws.extKeyBaselines[k] = v;
-          if (delta > 0) earnedDelta += delta;
-          changed = true;
-        }
-      }
-
-      // Dự phòng trường hợp add-on Vào Trận chỉ cộng thẳng vào DOM #coinCount mà không lưu key riêng
-      if (
-        source === 'dom-mutation' &&
-        domCoins !== null &&
-        lastPaintedCoins !== null &&
-        domCoins !== state.coins
-      ) {
-        const extSum = Object.values(ws.extKeyBaselines).reduce((a, b) => a + b, 0);
-        const looksLikeOldReAdd = extSum > 0 && domCoins === state.coins + extSum;
-        if (!looksLikeOldReAdd) {
-          const delta = domCoins - lastPaintedCoins;
-          if (delta > 0 && delta <= 500 && Object.keys(extMap).length === 0) {
-            state.coins += delta;
-            earnedDelta += delta;
-            changed = true;
-          }
-        }
-      }
-    }
-
-    if (changed) {
-      ws.lastDomCoins = state.coins;
-      persistStateSafely();
-    }
-
-    paintAllCoinDisplays();
-
-    if (earnedDelta > 0 && (source === 'live' || source === 'dom-mutation' || source === 'external-main')) {
-      if (typeof showToast === 'function') {
-        showToast(`✦ +${earnedDelta} xu đã đồng bộ vào Ví Chung!`);
-      }
-    }
-    return state.coins;
-  }
-
-  // Công khai API Ví Chung để mọi add-on khác có thể gọi chung
+  // API Ví Chung siêu gọn, đọc/ghi thẳng vào state.coins (không đụng Storage.prototype)
   window.InkDayWallet = {
-    sync: () => syncUnifiedCoins('manual'),
-    getCoins: () => syncUnifiedCoins('read'),
+    getCoins: () => Math.max(0, Math.round(Number(state.coins) || 0)),
     addCoins: (amount) => {
-      syncUnifiedCoins('read');
-      state.coins = Math.max(0, state.coins + Number(amount || 0));
-      persistStateSafely();
+      state.coins = Math.max(0, Math.round(Number(state.coins) || 0) + Number(amount || 0));
+      saveState();
       paintAllCoinDisplays();
       return state.coins;
     },
     spendCoins: (amount) => {
-      syncUnifiedCoins('read');
-      if (state.coins < amount) return false;
-      state.coins -= amount;
-      persistStateSafely();
+      const cur = Math.max(0, Math.round(Number(state.coins) || 0));
+      if (cur < amount) return false;
+      state.coins = cur - amount;
+      saveState();
       paintAllCoinDisplays();
       return true;
     }
   };
 
-  // Theo dõi mọi ghi chép localStorage từ Vào Trận / Túi Mù / Cloud Sync
-  const origSetItem = Storage.prototype.setItem;
-  Storage.prototype.setItem = function (key, value) {
-    origSetItem.apply(this, arguments);
-    if (isInternalStorageWrite) return;
-    if (key === 'inkday_planner_v1') {
-      setTimeout(() => syncUnifiedCoins('external-main'), 20);
-    } else if (typeof value === 'string' && value[0] === '{' && /coin|xu|gold|wallet/i.test(value)) {
-      setTimeout(() => syncUnifiedCoins('live'), 20);
-    }
-  };
-
-  // Theo dõi nếu add-on khác thay đổi trực tiếp con số trên thanh #coinCount
-  const coinCountEl = document.getElementById('coinCount');
-  if (coinCountEl) {
-    const coinObs = new MutationObserver(() => {
-      if (isPaintingCoins) return;
-      syncUnifiedCoins('dom-mutation');
-    });
-    coinObs.observe(coinCountEl, { childList: true, characterData: true, subtree: true });
-  }
-
-  // Bọc renderStatsAndTheme để sau mỗi lần vẽ lại, Ví Chung luôn đồng bộ 100%
-  if (typeof window.renderStatsAndTheme === 'function') {
-    const prevRenderStats = window.renderStatsAndTheme;
-    window.renderStatsAndTheme = function () {
-      prevRenderStats();
-      syncUnifiedCoins('render');
-    };
-  }
-
-  // Bọc renderShop (Tủ đồ Linh vật) để luôn dùng số xu đã đồng bộ & thêm nút nối Kho Đồ
   if (typeof window.renderShop === 'function') {
     const prevRenderShop = window.renderShop;
     window.renderShop = function () {
-      syncUnifiedCoins('shop');
       prevRenderShop();
       paintAllCoinDisplays();
 
@@ -1152,7 +939,7 @@
         banner.id = 'kdBridgeInShop';
         banner.className = 'kd-bridge-banner';
         banner.innerHTML = `
-          <span>✨ Xu chung đã đồng bộ — Mix thêm 20 Set & 8 Phông nền!</span>
+          <span>✨ Chung 1 túi xu — Mix thêm 20 Set & 8 Phông nền!</span>
           <button type="button" class="sketch-btn primary" id="btnJumpToKhoDo" style="font-size:11.5px; padding:4px 10px;">
             🧥 Mở Kho Đồ
           </button>
@@ -1167,7 +954,7 @@
   }
 
   /* -------------------------------------------------
-     6. XÁC ĐỊNH LINH VẬT ĐANG BẬT (THỎ / HẢI CẨU / THIÊN NGA)
+     4. LINH VẬT, PHÔNG NỀN & CHU KỲ HOẠT CẢNH 10S
      ------------------------------------------------- */
   function getBestStreakSafe() {
     return Math.max(state.maxStreak || 0, (state.testStreakBonus || 0));
@@ -1204,9 +991,6 @@
     if (bgObj && bgObj.cssClass) targetEl.classList.add(bgObj.cssClass);
   }
 
-  /* -------------------------------------------------
-     7. VẼ 3 LỚP MIX & MATCH + HOẠT CẢNH 10S
-     ------------------------------------------------- */
   let currentIdleAction = null;
   let nextIdlePhase = 'eat';
   let idleEndTimer = null;
@@ -1265,7 +1049,7 @@
 
   function applyIdleClassToMainSvg() {
     const mascotKey = getActiveMascotKey();
-    if (mascotKey === 'swan') return; // Thiên Nga tự diễn pirouette/cúi chào ở mascots-addon.js
+    if (mascotKey === 'swan') return;
 
     const svgEl = document.getElementById('bunnySvgEl');
     const stage = document.getElementById('bunnyStage');
@@ -1318,9 +1102,6 @@
     triggerIdleAction(actionToRun);
   }, 10000);
 
-  /* -------------------------------------------------
-     8. BỌC RENDER MASCOT ĐỂ PHỦ KHO ĐỒ + PHÔNG NỀN LÊN CẢ 3 BÉ
-     ------------------------------------------------- */
   const prevRenderBunnyMascot = window.renderBunnyMascot;
 
   window.renderBunnyMascot = function (forcedMood = null) {
@@ -1357,9 +1138,9 @@
   }
 
   /* -------------------------------------------------
-     9. MODAL "KHO ĐỒ V2" (20 SET + 8 PHÔNG NỀN + NỐI TỦ ĐỒ)
+     5. MODAL KHO ĐỒ (MUA ĐỒ LƯU NGUYÊN KHỐI 1 LẦN DUY NHẤT)
      ------------------------------------------------- */
-  let kdTab = 'set'; // 'set' | 'head' | 'body' | 'aura' | 'bg'
+  let kdTab = 'set';
   let kdTargetMascot = 'bunny';
 
   function createKhoDoModalDom() {
@@ -1375,7 +1156,7 @@
         </div>
 
         <div class="kd-bridge-banner">
-          <span>✦ Kết hợp được với đồ của Tủ Linh Vật (chung ví xu)!</span>
+          <span>✦ Chung 1 túi xu & kết hợp mượt với Tủ Linh Vật!</span>
           <button type="button" class="sketch-btn secondary" id="btnJumpToShop" style="font-size:11.5px; padding:4px 10px;">
             🎀 Qua Tủ Linh Vật
           </button>
@@ -1426,7 +1207,7 @@
       kdTargetMascot = 'bunny';
       state.activeMascot = 'bunny';
       playSound('tap');
-      persistStateSafely();
+      saveState();
       window.renderBunnyMascot();
       renderKhoDoModal();
     });
@@ -1439,7 +1220,7 @@
       kdTargetMascot = 'seal';
       state.activeMascot = 'seal';
       playSound('tap');
-      persistStateSafely();
+      saveState();
       window.renderBunnyMascot();
       renderKhoDoModal();
     });
@@ -1452,7 +1233,7 @@
       kdTargetMascot = 'swan';
       state.activeMascot = 'swan';
       playSound('check');
-      persistStateSafely();
+      saveState();
       window.renderBunnyMascot();
       renderKhoDoModal();
     });
@@ -1478,7 +1259,7 @@
         bg: pick(bgPool)
       };
       playSound('check');
-      persistStateSafely();
+      saveState();
       window.renderBunnyMascot('happy');
       renderKhoDoModal();
       showToast('🎲 Đã mix ngẫu nhiên 1 outfit + phông nền độc bản!');
@@ -1496,7 +1277,7 @@
       ensureKhoDoState();
       state.khoDo[kdTargetMascot] = { head: '', body: '', aura: '', bg: 'bg-default' };
       playSound('tap');
-      persistStateSafely();
+      saveState();
       window.renderBunnyMascot();
       renderKhoDoModal();
       showToast('Đã tháo lớp đồ Kho Đồ (giữ nguyên đồ Tủ Linh Vật)!');
@@ -1538,7 +1319,6 @@
 
   function renderKhoDoModal() {
     ensureKhoDoState();
-    syncUnifiedCoins('khodo');
     paintAllCoinDisplays();
 
     const best = getBestStreakSafe();
@@ -1576,7 +1356,6 @@
     const grid = document.getElementById('kdGrid');
     grid.innerHTML = '';
 
-    /* ----- TAB PHÔNG NỀN (8 NỀN ĐỘNG) ----- */
     if (kdTab === 'bg') {
       KHO_DO_BACKGROUNDS.forEach(bg => {
         const owned = state.khoDo.ownedBgs.includes(bg.id);
@@ -1595,15 +1374,17 @@
 
         card.querySelector('button').addEventListener('click', () => {
           if (!owned) {
-            if (!window.InkDayWallet.spendCoins(bg.price)) {
-              showToast(`Còn thiếu ${bg.price - state.coins} xu để mở nền ${bg.name}!`);
+            if ((Number(state.coins) || 0) < bg.price) {
+              showToast(`Còn thiếu ${bg.price - (Number(state.coins) || 0)} xu để mở nền ${bg.name}!`);
               return;
             }
+            // Trừ xu + mở nền + lưu đúng 1 phát duy nhất
+            state.coins = Math.max(0, (Number(state.coins) || 0) - bg.price);
             state.khoDo.ownedBgs.push(bg.id);
             state.khoDo[kdTargetMascot].bg = bg.id;
+            saveState();
             playSound('boss');
             spawnDoodleBurst(window.innerWidth / 2, window.innerHeight / 2, true);
-            persistStateSafely();
             window.renderAll();
             renderKhoDoModal();
             showToast(`🖼️ Đã mở khóa nền ${bg.name}!`);
@@ -1611,7 +1392,7 @@
           }
           state.khoDo[kdTargetMascot].bg = bg.id;
           playSound('check');
-          persistStateSafely();
+          saveState();
           window.renderBunnyMascot('happy');
           renderKhoDoModal();
         });
@@ -1621,7 +1402,6 @@
       return;
     }
 
-    /* ----- 4 TAB ĐỒ MIX & MATCH (20 SET) ----- */
     KHO_DO_SETS.forEach(item => {
       const owned = state.khoDo.ownedSets.includes(item.id);
       let isEquipped = false;
@@ -1653,17 +1433,19 @@
 
       card.querySelector('button').addEventListener('click', () => {
         if (!owned) {
-          if (!window.InkDayWallet.spendCoins(item.price)) {
-            showToast(`Còn thiếu ${item.price - state.coins} xu để mở trọn set ${item.name}!`);
+          if ((Number(state.coins) || 0) < item.price) {
+            showToast(`Còn thiếu ${item.price - (Number(state.coins) || 0)} xu để mở trọn set ${item.name}!`);
             return;
           }
+          // Trừ xu + thêm set + mặc ngay + lưu nguyên khối đúng 1 phát duy nhất
+          state.coins = Math.max(0, (Number(state.coins) || 0) - item.price);
           state.khoDo.ownedSets.push(item.id);
           state.khoDo[kdTargetMascot].head = item.id;
           state.khoDo[kdTargetMascot].body = item.id;
           state.khoDo[kdTargetMascot].aura = item.id;
+          saveState();
           playSound('boss');
           spawnDoodleBurst(window.innerWidth / 2, window.innerHeight / 2, true);
-          persistStateSafely();
           window.renderAll();
           renderKhoDoModal();
           showToast(`✨ Đã mở trọn bộ ${item.name} (mix được cả 3 món)!`);
@@ -1685,7 +1467,7 @@
         }
 
         playSound('check');
-        persistStateSafely();
+        saveState();
         window.renderBunnyMascot('happy');
         renderKhoDoModal();
       });
@@ -1701,13 +1483,9 @@
     openModal('khoDoModal');
   }
 
-  // Khởi chạy đồng bộ ví xu ngay khi tải xong (và quét lại nhẹ sau khi Cloud/Fun Addon load)
   ensureKhoDoState();
-  syncUnifiedCoins('init');
+  paintAllCoinDisplays();
   window.renderBunnyMascot();
-
-  setTimeout(() => syncUnifiedCoins('delayed-init'), 400);
-  setTimeout(() => syncUnifiedCoins('delayed-init'), 1400);
 
   setTimeout(() => {
     if (state.khoDo.idleEnabled && getActiveMascotKey() !== 'swan') {
