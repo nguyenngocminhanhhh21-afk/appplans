@@ -1,7 +1,9 @@
 /**
  * ============================================================================
- * INKDAY UPGRADE PACK v2.1 (Unified Single Coin Wallet Edition)
- * Gộp chung 100% xu Vào Trận / Boss / Lặp / Túi Mù vào túi xu gốc state.coins
+ * INKDAY UPGRADE PACK v2.2 (Unified Wallet + Live SVG Gacha Mix & Match)
+ * - Gộp chung 100% xu Vào Trận / Boss / Lặp / Túi Mù vào túi xu gốc state.coins
+ * - Vẽ SVG thật cho đủ 10 phụ kiện Túi Mù lên cả Thỏ, Hải Cẩu & Thiên Nga
+ * - Cho phép đeo chồng nhiều món Túi Mù & kết hợp trực tiếp với Tủ Đồ + Kho Đồ
  * ============================================================================
  */
 (function () {
@@ -97,6 +99,7 @@
       streak: { count: 1, lastDate: getTodayStr() },
       inventory: ['item_sprout'],
       equipped: 'item_sprout',
+      equippedList: ['item_sprout'],
       sealCompanion: false,
       lolitaOutfit: false,
       bosses: [
@@ -132,6 +135,13 @@
     if (!merged.moodLog || typeof merged.moodLog !== 'object') merged.moodLog = def.moodLog;
     if (typeof merged.bonusCoins !== 'number' || Number.isNaN(merged.bonusCoins)) merged.bonusCoins = 0;
     if (typeof merged.coinsMigratedToMain !== 'boolean') merged.coinsMigratedToMain = false;
+
+    // Chuyển đổi từ equipped đơn sang equippedList đa món (để phối nhiều phụ kiện cùng lúc)
+    if (!Array.isArray(merged.equippedList)) {
+      merged.equippedList = merged.equipped && merged.inventory.includes(merged.equipped) ? [merged.equipped] : [];
+    } else {
+      merged.equippedList = merged.equippedList.filter(id => merged.inventory.includes(id));
+    }
     return merged;
   }
 
@@ -145,7 +155,6 @@
     return createDefaultState();
   }
 
-  // Đổi tên thành upgState để KHÔNG che mất túi xu chung (state) của app chính
   let upgState = loadUpgState();
 
   /* --- TÚI XU CHUNG DUY NHẤT (ĐỌC / GHI THẲNG VÀO state.coins) --- */
@@ -197,7 +206,6 @@
     syncCoinBadge();
   }
 
-  // Gộp 1 lần duy nhất số bonusCoins cũ đang nằm tách biệt sang túi xu chung state.coins
   function migrateBonusCoinsToMainWallet() {
     if (upgState.coinsMigratedToMain) {
       if (upgState.bonusCoins !== 0) {
@@ -220,7 +228,6 @@
       spendOrAddCoins(oldBonus);
     }
 
-    // Đặt mốc ví phụ về 0 để không bao giờ bị trừ ngược hay cộng đúp
     if (
       typeof state !== 'undefined' &&
       state &&
@@ -241,12 +248,183 @@
   function saveUpgState() {
     upgState.bonusCoins = 0;
     upgState.coinsMigratedToMain = true;
+    upgState.equipped = upgState.equippedList[upgState.equippedList.length - 1] || '';
     localStorage.setItem(STORAGE_KEY, JSON.stringify(upgState));
     syncCoinBadge();
     renderMascotBadge();
+    renderGachaOnMascot();
     if (upgState.firebaseUrl) {
       pushToFirebaseSilent();
     }
+  }
+
+  /* =========================================================================
+     BỘ VẼ SVG THẬT CHO 10 PHỤ KIỆN TÚI MÙ (KẾT HỢP TRỰC TIẾP LÊN CẢ 3 BÉ)
+     ========================================================================= */
+  function detectCurrentMascot() {
+    const host = document.getElementById('bunnySvgHost');
+    if (host && host.querySelector('#swanSvgEl')) return 'swan';
+    if (typeof state !== 'undefined' && state) {
+      if (state.activeMascot === 'swan' && (state.maxStreak || 0) >= 30) return 'swan';
+      if (state.activeMascot === 'seal' && (state.maxStreak || 0) >= 7) return 'seal';
+    }
+    return 'bunny';
+  }
+
+  function wrapGachaHead(m, inner) {
+    if (m === 'swan') return `<g transform="translate(8, -4) scale(0.72)">${inner}</g>`;
+    if (m === 'seal') return `<g transform="translate(0, 3)">${inner}</g>`;
+    return `<g transform="translate(3, -3)">${inner}</g>`;
+  }
+
+  function buildGachaItemSvg(id, m) {
+    switch (id) {
+      case 'item_strawberry': // 🎀 Nơ Dâu Tây Ngọt Ngào
+        return wrapGachaHead(m, `
+          <g transform="translate(69, 25) rotate(14)">
+            <path d="M0 0 C-9 -8 -16 3 -10 8 C-5 10 -1 4 0 2 Z" fill="#FF77AD" stroke="#221A26" stroke-width="1.9"/>
+            <path d="M0 0 C9 -8 16 3 10 8 C5 10 1 4 0 2 Z" fill="#FF77AD" stroke="#221A26" stroke-width="1.9"/>
+            <path d="M-4 1 C-4 -3 4 -3 4 1 C4 6 0 9 0 9 C0 9 -4 6 -4 1 Z" fill="#FF2A54" stroke="#221A26" stroke-width="1.6"/>
+            <circle cx="-1" cy="2" r="0.8" fill="#EEF660"/>
+            <circle cx="1.5" cy="4" r="0.8" fill="#EEF660"/>
+          </g>`);
+
+      case 'item_daisy': // 🌼 Kẹp Hoa Cúc Họa Mi
+        return wrapGachaHead(m, `
+          <g transform="translate(31, 27) rotate(-14)">
+            <circle cx="0" cy="-6" r="4.2" fill="#FFFFFF" stroke="#221A26" stroke-width="1.6"/>
+            <circle cx="5.5" cy="-2" r="4.2" fill="#FFFFFF" stroke="#221A26" stroke-width="1.6"/>
+            <circle cx="3.5" cy="4.8" r="4.2" fill="#FFFFFF" stroke="#221A26" stroke-width="1.6"/>
+            <circle cx="-3.5" cy="4.8" r="4.2" fill="#FFFFFF" stroke="#221A26" stroke-width="1.6"/>
+            <circle cx="-5.5" cy="-2" r="4.2" fill="#FFFFFF" stroke="#221A26" stroke-width="1.6"/>
+            <circle cx="0" cy="0" r="3.6" fill="#FACC15" stroke="#221A26" stroke-width="1.6"/>
+          </g>`);
+
+      case 'item_glasses': // 🕶️ Kính Râm Ngầu Lòi
+        if (m === 'swan') {
+          return `
+            <g transform="translate(0, 0)">
+              <rect x="31" y="25" width="12" height="7.5" rx="3" fill="#221A26" stroke="#221A26" stroke-width="1.6"/>
+              <rect x="45" y="25" width="12" height="7.5" rx="3" fill="#221A26" stroke="#221A26" stroke-width="1.6"/>
+              <line x1="43" y1="28" x2="45" y2="28" stroke="#221A26" stroke-width="2"/>
+              <line x1="33.5" y1="27.5" x2="37" y2="27.5" stroke="#FFFFFF" stroke-width="1.5" stroke-linecap="round"/>
+              <line x1="47.5" y1="27.5" x2="51" y2="27.5" stroke="#FFFFFF" stroke-width="1.5" stroke-linecap="round"/>
+            </g>`;
+        }
+        return `
+          <g transform="translate(${m === 'seal' ? -5 : 0}, ${m === 'seal' ? -4 : 0})">
+            <rect x="34" y="45" width="19" height="11.5" rx="4.5" fill="#221A26" stroke="#221A26" stroke-width="1.8"/>
+            <rect x="57" y="45" width="19" height="11.5" rx="4.5" fill="#221A26" stroke="#221A26" stroke-width="1.8"/>
+            <line x1="53" y1="49" x2="57" y2="49" stroke="#221A26" stroke-width="2.6"/>
+            <line x1="38" y1="48.5" x2="44" y2="48.5" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round"/>
+            <line x1="61" y1="48.5" x2="67" y2="48.5" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round"/>
+          </g>`;
+
+      case 'item_matcha': // 🍵 Ly Uji Matcha Latte bay bên cạnh
+        return `
+          <g class="id-gacha-float" transform="translate(8, 56)">
+            <path d="M2 7 L16 7 L14 23 L4 23 Z" fill="#84CC16" stroke="#221A26" stroke-width="2" stroke-linejoin="round"/>
+            <path d="M2 7 L16 7 L15.4 12 L2.6 12 Z" fill="#FFFDF5" stroke="#221A26" stroke-width="1.5"/>
+            <path d="M1 7 H17" stroke="#221A26" stroke-width="2.2" stroke-linecap="round"/>
+            <line x1="9.5" y1="0" x2="11" y2="11" stroke="#EC2B7A" stroke-width="2.2" stroke-linecap="round"/>
+            <circle cx="9" cy="17.5" r="2" fill="#FFFFFF" opacity="0.75"/>
+          </g>`;
+
+      case 'item_headphones': // 🎧 Tai Nghe Mèo Chill
+        return wrapGachaHead(m, `
+          <path d="M22 44 C20 14 80 14 78 44" fill="none" stroke="#221A26" stroke-width="4" stroke-linecap="round"/>
+          <path d="M22 44 C20 14 80 14 78 44" fill="none" stroke="#FE7BBF" stroke-width="2" stroke-linecap="round"/>
+          <polygon points="31,20 27,10 38,16" fill="#FE7BBF" stroke="#221A26" stroke-width="1.8" stroke-linejoin="round"/>
+          <polygon points="69,20 73,10 62,16" fill="#FE7BBF" stroke="#221A26" stroke-width="1.8" stroke-linejoin="round"/>
+          <rect x="17" y="38" width="9" height="17" rx="4.5" fill="#FE7BBF" stroke="#221A26" stroke-width="2.1"/>
+          <rect x="74" y="38" width="9" height="17" rx="4.5" fill="#FE7BBF" stroke="#221A26" stroke-width="2.1"/>`);
+
+      case 'item_sprout': // 🌱 Mầm Cây Tri Thức đung đưa trên đỉnh đầu
+        return wrapGachaHead(m, `
+          <g class="id-gacha-sway" transform="translate(50, 22)">
+            <path d="M0 4 Q0 -5 1 -11" stroke="#15803D" stroke-width="2.6" fill="none" stroke-linecap="round"/>
+            <path d="M0 -8 C-9 -16 -16 -9 -10 -3 C-6 -1 -2 -4 0 -8 Z" fill="#84CC16" stroke="#221A26" stroke-width="1.8"/>
+            <path d="M1 -10 C10 -18 17 -11 11 -5 C7 -3 3 -6 1 -10 Z" fill="#A3E635" stroke="#221A26" stroke-width="1.8"/>
+          </g>`);
+
+      case 'item_wizard': // 🧙‍♀️ Mũ Phù Thủy Deadline
+        return wrapGachaHead(m, `
+          <g transform="rotate(-10 50 22)">
+            <ellipse cx="50" cy="24" rx="23" ry="5" fill="#4C1D95" stroke="#221A26" stroke-width="2.1"/>
+            <path d="M35 23 L48 2 L64 23 Z" fill="#6D28D9" stroke="#221A26" stroke-width="2.1" stroke-linejoin="round"/>
+            <path d="M38 19 Q50 23 61 19" stroke="#FACC15" stroke-width="2.6" fill="none"/>
+            <path class="id-gacha-blink" d="M49 9 L50.5 12 L53.5 13 L50.5 14 L49 17 L47.5 14 L44.5 13 L47.5 12 Z" fill="#EEF660"/>
+          </g>`);
+
+      case 'item_crown': // 👑 Vương Miện Mây Hồng SSR
+        return wrapGachaHead(m, `
+          <g transform="translate(0, -3)">
+            <path d="M35 23 L38 10 L45 16 L50 6 L55 16 L62 10 L65 23 Z" fill="#FACC15" stroke="#221A26" stroke-width="2" stroke-linejoin="round"/>
+            <circle cx="38" cy="24" r="5" fill="#FFD6E7" stroke="#221A26" stroke-width="1.7"/>
+            <circle cx="46" cy="23" r="6" fill="#FFE5EC" stroke="#221A26" stroke-width="1.7"/>
+            <circle cx="55" cy="23" r="6" fill="#FFE5EC" stroke="#221A26" stroke-width="1.7"/>
+            <circle cx="62" cy="24" r="5" fill="#FFD6E7" stroke="#221A26" stroke-width="1.7"/>
+            <path class="id-gacha-blink" d="M50 0 L51.5 3 L54.5 4 L51.5 5 L50 8 L48.5 5 L45.5 4 L48.5 3 Z" fill="#EC2B7A"/>
+          </g>`);
+
+      case 'item_angel': // 😇 Hào Quang Chiến Thần SSR
+        return wrapGachaHead(m, `
+          <g class="id-gacha-float" transform="translate(0, -6)">
+            <ellipse cx="50" cy="11" rx="18" ry="5" fill="none" stroke="#FACC15" stroke-width="4.2"/>
+            <ellipse cx="50" cy="11" rx="18" ry="5" fill="none" stroke="#FFFDF5" stroke-width="1.6" stroke-dasharray="5 3"/>
+            <path class="id-gacha-blink" d="M25 8 L26.5 11.5 L30 13 L26.5 14.5 L25 18 L23.5 14.5 L20 13 L23.5 11.5 Z" fill="#FEF08A" stroke="#221A26" stroke-width="1.2"/>
+            <path class="id-gacha-blink-delay" d="M75 6 L76.2 9 L79 10.2 L76.2 11.4 L75 14.5 L73.8 11.4 L71 10.2 L73.8 9 Z" fill="#00FFFF" stroke="#221A26" stroke-width="1.1"/>
+          </g>`);
+
+      case 'item_seal_gold': // 🦭 Bé Hải Cẩu Hoàng Kim SSR đồng hành
+        return `
+          <g class="id-gacha-float" transform="translate(68, 60) scale(0.32)">
+            <path d="M50 20 C72 20 82 40 82 60 C92 58 97 67 90 75 C84 82 76 88 50 88 C24 88 15 76 18 58 C21 38 30 20 50 20 Z"
+                  fill="#FACC15" stroke="#221A26" stroke-width="5.5" stroke-linejoin="round"/>
+            <circle cx="38" cy="46" r="4.5" fill="#221A26"/>
+            <circle cx="62" cy="46" r="4.5" fill="#221A26"/>
+            <ellipse cx="29" cy="54" rx="6" ry="3.5" fill="#EC2B7A" opacity="0.75"/>
+            <ellipse cx="71" cy="54" rx="6" ry="3.5" fill="#EC2B7A" opacity="0.75"/>
+            <path d="M44 55 Q50 61 56 55" stroke="#221A26" stroke-width="4" fill="none" stroke-linecap="round"/>
+            <path d="M36 20 L42 6 L50 14 L58 6 L64 20 Z" fill="#FFFDF5" stroke="#221A26" stroke-width="4" stroke-linejoin="round"/>
+          </g>
+          <path class="id-gacha-blink" d="M90 58 L91.5 61.5 L95 63 L91.5 64.5 L90 68 L88.5 64.5 L85 63 L88.5 61.5 Z" fill="#FACC15" stroke="#221A26" stroke-width="1.2"/>`;
+
+      default:
+        return '';
+    }
+  }
+
+  function renderGachaOnMascot() {
+    const host = document.getElementById('bunnySvgHost');
+    if (!host) return;
+    const svg = host.querySelector('svg');
+    if (!svg) return;
+
+    // Xóa lớp Gacha cũ trước khi vẽ mới để không bị chồng trùng
+    svg.querySelectorAll('.id-gacha-svg-layer').forEach(el => el.remove());
+
+    const activeItems = Array.isArray(upgState.equippedList) ? upgState.equippedList : [];
+    if (activeItems.length === 0) return;
+
+    const mascotType = detectCurrentMascot();
+    const layersHtml = activeItems.map(id => buildGachaItemSvg(id, mascotType)).join('');
+    if (!layersHtml) return;
+
+    svg.insertAdjacentHTML('beforeend', `<g class="id-gacha-svg-layer">${layersHtml}</g>`);
+  }
+
+  function watchMascotHostForGacha() {
+    const host = document.getElementById('bunnySvgHost');
+    if (!host || host.dataset.gachaWatched) return;
+    host.dataset.gachaWatched = '1';
+
+    // Bất kỳ file nào (index.html, mascots-addon.js, kho-do.js) vẽ lại linh vật -> tự động phủ lại đồ Túi Mù ngay lập tức
+    const observer = new MutationObserver(() => {
+      renderGachaOnMascot();
+    });
+    observer.observe(host, { childList: true });
+    renderGachaOnMascot();
   }
 
   // --- 2. CẬP NHẬT STREAK HẰNG NGÀY ---
@@ -317,7 +495,7 @@
     } catch (e) {}
   }
 
-  // --- 4. INJECT CSS NEO-DOODLE ĐỒNG BỘ GIAO DIỆN GỐC ---
+  // --- 4. INJECT CSS NEO-DOODLE & ANIMATION PHỤ KIỆN TÚI MÙ ---
   function injectStyles() {
     if (document.getElementById('inkday-upgrade-styles')) return;
     const style = document.createElement('style');
@@ -333,6 +511,40 @@
         --id-lavender: #E2D4FF;
         --id-shadow: 3px 3px 0px #2D2A32;
         --id-shadow-sm: 2px 2px 0px #2D2A32;
+      }
+
+      /* Hiệu ứng động cho phụ kiện Túi Mù trên linh vật */
+      .id-gacha-float {
+        transform-box: fill-box;
+        transform-origin: center;
+        animation: idGachaFloat 2.3s ease-in-out infinite;
+      }
+      @keyframes idGachaFloat {
+        0%, 100% { transform: translateY(0px) rotate(-3deg); }
+        50% { transform: translateY(-5px) rotate(4deg); }
+      }
+      .id-gacha-sway {
+        transform-box: fill-box;
+        transform-origin: bottom center;
+        animation: idGachaSway 2.1s ease-in-out infinite;
+      }
+      @keyframes idGachaSway {
+        0%, 100% { transform: rotate(-7deg); }
+        50% { transform: rotate(8deg); }
+      }
+      .id-gacha-blink {
+        transform-box: fill-box;
+        transform-origin: center;
+        animation: idGachaBlink 1.5s ease-in-out infinite;
+      }
+      .id-gacha-blink-delay {
+        transform-box: fill-box;
+        transform-origin: center;
+        animation: idGachaBlink 1.5s ease-in-out 0.75s infinite;
+      }
+      @keyframes idGachaBlink {
+        0%, 100% { opacity: 0.25; transform: scale(0.6) rotate(0deg); }
+        50% { opacity: 1; transform: scale(1.2) rotate(20deg); }
       }
 
       .app-shell {
@@ -555,9 +767,9 @@
       }
 
       .id-gacha-box {
-        width: 120px;
-        height: 120px;
-        margin: 12px auto;
+        width: 112px;
+        height: 112px;
+        margin: 10px auto;
         background: linear-gradient(135deg, #FFE5EC, #E2D4FF);
         border: 3px solid var(--id-ink);
         border-radius: 24px;
@@ -565,7 +777,7 @@
         display: flex;
         align-items: center;
         justify-content: center;
-        font-size: 56px;
+        font-size: 52px;
         cursor: pointer;
         user-select: none;
         transition: transform 0.15s;
@@ -681,15 +893,16 @@
   // --- 6. HUY HIỆU MASCOT TRÊN TRANG GỐC ---
   function renderMascotBadge() {
     let bar = document.getElementById('id-mascot-companion-bar');
-    const equippedObj = GACHA_POOL.find(i => i.id === upgState.equipped);
-    const accIcon = equippedObj ? equippedObj.icon : '🌱';
-    const sealText = upgState.sealCompanion ? ' + 🦭 Hải Cẩu' : '';
-    const lolitaText = upgState.lolitaOutfit ? ' • 👗 Lolita' : '';
+    const wornIcons = upgState.equippedList
+      .map(id => GACHA_POOL.find(i => i.id === id)?.icon)
+      .filter(Boolean)
+      .join(' ');
+    const accText = wornIcons || 'Chưa đeo';
 
     if (!bar) {
       bar = document.createElement('div');
       bar.id = 'id-mascot-companion-bar';
-      bar.title = 'Bấm để vuốt đầu Bé Thỏ!';
+      bar.title = 'Bấm để vuốt đầu linh vật!';
       const mascotCard = document.querySelector('.mascot-card');
       if (mascotCard) {
         mascotCard.appendChild(bar);
@@ -699,10 +912,10 @@
       bindBunnyPoke(bar);
     }
 
-    bar.innerHTML = `🐰 Đang đeo: ${accIcon}${sealText}${lolitaText} &nbsp;|&nbsp; 🔥 Streak ${upgState.streak.count} ngày`;
+    bar.innerHTML = `🎁 Túi Mù: ${accText} &nbsp;|&nbsp; 🔥 Streak ${upgState.streak.count} ngày`;
   }
 
-  // --- 7. CHỌC BÉ THỎ & ĐỒNG BỘ THỜI TIẾT / PIN ---
+  // --- 7. CHỌC LINH VẬT & ĐỒNG BỘ THỜI TIẾT / PIN ---
   let pokeCount = 0;
   let pokeResetTimer = null;
 
@@ -758,7 +971,7 @@
       }
     });
 
-    // Nhận luôn xu thưởng nếu người dùng chạy đồng hồ "Cày cùng Thỏ" từ inkday-fun-addon.js
+    // Cộng xu thẳng vào túi chung khi hoàn thành đồng hồ "Cày cùng Thỏ"
     window.addEventListener('inkday:focus-complete', (e) => {
       const mins = Number(e.detail?.minutes) || 25;
       const reward = mins >= 45 ? 25 : (mins >= 25 ? 15 : 10);
@@ -838,11 +1051,11 @@
 
     const modalsWrap = document.createElement('div');
     modalsWrap.innerHTML = `
-      <!-- 1. MODAL TÚI MÙ GACHA & MILESTONE -->
+      <!-- 1. MODAL TÚI MÙ GACHA (ĐEO TRỰC TIẾP LÊN THỎ / HẢI CẨU / THIÊN NGA) -->
       <div class="id-modal-backdrop" id="modal-gacha">
         <div class="id-modal-card">
           <div class="id-modal-header">
-            <h3 class="id-modal-title">🎁 Xé Túi Mù & Quà Streak</h3>
+            <h3 class="id-modal-title">🎁 Xé Túi Mù & Phối Phụ Kiện</h3>
             <button type="button" class="id-close-btn">✕</button>
           </div>
           <div style="text-align:center;">
@@ -851,15 +1064,22 @@
             <button type="button" class="id-dock-btn pink" id="id-pull-gacha-btn" style="font-size:15px;padding:8px 18px;">
               ✨ Xé Túi Mù (30 xu)
             </button>
-            <p id="id-gacha-result" style="min-height:24px;font-weight:800;margin-top:10px;color:#2D2A32;"></p>
+            <p id="id-gacha-result" style="min-height:22px;font-weight:800;margin-top:8px;color:#2D2A32;"></p>
           </div>
 
-          <hr style="border:1px dashed #2D2A32;margin:14px 0;">
-          <h4 id="id-streak-heading" style="margin:0 0 8px;">🔥 Quà Chuỗi Streak (${upgState.streak.count} ngày)</h4>
-          <div id="id-milestone-list" style="display:grid;gap:8px;margin-bottom:14px;"></div>
+          <hr style="border:1px dashed #2D2A32;margin:12px 0;">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
+            <h4 style="margin:0;">🎀 Phụ kiện Túi Mù (Đeo chồng & mix với Kho Đồ)</h4>
+            <button type="button" class="id-chip" id="id-clear-gacha-equip">🧹 Tháo hết</button>
+          </div>
+          <p style="font-size:12px;margin:0 0 8px;color:#555;">
+            Bấm từng món đã mở để <b>đeo lên hoặc tháo khỏi</b> Bé Thỏ / Hải Cẩu / Thiên Nga (kết hợp trực tiếp với đồ ở Tủ Linh Vật & Kho Đồ)!
+          </p>
+          <div id="id-inventory-grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(135px,1fr));gap:8px;margin-bottom:14px;"></div>
 
-          <h4 style="margin:0 0 8px;">🎀 Phụ kiện đã mở (Bấm để đeo cho Thỏ)</h4>
-          <div id="id-inventory-grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(135px,1fr));gap:8px;"></div>
+          <hr style="border:1px dashed #2D2A32;margin:12px 0;">
+          <h4 id="id-streak-heading" style="margin:0 0 8px;">🔥 Quà Chuỗi Streak (${upgState.streak.count} ngày)</h4>
+          <div id="id-milestone-list" style="display:grid;gap:8px;"></div>
         </div>
       </div>
 
@@ -1005,7 +1225,7 @@
     }
   }
 
-  // 10A. Gacha & Milestone
+  // 10A. Gacha & Milestone (Đeo nhiều món cùng lúc lên linh vật)
   function renderGachaModal() {
     syncCoinBadge();
 
@@ -1044,12 +1264,12 @@
     if (invGrid) {
       invGrid.innerHTML = GACHA_POOL.map(item => {
         const owned = upgState.inventory.includes(item.id);
-        const equipped = upgState.equipped === item.id;
+        const equipped = upgState.equippedList.includes(item.id);
         return `
-          <div data-equip="${item.id}" style="background:${equipped ? '#FFF099' : (owned ? '#fff' : '#F2EFE9')};border:2px solid #2D2A32;border-radius:14px;padding:8px;text-align:center;cursor:${owned ? 'pointer' : 'not-allowed'};opacity:${owned ? '1' : '0.55'};">
+          <div data-equip="${item.id}" style="background:${equipped ? '#FFF099' : (owned ? '#fff' : '#F2EFE9')};border:2px solid #2D2A32;border-radius:14px;padding:8px;text-align:center;cursor:${owned ? 'pointer' : 'not-allowed'};opacity:${owned ? '1' : '0.55'};box-shadow:${equipped ? '2.5px 2.5px 0 #2D2A32' : 'none'};">
             <div style="font-size:28px;">${owned ? item.icon : '🔒'}</div>
             <div style="font-size:12px;font-weight:800;margin-top:4px;">${owned ? escapeHtml(item.name) : 'Chưa mở'}</div>
-            <div style="font-size:11px;color:#666;">${escapeHtml(item.label)}</div>
+            <div style="font-size:11px;color:#555;margin-top:2px;">${equipped ? '✅ Đang đeo (Bấm tháo)' : escapeHtml(item.label)}</div>
           </div>
         `;
       }).join('');
@@ -1058,11 +1278,20 @@
         card.addEventListener('click', () => {
           const id = card.dataset.equip;
           if (!upgState.inventory.includes(id)) return;
-          upgState.equipped = id;
+          const idx = upgState.equippedList.indexOf(id);
+          const itemObj = GACHA_POOL.find(i => i.id === id);
+
+          if (idx >= 0) {
+            upgState.equippedList.splice(idx, 1);
+            showBunnyToast(`Đã tháo ${itemObj?.name || 'phụ kiện'}!`);
+          } else {
+            upgState.equippedList.push(id);
+            showBunnyToast(`Đã gắn ${itemObj?.icon || ''} ${itemObj?.name || ''} lên linh vật! ✨`);
+          }
+
           saveUpgState();
           playCuteTone('pop');
           renderGachaModal();
-          showBunnyToast('Bé Thỏ đã đeo phụ kiện mới siêu xinh! 🎀');
         });
       });
     }
@@ -1072,7 +1301,18 @@
     const pullBtn = document.getElementById('id-pull-gacha-btn');
     const box = document.getElementById('id-gacha-box');
     const resText = document.getElementById('id-gacha-result');
+    const clearBtn = document.getElementById('id-clear-gacha-equip');
     let isPulling = false;
+
+    if (clearBtn) {
+      clearBtn.addEventListener('click', () => {
+        upgState.equippedList = [];
+        saveUpgState();
+        playCuteTone('pop');
+        renderGachaModal();
+        showBunnyToast('Đã tháo hết phụ kiện Túi Mù!');
+      });
+    }
 
     const doPull = () => {
       if (isPulling) return;
@@ -1099,8 +1339,8 @@
         const isNew = !upgState.inventory.includes(won.id);
         if (isNew) {
           upgState.inventory.push(won.id);
-          upgState.equipped = won.id;
-          resText.innerHTML = `🎉 Trúng đồ mới: <b>${won.icon} ${escapeHtml(won.name)}</b> (${escapeHtml(won.label)})!`;
+          if (!upgState.equippedList.includes(won.id)) upgState.equippedList.push(won.id);
+          resText.innerHTML = `🎉 Trúng đồ mới & tự đeo ngay: <b>${won.icon} ${escapeHtml(won.name)}</b> (${escapeHtml(won.label)})!`;
         } else {
           spendOrAddCoins(15);
           resText.innerHTML = `✨ Trúng trùng <b>${won.icon} ${escapeHtml(won.name)}</b> — Hoàn lại +15 xu vào túi chung nha!`;
@@ -1306,7 +1546,7 @@
     });
   }
 
-  // 10C. Focus Timer "Vào Trận" (Cộng thẳng vào túi xu chung)
+  // 10C. Focus Timer "Vào Trận"
   function setupFocusTimerLogic() {
     let selectedMins = 25;
     let remainingSec = 25 * 60;
@@ -1578,9 +1818,14 @@
     checkDailyStreak();
     syncCoinBadge();
     renderMascotBadge();
+    watchMascotHostForGacha();
     hookExistingMascotAndMood();
     injectQuickFilterBar();
     createUpgradeUI();
+
+    // Đảm bảo phủ lại lớp phụ kiện Túi Mù sau khi kho-do.js tải xong
+    window.addEventListener('load', renderGachaOnMascot);
+    setTimeout(renderGachaOnMascot, 350);
   }
 
   if (document.readyState === 'loading') {
