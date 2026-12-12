@@ -120,7 +120,53 @@
       --bunny-aura: #FCE79D;
       --nav-bg: rgba(255, 251, 242, 0.95);
     }
+/* THEME 5: VŨ LỤA THANH NGỌC (Lông vũ uốn lượn tinh tế) */
+    [data-theme="celadon-feather"] {
+      --bg-gradient:
+        radial-gradient(circle at 18% 14%, rgba(255, 255, 255, 0.78) 0%, transparent 44%),
+        radial-gradient(circle at 86% 22%, rgba(247, 208, 222, 0.62) 0%, transparent 45%),
+        radial-gradient(circle at 52% 86%, rgba(154, 219, 222, 0.52) 0%, transparent 52%),
+        linear-gradient(148deg, #C7E7EA 0%, #E6F7F6 44%, #CFEAE9 76%, #F3E0E8 100%);
+      --dot-color: rgba(74, 134, 142, 0.16);
+      --surface: rgba(253, 255, 255, 0.92);
+      --surface-soft: #EDF8F7;
+      --ink: #29464D;
+      --ink-muted: #5C7D84;
+      --accent-1: #E592AB;
+      --accent-2: #87C9C5;
+      --accent-3: #C3ECEA;
+      --accent-4: #F7DBE5;
+      --highlight-done: #C3ECEA;
+      --circle-today: #E592AB;
+      --shadow-color: #74A3AA;
+      --btn-text: #FFFFFF;
+      --badge-text: #29464D;
+      --bunny-outline: #29464D;
+      --bunny-aura: #B5E6E7;
+      --nav-bg: rgba(248, 254, 253, 0.93);
+    }
 
+    /* THEME 6: SỔ TAY BÚT SÁP (Rê chuột & bấm rớt mấy bé vẽ tay) */
+    [data-theme="doodle-crayon"] {
+      --bg-gradient: linear-gradient(180deg, #F4FAFF 0%, #FFE2F1 16%, #FFD5E8 100%);
+      --dot-color: rgba(235, 132, 186, 0.42);
+      --surface: #FFFDFB;
+      --surface-soft: #FFF2F8;
+      --ink: #4B68A6;
+      --ink-muted: #7B92C4;
+      --accent-1: #FF8EC0;
+      --accent-2: #CBE4FF;
+      --accent-3: #FFF6B8;
+      --accent-4: #D5F4CA;
+      --highlight-done: #FFF6B8;
+      --circle-today: #FF8EC0;
+      --shadow-color: #93ACE0;
+      --btn-text: #FFFFFF;
+      --badge-text: #4B68A6;
+      --bunny-outline: #4B68A6;
+      --bunny-aura: #CBE4FF;
+      --nav-bg: rgba(255, 252, 254, 0.95);
+    }
     /* =========================================
        2. RESET & NỀN GIẤY CHẤM BI + HOA VĂN
        ========================================= */
@@ -308,7 +354,32 @@
     .dot-2 { background: linear-gradient(135deg, #050A30 0%, #0000FF 55%, #00FFFF 100%); }
     .dot-3 { background: conic-gradient(#FE3781 0 90deg, #FF77AD 90deg 180deg, #EEF660 180deg 270deg, #00B2D7 270deg 360deg); }
     .dot-4 { background: linear-gradient(135deg, #FFFBF2 0%, #F9B8C6 50%, #C3DFB5 100%); }
+.dot-5 { background: linear-gradient(135deg, #AEE3E5 0%, #ECF9F8 52%, #F1BFD0 100%); }
+    .dot-6 { background: linear-gradient(135deg, #CBE4FF 0%, #FFD5E8 55%, #FFF6B8 100%); }
 
+    [data-theme="celadon-feather"] .sketch-card {
+      border-color: #4A7A82;
+      box-shadow: 3.5px 3.5px 0px rgba(116, 163, 170, 0.65);
+      backdrop-filter: blur(8px);
+    }
+
+    [data-theme="doodle-crayon"] .sketch-card {
+      border-color: #4B68A6;
+      box-shadow: 3.5px 3.5px 0px #9DB4E4;
+    }
+
+    #themeFxCanvas {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      pointer-events: none;
+      z-index: 45;
+      display: none;
+    }
+    #themeFxCanvas.active {
+      display: block;
+    }
     .rpg-pills {
       display: flex;
       align-items: center;
@@ -1186,6 +1257,7 @@
   </style>
 </head>
 <body>
+  <canvas id="themeFxCanvas"></canvas>
   <canvas id="doodleCanvas"></canvas>
   <div id="toast" class="toast"></div>
 
@@ -1215,6 +1287,8 @@
         <button class="theme-dot dot-2" data-set-theme="electric-tundra" title="2. Electric Tundra"></button>
         <button class="theme-dot dot-3" data-set-theme="colorful-pop" title="3. Colorful Pop"></button>
         <button class="theme-dot dot-4" data-set-theme="ink-cream" title="4. Giấy Kem"></button>
+        <button class="theme-dot dot-5" data-set-theme="celadon-feather" title="5. Vũ Lụa Thanh Ngọc"></button>
+        <button class="theme-dot dot-6" data-set-theme="doodle-crayon" title="6. Sổ Tay Bút Sáp"></button>
       </div>
 
       <div class="rpg-pills">
@@ -1714,7 +1788,435 @@
         isAnimatingParticles = false;
       }
     }
+/* =========================================
+       4B. HIỆU ỨNG CHÍNH THỨC CHO THEME 5 (LÔNG VŨ) & THEME 6 (BÚT SÁP)
+       ========================================= */
+    const updateThemeFx = (() => {
+      const fxCanvas = document.getElementById('themeFxCanvas');
+      const fxCtx = fxCanvas.getContext('2d');
+      let fxW = window.innerWidth;
+      let fxH = window.innerHeight;
+      let fxDpr = Math.min(window.devicePixelRatio || 1, 2);
+      let fxMode = null;
+      let fxRaf = null;
+      let feathers = [];
+      let critters = [];
+      const ptr = { x: -999, y: -999, lastX: -999, lastY: -999, active: false };
 
+      function resizeFxCanvas() {
+        fxW = window.innerWidth;
+        fxH = window.innerHeight;
+        fxDpr = Math.min(window.devicePixelRatio || 1, 2);
+        fxCanvas.width = Math.round(fxW * fxDpr);
+        fxCanvas.height = Math.round(fxH * fxDpr);
+        fxCtx.setTransform(fxDpr, 0, 0, fxDpr, 0, 0);
+      }
+      window.addEventListener('resize', resizeFxCanvas);
+      resizeFxCanvas();
+
+      // --- THEME 5: LÔNG VŨ UỐN LƯỢN NHẸ NHÀNG, TINH TẾ ---
+      const FEATHER_TONES = [
+        { base: 'rgba(255,255,255,0.92)', mid: 'rgba(222,247,246,0.88)', tip: 'rgba(155,220,226,0.84)', stem: 'rgba(98,158,166,0.58)' },
+        { base: 'rgba(252,255,255,0.90)', mid: 'rgba(208,240,244,0.86)', tip: 'rgba(138,208,219,0.80)', stem: 'rgba(84,145,156,0.55)' },
+        { base: 'rgba(255,255,255,0.92)', mid: 'rgba(252,232,239,0.88)', tip: 'rgba(241,191,208,0.82)', stem: 'rgba(186,128,148,0.52)' },
+        { base: 'rgba(254,255,253,0.90)', mid: 'rgba(225,246,238,0.86)', tip: 'rgba(167,224,212,0.80)', stem: 'rgba(104,162,152,0.55)' }
+      ];
+
+      function makeFeather(randomY = false, sx = null, sy = null) {
+        const size = 26 + Math.random() * 24;
+        const tone = FEATHER_TONES[Math.floor(Math.random() * FEATHER_TONES.length)];
+        return {
+          x: sx !== null ? sx : Math.random() * fxW,
+          y: sy !== null ? sy : (randomY ? Math.random() * fxH : -55 - Math.random() * 90),
+          size,
+          vy: 0.22 + Math.random() * 0.28,
+          vxPush: sx !== null ? (Math.random() - 0.5) * 1.15 : 0,
+          vyPush: sy !== null ? -(0.55 + Math.random() * 0.75) : 0,
+          swayAmp: 0.34 + Math.random() * 0.48,
+          swayFreq: 0.0075 + Math.random() * 0.0075,
+          swayPhase: Math.random() * Math.PI * 2,
+          flexPhase: Math.random() * Math.PI * 2,
+          flexSpeed: 0.014 + Math.random() * 0.014,
+          rollPhase: Math.random() * Math.PI * 2,
+          rollSpeed: 0.012 + Math.random() * 0.012,
+          baseAngle: (Math.random() - 0.5) * 0.85,
+          angle: 0,
+          alpha: 0.52 + Math.random() * 0.32,
+          tone
+        };
+      }
+
+      function drawFeather(f) {
+        const L = f.size;
+        const W = f.size * 0.25;
+        const curve = Math.sin(f.flexPhase) * W * 0.52;
+        const roll = 0.62 + 0.38 * Math.cos(f.rollPhase);
+
+        fxCtx.save();
+        fxCtx.translate(f.x, f.y);
+        fxCtx.rotate(f.angle);
+        fxCtx.scale(1, roll);
+        fxCtx.globalAlpha = f.alpha;
+
+        const grad = fxCtx.createLinearGradient(-L * 0.52, 0, L * 0.56, 0);
+        grad.addColorStop(0, f.tone.base);
+        grad.addColorStop(0.52, f.tone.mid);
+        grad.addColorStop(1, f.tone.tip);
+
+        // Cánh lông trên uốn mềm có khía tơ
+        fxCtx.fillStyle = grad;
+        fxCtx.beginPath();
+        fxCtx.moveTo(-L * 0.40, 0);
+        fxCtx.bezierCurveTo(-L * 0.26, -W * 1.12 + curve * 0.3, -L * 0.05, -W * 1.24 + curve * 0.7, L * 0.09, -W * 0.92 + curve * 0.85);
+        fxCtx.lineTo(L * 0.05, -W * 0.32 + curve * 0.65);
+        fxCtx.lineTo(L * 0.16, -W * 0.88 + curve * 0.9);
+        fxCtx.bezierCurveTo(L * 0.34, -W * 0.80 + curve, L * 0.49, -W * 0.38 + curve, L * 0.56, curve);
+        fxCtx.quadraticCurveTo(L * 0.04, curve * 0.48, -L * 0.40, 0);
+        fxCtx.closePath();
+        fxCtx.fill();
+
+        // Cánh lông dưới
+        fxCtx.beginPath();
+        fxCtx.moveTo(-L * 0.40, 0);
+        fxCtx.bezierCurveTo(-L * 0.25, W * 0.96 + curve * 0.3, -L * 0.07, W * 1.06 + curve * 0.65, L * 0.03, W * 0.86 + curve * 0.75);
+        fxCtx.lineTo(L * 0.01, W * 0.28 + curve * 0.6);
+        fxCtx.lineTo(L * 0.11, W * 0.82 + curve * 0.82);
+        fxCtx.bezierCurveTo(L * 0.31, W * 0.78 + curve, L * 0.48, W * 0.36 + curve, L * 0.56, curve);
+        fxCtx.quadraticCurveTo(L * 0.04, curve * 0.48, -L * 0.40, 0);
+        fxCtx.closePath();
+        fxCtx.fill();
+
+        // Viền ánh xà cừ mảnh & chút lông tơ ở cuống
+        fxCtx.strokeStyle = 'rgba(255, 255, 255, 0.52)';
+        fxCtx.lineWidth = 0.65;
+        fxCtx.stroke();
+
+        fxCtx.strokeStyle = f.tone.base;
+        fxCtx.lineWidth = 0.9;
+        fxCtx.beginPath();
+        fxCtx.moveTo(-L * 0.42, 0);
+        fxCtx.quadraticCurveTo(-L * 0.48, -W * 0.45, -L * 0.36, -W * 0.55);
+        fxCtx.moveTo(-L * 0.42, 0);
+        fxCtx.quadraticCurveTo(-L * 0.48, W * 0.42, -L * 0.36, W * 0.50);
+        fxCtx.stroke();
+
+        // Cuống lông cong dẻo
+        fxCtx.beginPath();
+        fxCtx.moveTo(-L * 0.58, -curve * 0.22);
+        fxCtx.quadraticCurveTo(L * 0.02, curve * 0.52, L * 0.53, curve);
+        fxCtx.strokeStyle = f.tone.stem;
+        fxCtx.lineWidth = 0.95;
+        fxCtx.lineCap = 'round';
+        fxCtx.stroke();
+
+        fxCtx.restore();
+      }
+
+      // --- THEME 6: MẤY BÉ VẼ TAY RỚT RA KHI RÊ CHUỘT / BẤM ---
+      const CRITTER_POOL = ['cat', 'bear', 'elephant', 'frog', 'fish', 'apple-cat', 'cat', 'bear', 'elephant', 'frog', 'bow', 'star'];
+
+      function spawnCritter(x, y, burst = false) {
+        const type = CRITTER_POOL[Math.floor(Math.random() * CRITTER_POOL.length)];
+        critters.push({
+          type,
+          x: x + (Math.random() - 0.5) * (burst ? 16 : 8),
+          y: y + (Math.random() - 0.5) * 8,
+          vx: burst ? (Math.random() - 0.5) * 4.2 : (Math.random() - 0.5) * 1.7,
+          vy: burst ? -(2.1 + Math.random() * 2.6) : -(0.85 + Math.random() * 1.25),
+          gravity: 0.08 + Math.random() * 0.028,
+          rot: (Math.random() - 0.5) * 0.45,
+          vRot: (Math.random() - 0.5) * 0.05,
+          scale: (burst ? 0.9 : 0.78) + Math.random() * 0.3,
+          life: 1,
+          decay: 0.0105 + Math.random() * 0.005
+        });
+        if (critters.length > 46) critters.splice(0, critters.length - 46);
+      }
+
+      function drawCritter(c) {
+        fxCtx.save();
+        fxCtx.translate(c.x, c.y);
+        fxCtx.rotate(c.rot);
+        const pop = c.life > 0.86 ? (1 - (c.life - 0.86) * 2.1) : 1;
+        const shrink = c.life < 0.26 ? (c.life / 0.26) : 1;
+        const sc = c.scale * Math.max(0.2, pop * shrink);
+        fxCtx.scale(sc, sc);
+        fxCtx.globalAlpha = Math.min(1, c.life * 1.6);
+
+        fxCtx.strokeStyle = '#4B68A6';
+        fxCtx.lineWidth = 2.05;
+        fxCtx.lineCap = 'round';
+        fxCtx.lineJoin = 'round';
+
+        if (c.type === 'cat') {
+          fxCtx.fillStyle = '#FFFFFF';
+          fxCtx.beginPath();
+          fxCtx.moveTo(-11, -3); fxCtx.lineTo(-10, -13); fxCtx.lineTo(-3, -9);
+          fxCtx.quadraticCurveTo(0, -10.5, 3, -9);
+          fxCtx.lineTo(10, -13); fxCtx.lineTo(11, -3);
+          fxCtx.bezierCurveTo(15, 3, 12, 11, 0, 11);
+          fxCtx.bezierCurveTo(-12, 11, -15, 3, -11, -3);
+          fxCtx.closePath();
+          fxCtx.fill(); fxCtx.stroke();
+
+          fxCtx.fillStyle = '#FFB6D5';
+          fxCtx.beginPath(); fxCtx.ellipse(-7, 3.5, 2.4, 1.4, 0, 0, Math.PI * 2); fxCtx.fill();
+          fxCtx.beginPath(); fxCtx.ellipse(7, 3.5, 2.4, 1.4, 0, 0, Math.PI * 2); fxCtx.fill();
+
+          fxCtx.fillStyle = '#4B68A6';
+          fxCtx.beginPath(); fxCtx.arc(-4.5, 0.5, 1.35, 0, Math.PI * 2); fxCtx.fill();
+          fxCtx.beginPath(); fxCtx.arc(4.5, 0.5, 1.35, 0, Math.PI * 2); fxCtx.fill();
+
+          fxCtx.beginPath();
+          fxCtx.moveTo(-2.5, 3.2);
+          fxCtx.quadraticCurveTo(-1.2, 5.2, 0, 3.3);
+          fxCtx.quadraticCurveTo(1.2, 5.2, 2.5, 3.2);
+          fxCtx.stroke();
+
+          fxCtx.lineWidth = 1.35;
+          fxCtx.beginPath();
+          fxCtx.moveTo(-14, 1); fxCtx.lineTo(-10.5, 1.5);
+          fxCtx.moveTo(-13.5, 4.5); fxCtx.lineTo(-10.5, 4);
+          fxCtx.moveTo(14, 1); fxCtx.lineTo(10.5, 1.5);
+          fxCtx.moveTo(13.5, 4.5); fxCtx.lineTo(10.5, 4);
+          fxCtx.stroke();
+        } else if (c.type === 'bear') {
+          fxCtx.fillStyle = '#C8996F';
+          fxCtx.beginPath(); fxCtx.arc(-9, -8.5, 4.5, 0, Math.PI * 2); fxCtx.fill(); fxCtx.stroke();
+          fxCtx.beginPath(); fxCtx.arc(9, -8.5, 4.5, 0, Math.PI * 2); fxCtx.fill(); fxCtx.stroke();
+          fxCtx.beginPath(); fxCtx.ellipse(0, 1, 12.5, 10.5, 0, 0, Math.PI * 2); fxCtx.fill(); fxCtx.stroke();
+
+          fxCtx.fillStyle = '#FFFDF9';
+          fxCtx.beginPath(); fxCtx.ellipse(0, 3.5, 4.8, 3.8, 0, 0, Math.PI * 2); fxCtx.fill(); fxCtx.stroke();
+
+          fxCtx.fillStyle = '#4B68A6';
+          fxCtx.beginPath(); fxCtx.arc(-5, -1, 1.35, 0, Math.PI * 2); fxCtx.fill();
+          fxCtx.beginPath(); fxCtx.arc(5, -1, 1.35, 0, Math.PI * 2); fxCtx.fill();
+          fxCtx.beginPath(); fxCtx.arc(0, 2.4, 1.5, 0, Math.PI * 2); fxCtx.fill();
+        } else if (c.type === 'elephant') {
+          fxCtx.fillStyle = '#FAF5BC';
+          fxCtx.beginPath(); fxCtx.ellipse(-9, 0, 6.5, 8.5, -0.25, 0, Math.PI * 2); fxCtx.fill(); fxCtx.stroke();
+
+          fxCtx.beginPath();
+          fxCtx.arc(1.5, 0, 9.5, 0.35, Math.PI * 1.85);
+          fxCtx.quadraticCurveTo(13, -2, 14.5, 3.5);
+          fxCtx.quadraticCurveTo(15, 7, 11.5, 6.5);
+          fxCtx.quadraticCurveTo(9, 6, 8, 3);
+          fxCtx.closePath();
+          fxCtx.fill(); fxCtx.stroke();
+
+          fxCtx.fillStyle = '#4B68A6';
+          fxCtx.beginPath(); fxCtx.arc(0.5, -1.5, 1.3, 0, Math.PI * 2); fxCtx.fill();
+          fxCtx.beginPath(); fxCtx.arc(6, -1.2, 1.3, 0, Math.PI * 2); fxCtx.fill();
+
+          fxCtx.fillStyle = '#FFB6D5';
+          fxCtx.beginPath(); fxCtx.ellipse(-2, 2.5, 2, 1.2, 0, 0, Math.PI * 2); fxCtx.fill();
+        } else if (c.type === 'frog') {
+          fxCtx.fillStyle = '#D5F4CA';
+          fxCtx.beginPath(); fxCtx.arc(-5.5, -6.5, 3.8, 0, Math.PI * 2); fxCtx.fill(); fxCtx.stroke();
+          fxCtx.beginPath(); fxCtx.arc(5.5, -6.5, 3.8, 0, Math.PI * 2); fxCtx.fill(); fxCtx.stroke();
+          fxCtx.beginPath(); fxCtx.ellipse(0, 1.5, 11.5, 7.8, 0, 0, Math.PI * 2); fxCtx.fill(); fxCtx.stroke();
+
+          fxCtx.fillStyle = '#4B68A6';
+          fxCtx.beginPath(); fxCtx.arc(-5.5, -6.5, 1.35, 0, Math.PI * 2); fxCtx.fill();
+          fxCtx.beginPath(); fxCtx.arc(5.5, -6.5, 1.35, 0, Math.PI * 2); fxCtx.fill();
+
+          fxCtx.fillStyle = '#FFB6D5';
+          fxCtx.beginPath(); fxCtx.ellipse(-6.5, 2.5, 2, 1.2, 0, 0, Math.PI * 2); fxCtx.fill();
+          fxCtx.beginPath(); fxCtx.ellipse(6.5, 2.5, 2, 1.2, 0, 0, Math.PI * 2); fxCtx.fill();
+
+          fxCtx.beginPath(); fxCtx.arc(0, 1.5, 3.4, 0.2, Math.PI - 0.2); fxCtx.stroke();
+        } else if (c.type === 'fish') {
+          fxCtx.fillStyle = '#CBE5FF';
+          fxCtx.beginPath(); fxCtx.moveTo(8, 0); fxCtx.lineTo(15, -6); fxCtx.lineTo(14.5, 6); fxCtx.closePath();
+          fxCtx.fill(); fxCtx.stroke();
+          fxCtx.beginPath(); fxCtx.ellipse(-1, 0, 10.5, 6.8, 0, 0, Math.PI * 2); fxCtx.fill(); fxCtx.stroke();
+
+          fxCtx.fillStyle = '#4B68A6';
+          fxCtx.beginPath(); fxCtx.arc(-5.8, -1.2, 1.4, 0, Math.PI * 2); fxCtx.fill();
+          fxCtx.lineWidth = 1.5;
+          fxCtx.beginPath(); fxCtx.arc(1, 0, 3.2, -0.7, 0.7); fxCtx.stroke();
+        } else if (c.type === 'apple-cat') {
+          fxCtx.fillStyle = '#F3DCFA';
+          fxCtx.beginPath();
+          fxCtx.moveTo(0, -8);
+          fxCtx.bezierCurveTo(-9, -12, -14, -2, -10, 7);
+          fxCtx.bezierCurveTo(-7, 13, -2, 11, 0, 9.5);
+          fxCtx.bezierCurveTo(2, 11, 7, 13, 10, 7);
+          fxCtx.bezierCurveTo(14, -2, 9, -12, 0, -8);
+          fxCtx.closePath();
+          fxCtx.fill(); fxCtx.stroke();
+
+          fxCtx.beginPath(); fxCtx.moveTo(0, -8); fxCtx.quadraticCurveTo(1, -13, 3.5, -13.5); fxCtx.stroke();
+
+          fxCtx.fillStyle = '#FFFFFF';
+          fxCtx.beginPath();
+          fxCtx.moveTo(-5.5, 1); fxCtx.lineTo(-5, -3.5); fxCtx.lineTo(-1.5, -1.5);
+          fxCtx.lineTo(1.5, -1.5); fxCtx.lineTo(5, -3.5); fxCtx.lineTo(5.5, 1);
+          fxCtx.quadraticCurveTo(6.5, 6.5, 0, 6.5);
+          fxCtx.quadraticCurveTo(-6.5, 6.5, -5.5, 1);
+          fxCtx.closePath();
+          fxCtx.fill();
+          fxCtx.lineWidth = 1.4;
+          fxCtx.stroke();
+
+          fxCtx.fillStyle = '#4B68A6';
+          fxCtx.beginPath(); fxCtx.arc(-2, 1.8, 0.9, 0, Math.PI * 2); fxCtx.fill();
+          fxCtx.beginPath(); fxCtx.arc(2, 1.8, 0.9, 0, Math.PI * 2); fxCtx.fill();
+        } else if (c.type === 'bow') {
+          fxCtx.fillStyle = '#F7B4DA';
+          fxCtx.beginPath();
+          fxCtx.moveTo(0, 0);
+          fxCtx.bezierCurveTo(-9, -9, -13, 6, 0, 2);
+          fxCtx.bezierCurveTo(13, 6, 9, -9, 0, 0);
+          fxCtx.fill(); fxCtx.stroke();
+          fxCtx.beginPath(); fxCtx.arc(0, 0.5, 2.8, 0, Math.PI * 2); fxCtx.fill(); fxCtx.stroke();
+        } else {
+          fxCtx.fillStyle = '#FFF6B8';
+          fxCtx.beginPath();
+          fxCtx.moveTo(0, -10);
+          fxCtx.quadraticCurveTo(2, -2, 10, 0);
+          fxCtx.quadraticCurveTo(2, 2, 0, 10);
+          fxCtx.quadraticCurveTo(-2, 2, -10, 0);
+          fxCtx.quadraticCurveTo(-2, -2, 0, -10);
+          fxCtx.closePath();
+          fxCtx.fill(); fxCtx.stroke();
+        }
+
+        fxCtx.restore();
+      }
+
+      function tickFx() {
+        if (!fxMode) {
+          fxRaf = null;
+          return;
+        }
+        fxCtx.clearRect(0, 0, fxW, fxH);
+
+        if (fxMode === 'celadon-feather') {
+          for (let i = 0; i < feathers.length; i++) {
+            const f = feathers[i];
+            f.swayPhase += f.swayFreq;
+            f.flexPhase += f.flexSpeed;
+            f.rollPhase += f.rollSpeed;
+
+            const breezeX = Math.sin(f.swayPhase) * f.swayAmp + Math.sin(f.swayPhase * 0.47) * f.swayAmp * 0.35;
+
+            if (ptr.active) {
+              const dx = f.x - ptr.x;
+              const dy = f.y - ptr.y;
+              const dist = Math.hypot(dx, dy);
+              if (dist > 1 && dist < 120) {
+                const force = (1 - dist / 120) * 0.14;
+                f.vxPush += (dx / dist) * force;
+                f.vyPush += (dy / dist) * force * 0.55 - 0.035;
+              }
+            }
+
+            f.vxPush *= 0.965;
+            f.vyPush *= 0.965;
+
+            const vx = breezeX + f.vxPush;
+            const vy = f.vy + f.vyPush;
+            f.x += vx;
+            f.y += vy;
+
+            const targetAngle = f.baseAngle + Math.atan2(vy, vx + 1.9) * 0.42 + Math.sin(f.swayPhase) * 0.38;
+            f.angle = f.angle ? f.angle + (targetAngle - f.angle) * 0.08 : targetAngle;
+
+            if (f.y > fxH + 70) {
+              feathers[i] = makeFeather(false);
+            } else if (f.x < -80) {
+              f.x = fxW + 70;
+            } else if (f.x > fxW + 80) {
+              f.x = -70;
+            }
+            drawFeather(f);
+          }
+        } else if (fxMode === 'doodle-crayon') {
+          for (let i = critters.length - 1; i >= 0; i--) {
+            const c = critters[i];
+            c.vy += c.gravity;
+            c.x += c.vx;
+            c.y += c.vy;
+            c.rot += c.vRot;
+            c.life -= c.decay;
+
+            if (c.life <= 0 || c.y > fxH + 60) {
+              critters.splice(i, 1);
+            } else {
+              drawCritter(c);
+            }
+          }
+        }
+
+        fxRaf = requestAnimationFrame(tickFx);
+      }
+
+      window.addEventListener('pointermove', (e) => {
+        ptr.x = e.clientX;
+        ptr.y = e.clientY;
+        ptr.active = true;
+
+        if (fxMode === 'doodle-crayon') {
+          const dist = Math.hypot(e.clientX - ptr.lastX, e.clientY - ptr.lastY);
+          if (dist > 66) {
+            ptr.lastX = e.clientX;
+            ptr.lastY = e.clientY;
+            spawnCritter(e.clientX, e.clientY, false);
+          }
+        }
+      }, { passive: true });
+
+      window.addEventListener('pointerleave', () => {
+        ptr.active = false;
+      });
+
+      window.addEventListener('pointerdown', (e) => {
+        if (fxMode === 'doodle-crayon') {
+          const n = 4 + Math.floor(Math.random() * 2);
+          for (let i = 0; i < n; i++) spawnCritter(e.clientX, e.clientY, true);
+        } else if (fxMode === 'celadon-feather') {
+          for (let i = 0; i < 2; i++) feathers.push(makeFeather(false, e.clientX, e.clientY));
+          if (feathers.length > 26) feathers.splice(0, feathers.length - 26);
+        }
+      }, { passive: true });
+
+      return function setMode(themeId) {
+        const next = (themeId === 'celadon-feather' || themeId === 'doodle-crayon') ? themeId : null;
+        if (next === fxMode) return;
+        fxMode = next;
+        fxCtx.clearRect(0, 0, fxW, fxH);
+
+        if (!fxMode) {
+          fxCanvas.classList.remove('active');
+          feathers = [];
+          critters = [];
+          if (fxRaf) {
+            cancelAnimationFrame(fxRaf);
+            fxRaf = null;
+          }
+          return;
+        }
+
+        fxCanvas.style.zIndex = fxMode === 'doodle-crayon' ? '145' : '45';
+        fxCanvas.classList.add('active');
+
+        if (fxMode === 'celadon-feather') {
+          const count = fxW < 640 ? 12 : 19;
+          feathers = Array.from({ length: count }, () => makeFeather(true));
+          critters = [];
+        } else {
+          feathers = [];
+          critters = [];
+          for (let i = 0; i < 5; i++) {
+            spawnCritter(fxW * (0.22 + i * 0.14), fxH * 0.25, true);
+          }
+        }
+
+        if (!fxRaf) fxRaf = requestAnimationFrame(tickFx);
+      };
+    })();
     /* =========================================
        5. VẼ MASCOT BÉ THỎ MÚP SVG (ĐÚNG VIBE HÌNH 4)
        ========================================= */
@@ -2083,6 +2585,8 @@
         'electric-tundra': '#050A30',
         'colorful-pop': '#FE3781',
         'ink-cream': '#FFFBF2'
+        'celadon-feather': '#C7E7EA',
+        'doodle-crayon': '#FFD5E8'
       };
       const metaTheme = document.getElementById('metaThemeColor');
       if (metaTheme) {
@@ -2091,6 +2595,7 @@
       document.querySelectorAll('.theme-dot').forEach(dot => {
         dot.classList.toggle('active', dot.dataset.setTheme === state.theme);
       });
+    updateThemeFx(state.theme);
 
       // Persona
       const pBtn = document.getElementById('btnPersona');
