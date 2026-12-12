@@ -1,14 +1,15 @@
 /* =====================================================================
-   INKDAY ADD-ON (V2): CHUỖI LÊN LỊCH
+   INKDAY ADD-ON (V3): CHUỖI LÊN LỊCH + 10 BIỂU CẢM TỰ ĐỔI MỖI 5 GIÂY
    - 7 ngày: Bé Hải Cẩu Múp (12 bộ: Đáng yêu / Cá tính / Bẩn bựa)
    - 15 ngày: BST Lolita Siêu Cấp cho Bé Thỏ (6 bộ)
    - 30 ngày: Bé Thiên Nga VIP Pro (10 bộ: Ballet / Trượt băng / Cổ điển)
+   - Tự đổi biểu cảm mượt mỗi 5s cho cả 3 linh vật (không giật hoạt ảnh)
    ===================================================================== */
 (function () {
   if (typeof state === 'undefined' || typeof renderAll !== 'function') return;
 
   /* -------------------------------------------------
-     1. TIÊM CSS CHO TỦ ĐỒ, ĐỔI LINH VẬT & HIỆU ỨNG THIÊN NGA
+     1. TIÊM CSS CHO TỦ ĐỒ, ĐỔI LINH VẬT, THIÊN NGA & BIỂU CẢM
      ------------------------------------------------- */
   const addonCss = document.createElement('style');
   addonCss.textContent = `
@@ -161,6 +162,19 @@
       background: linear-gradient(180deg, var(--surface-soft) 0%, var(--surface) 100%);
     }
 
+    /* Hiệu ứng nhún nhẹ cực êm mỗi khi đổi nét mặt 5s */
+    .mascot-face-layer {
+      transform-box: fill-box;
+      transform-origin: center;
+    }
+    .mascot-face-pop {
+      animation: mascotFacePop 0.24s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+    @keyframes mascotFacePop {
+      0% { transform: scale(0.84); opacity: 0.55; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+
     /* Hiệu ứng riêng cho Bé Thiên Nga VIP */
     .swan-svg {
       overflow: visible !important;
@@ -238,7 +252,6 @@
     { id: 'seal-box', name: 'Hải Cẩu Thùng Carton', price: 60, icon: '📦', vibe: 'meme', tag: 'Bẩn bựa' }
   ];
 
-  // 10 bộ VIP PRO của Bé Thiên Nga (Mở ở chuỗi 30 ngày — giá xu cao cho dân cày chăm)
   const SWAN_ITEMS = [
     { id: 'swan-none', name: 'Thiên Nga Tinh Khôi', price: 0, icon: '🦢', vibe: 'classic', tag: 'Mặc định' },
 
@@ -377,8 +390,463 @@
   }
 
   /* -------------------------------------------------
-     4. ĐỒ LOLITA CHO BÉ THỎ (15 NGÀY)
+     3B. HỆ THỐNG 10 BIỂU CẢM ĐA DẠNG TỰ ĐỔI MỖI 5 GIÂY
      ------------------------------------------------- */
+  const EXPR_POOLS = {
+    normal: ['chill', 'happy', 'wink', 'sparkle', 'love', 'derp', 'smug', 'shy', 'pout', 'sleepy'],
+    spicy: ['smug', 'derp', 'pout', 'wink', 'sparkle', 'happy', 'chill', 'shy', 'love'],
+    tired: ['sleepy', 'derp', 'pout', 'shy', 'chill'],
+    sulk: ['sulk', 'pout', 'smug', 'derp', 'sweat']
+  };
+
+  let currentExpr = null;
+  let exprTimerId = null;
+
+  function getActiveMascotType() {
+    if (state.activeMascot === 'swan' && isSwanUnlocked()) return 'swan';
+    if (state.activeMascot === 'seal' && isSealUnlocked()) return 'seal';
+    return 'bunny';
+  }
+
+  function getExpressionPool() {
+    const tasksToday = state.tasks.filter(t => t.date === selectedDate);
+    const pendingToday = tasksToday.filter(t => !t.done);
+    const hasSulkTask = state.tasks.some(t => !t.done && (t.postponed || 0) >= 3);
+    const energy = state.energyByDate[selectedDate] ?? 3;
+
+    if (hasSulkTask) return EXPR_POOLS.sulk;
+    if (energy === 1 && pendingToday.length > 3) return ['sweat', 'derp', 'pout', 'sleepy'];
+    if (energy === 1) return EXPR_POOLS.tired;
+    if (state.persona === 'spicy') return EXPR_POOLS.spicy;
+    return EXPR_POOLS.normal;
+  }
+
+  function pickNextExpression(prevExpr) {
+    const pool = getExpressionPool();
+    const candidates = pool.filter(e => e !== prevExpr);
+    const list = candidates.length > 0 ? candidates : pool;
+    return list[Math.floor(Math.random() * list.length)];
+  }
+
+  // --- BỘ 12 NÉT MẶT CHO BÉ THỎ ---
+  function getBunnyFaceSvg(expr) {
+    switch (expr) {
+      case 'happy':
+        return `
+          <path d="M40 52 Q44 47 48 52" stroke="#221A26" stroke-width="2.6" fill="none" stroke-linecap="round"/>
+          <path d="M63 52 Q67 47 71 52" stroke="#221A26" stroke-width="2.6" fill="none" stroke-linecap="round"/>
+          <path d="M50 56 Q56 64 62 56" stroke="#221A26" stroke-width="2.8" fill="#FE7BBF" stroke-linecap="round"/>
+          <ellipse cx="38" cy="57" rx="5" ry="2.8" fill="#EC2B7A" opacity="0.55"/>
+          <ellipse cx="73" cy="57" rx="5" ry="2.8" fill="#EC2B7A" opacity="0.55"/>`;
+
+      case 'wink':
+        return `
+          <circle cx="44" cy="51" r="2.8" fill="#221A26"/>
+          <circle cx="43.2" cy="49.8" r="1" fill="#FFFFFF"/>
+          <path d="M63 51 Q67 47 71 51" stroke="#221A26" stroke-width="2.6" fill="none" stroke-linecap="round"/>
+          <path d="M51 56 Q53.5 60 56 56 Q58.5 60 61 56" stroke="#221A26" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+          <ellipse cx="38" cy="56.5" rx="4.6" ry="2.5" fill="#FE7BBF" opacity="0.82"/>
+          <ellipse cx="73" cy="56.5" rx="4.6" ry="2.5" fill="#FE7BBF" opacity="0.82"/>
+          <path d="M77 41 L78.2 43.5 L80.8 44.5 L78.2 45.5 L77 48 L75.8 45.5 L73.2 44.5 L75.8 43.5 Z" fill="#FACC15" stroke="#221A26" stroke-width="1"/>`;
+
+      case 'sparkle':
+        return `
+          <path d="M44 45.5 L45.6 49.4 L49.5 51 L45.6 52.6 L44 56.5 L42.4 52.6 L38.5 51 L42.4 49.4 Z" fill="#FACC15" stroke="#221A26" stroke-width="1.5" stroke-linejoin="round"/>
+          <path d="M67 45.5 L68.6 49.4 L72.5 51 L68.6 52.6 L67 56.5 L65.4 52.6 L61.5 51 L65.4 49.4 Z" fill="#FACC15" stroke="#221A26" stroke-width="1.5" stroke-linejoin="round"/>
+          <path d="M51 57 Q56 64 61 57 Z" fill="#FE7BBF" stroke="#221A26" stroke-width="2.2" stroke-linejoin="round"/>
+          <ellipse cx="38" cy="58" rx="4.6" ry="2.4" fill="#FE7BBF" opacity="0.78"/>
+          <ellipse cx="73" cy="58" rx="4.6" ry="2.4" fill="#FE7BBF" opacity="0.78"/>`;
+
+      case 'love':
+        return `
+          <path d="M44 54.5 C44 54.5 39 51 39 48.2 C39 46.4 41.2 45.8 44 48 C46.8 45.8 49 46.4 49 48.2 C49 51 44 54.5 44 54.5 Z" fill="#EC2B7A" stroke="#221A26" stroke-width="1.4"/>
+          <path d="M67 54.5 C67 54.5 62 51 62 48.2 C62 46.4 64.2 45.8 67 48 C69.8 45.8 72 46.4 72 48.2 C72 51 67 54.5 67 54.5 Z" fill="#EC2B7A" stroke="#221A26" stroke-width="1.4"/>
+          <path d="M52 56.5 Q56 61.5 60 56.5" stroke="#221A26" stroke-width="2.6" fill="none" stroke-linecap="round"/>
+          <ellipse cx="38" cy="57.5" rx="5" ry="2.6" fill="#FE7BBF" opacity="0.88"/>
+          <ellipse cx="73" cy="57.5" rx="5" ry="2.6" fill="#FE7BBF" opacity="0.88"/>`;
+
+      case 'derp':
+        return `
+          <circle cx="44" cy="51" r="4.2" fill="#FFFFFF" stroke="#221A26" stroke-width="2.1"/>
+          <circle cx="45.2" cy="50.5" r="1.4" fill="#221A26"/>
+          <circle cx="67" cy="51" r="4.2" fill="#FFFFFF" stroke="#221A26" stroke-width="2.1"/>
+          <circle cx="65.8" cy="51.6" r="1.4" fill="#221A26"/>
+          <ellipse cx="55.5" cy="59" rx="2.8" ry="3.3" fill="#FE7BBF" stroke="#221A26" stroke-width="2"/>`;
+
+      case 'smug':
+        return `
+          <line x1="39" y1="49" x2="49" y2="49" stroke="#221A26" stroke-width="2.5" stroke-linecap="round"/>
+          <circle cx="45" cy="51.5" r="2.2" fill="#221A26"/>
+          <line x1="62" y1="49" x2="72" y2="49" stroke="#221A26" stroke-width="2.5" stroke-linecap="round"/>
+          <circle cx="68" cy="51.5" r="2.2" fill="#221A26"/>
+          <path d="M51 58.5 Q57.5 60.5 62.5 55.5" stroke="#221A26" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+          <ellipse cx="39" cy="56.5" rx="4.2" ry="2.2" fill="#FE7BBF" opacity="0.62"/>
+          <ellipse cx="72" cy="56.5" rx="4.2" ry="2.2" fill="#FE7BBF" opacity="0.62"/>`;
+
+      case 'shy':
+        return `
+          <circle cx="44" cy="51" r="2.5" fill="#221A26"/>
+          <circle cx="43.3" cy="50" r="0.9" fill="#FFFFFF"/>
+          <circle cx="67" cy="51" r="2.5" fill="#221A26"/>
+          <circle cx="66.3" cy="50" r="0.9" fill="#FFFFFF"/>
+          <path d="M52 57.5 Q54 55.5 56 57.5 Q58 55.5 60 57.5" stroke="#221A26" stroke-width="2.3" fill="none" stroke-linecap="round"/>
+          <ellipse cx="38" cy="56.5" rx="5.5" ry="3" fill="#FF77AD" opacity="0.72"/>
+          <ellipse cx="73" cy="56.5" rx="5.5" ry="3" fill="#FF77AD" opacity="0.72"/>
+          <path d="M35.5 58 L37.5 55 M38.5 58 L40.5 55 M70.5 58 L72.5 55 M73.5 58 L75.5 55" stroke="#EC2B7A" stroke-width="1.3" stroke-linecap="round"/>`;
+
+      case 'pout':
+        return `
+          <path d="M40 46.5 L47 49" stroke="#221A26" stroke-width="2.3" stroke-linecap="round"/>
+          <path d="M71 46.5 L64 49" stroke="#221A26" stroke-width="2.3" stroke-linecap="round"/>
+          <circle cx="44" cy="52" r="2.8" fill="#221A26"/>
+          <circle cx="43.2" cy="51" r="1" fill="#FFFFFF"/>
+          <circle cx="67" cy="52" r="2.8" fill="#221A26"/>
+          <circle cx="66.2" cy="51" r="1" fill="#FFFFFF"/>
+          <path d="M52.5 60 Q55.5 57.2 58.5 60" stroke="#221A26" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+          <ellipse cx="38" cy="57.5" rx="5.2" ry="3.2" fill="#FF77AD" opacity="0.82"/>
+          <ellipse cx="73" cy="57.5" rx="5.2" ry="3.2" fill="#FF77AD" opacity="0.82"/>`;
+
+      case 'sulk':
+        return `
+          <path d="M40 48 L48 51" stroke="#221A26" stroke-width="2.6" stroke-linecap="round"/>
+          <path d="M71 48 L63 51" stroke="#221A26" stroke-width="2.6" stroke-linecap="round"/>
+          <circle cx="44" cy="53" r="2.3" fill="#221A26"/>
+          <circle cx="67" cy="53" r="2.3" fill="#221A26"/>
+          <path d="M51 61 Q56 56 61 61" stroke="#221A26" stroke-width="2.6" fill="none" stroke-linecap="round"/>`;
+
+      case 'sweat':
+        return `
+          <circle cx="44" cy="52" r="2.8" fill="#221A26"/>
+          <circle cx="67" cy="52" r="2.8" fill="#221A26"/>
+          <ellipse cx="56" cy="59" rx="4" ry="3" fill="none" stroke="#221A26" stroke-width="2.5"/>
+          <path d="M78 39 C78 39 83 45 83 48 C83 51 80.5 53 78 53 C75.5 53 73 51 73 48 C73 45 78 39 78 39 Z" fill="#00FFFF" stroke="#221A26" stroke-width="2"/>`;
+
+      case 'sleepy':
+        return `
+          <path d="M40 53 Q44 56 48 53" stroke="#221A26" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+          <path d="M63 53 Q67 56 71 53" stroke="#221A26" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+          <circle cx="56" cy="59" r="2.5" fill="#FE7BBF" stroke="#221A26" stroke-width="1.8"/>
+          <text x="73" y="34" font-family="Mali" font-weight="700" font-size="13" fill="var(--accent-1)">zZ</text>`;
+
+      default: // chill
+        return `
+          <path d="M52 55 Q56 61 60 55" stroke="#221A26" stroke-width="2.8" fill="none" stroke-linecap="round"/>
+          <circle cx="44" cy="51" r="2.6" fill="#221A26"/>
+          <circle cx="43.3" cy="50" r="0.9" fill="#FFFFFF"/>
+          <circle cx="67" cy="51" r="2.6" fill="#221A26"/>
+          <circle cx="66.3" cy="50" r="0.9" fill="#FFFFFF"/>
+          <ellipse cx="39" cy="56" rx="4.5" ry="2.5" fill="#FE7BBF" opacity="0.8"/>
+          <ellipse cx="72" cy="56" rx="4.5" ry="2.5" fill="#FE7BBF" opacity="0.8"/>`;
+    }
+  }
+
+  // --- BỘ 12 NÉT MẶT CHO BÉ HẢI CẨU ---
+  function getSealFaceSvg(expr) {
+    const nose = `<ellipse cx="50" cy="51" rx="4" ry="2.6" fill="#221A26"/>`;
+    switch (expr) {
+      case 'happy':
+        return `
+          <path d="M33 46 Q37 41 41 46" stroke="#221A26" stroke-width="2.6" fill="none" stroke-linecap="round"/>
+          <path d="M59 46 Q63 41 67 46" stroke="#221A26" stroke-width="2.6" fill="none" stroke-linecap="round"/>
+          ${nose}
+          <path d="M43 55 Q50 63 57 55" stroke="#221A26" stroke-width="2.4" fill="#FE7BBF" stroke-linecap="round"/>
+          <ellipse cx="29" cy="52" rx="5.2" ry="2.8" fill="#EC2B7A" opacity="0.55"/>
+          <ellipse cx="71" cy="52" rx="5.2" ry="2.8" fill="#EC2B7A" opacity="0.55"/>`;
+
+      case 'wink':
+        return `
+          <circle cx="37" cy="46" r="3.1" fill="#221A26"/>
+          <circle cx="36" cy="44.8" r="1.1" fill="#FFFFFF"/>
+          <path d="M59 46 Q63 41.5 67 46" stroke="#221A26" stroke-width="2.6" fill="none" stroke-linecap="round"/>
+          ${nose}
+          <path d="M43 56 Q46.5 60 50 56 Q53.5 60 57 56" stroke="#221A26" stroke-width="2.4" fill="none" stroke-linecap="round"/>
+          <ellipse cx="30" cy="52" rx="4.8" ry="2.6" fill="#FE7BBF" opacity="0.8"/>
+          <ellipse cx="70" cy="52" rx="4.8" ry="2.6" fill="#FE7BBF" opacity="0.8"/>`;
+
+      case 'sparkle':
+        return `
+          <path d="M37 40.5 L38.6 44.4 L42.5 46 L38.6 47.6 L37 51.5 L35.4 47.6 L31.5 46 L35.4 44.4 Z" fill="#FACC15" stroke="#221A26" stroke-width="1.4" stroke-linejoin="round"/>
+          <path d="M63 40.5 L64.6 44.4 L68.5 46 L64.6 47.6 L63 51.5 L61.4 47.6 L57.5 46 L61.4 44.4 Z" fill="#FACC15" stroke="#221A26" stroke-width="1.4" stroke-linejoin="round"/>
+          ${nose}
+          <path d="M44 55.5 Q50 62.5 56 55.5 Z" fill="#FE7BBF" stroke="#221A26" stroke-width="2" stroke-linejoin="round"/>
+          <ellipse cx="29" cy="53" rx="4.8" ry="2.4" fill="#FE7BBF" opacity="0.75"/>
+          <ellipse cx="71" cy="53" rx="4.8" ry="2.4" fill="#FE7BBF" opacity="0.75"/>`;
+
+      case 'love':
+        return `
+          <path d="M37 49.5 C37 49.5 32 46 32 43.2 C32 41.4 34.2 40.8 37 43 C39.8 40.8 42 41.4 42 43.2 C42 46 37 49.5 37 49.5 Z" fill="#EC2B7A" stroke="#221A26" stroke-width="1.4"/>
+          <path d="M63 49.5 C63 49.5 58 46 58 43.2 C58 41.4 60.2 40.8 63 43 C65.8 40.8 68 41.4 68 43.2 C68 46 63 49.5 63 49.5 Z" fill="#EC2B7A" stroke="#221A26" stroke-width="1.4"/>
+          ${nose}
+          <path d="M44 56 Q50 61 56 56" stroke="#221A26" stroke-width="2.4" fill="none" stroke-linecap="round"/>
+          <ellipse cx="30" cy="53" rx="5" ry="2.6" fill="#FE7BBF" opacity="0.85"/>
+          <ellipse cx="70" cy="53" rx="5" ry="2.6" fill="#FE7BBF" opacity="0.85"/>`;
+
+      case 'derp':
+        return `
+          <circle cx="37" cy="46" r="4.3" fill="#FFFFFF" stroke="#221A26" stroke-width="2.1"/>
+          <circle cx="38.2" cy="45.5" r="1.4" fill="#221A26"/>
+          <circle cx="63" cy="46" r="4.3" fill="#FFFFFF" stroke="#221A26" stroke-width="2.1"/>
+          <circle cx="61.8" cy="46.6" r="1.4" fill="#221A26"/>
+          ${nose}
+          <ellipse cx="50" cy="58.5" rx="3" ry="3.2" fill="#FE7BBF" stroke="#221A26" stroke-width="2"/>`;
+
+      case 'smug':
+        return `
+          <line x1="32" y1="44" x2="42" y2="44" stroke="#221A26" stroke-width="2.5" stroke-linecap="round"/>
+          <circle cx="38" cy="46.5" r="2.3" fill="#221A26"/>
+          <line x1="58" y1="44" x2="68" y2="44" stroke="#221A26" stroke-width="2.5" stroke-linecap="round"/>
+          <circle cx="64" cy="46.5" r="2.3" fill="#221A26"/>
+          ${nose}
+          <path d="M44 57.5 Q51 59.5 56.5 54.5" stroke="#221A26" stroke-width="2.4" fill="none" stroke-linecap="round"/>`;
+
+      case 'shy':
+        return `
+          <circle cx="37" cy="46" r="2.8" fill="#221A26"/>
+          <circle cx="36.2" cy="45" r="1" fill="#FFFFFF"/>
+          <circle cx="63" cy="46" r="2.8" fill="#221A26"/>
+          <circle cx="62.2" cy="45" r="1" fill="#FFFFFF"/>
+          ${nose}
+          <path d="M45 57 Q47.5 55 50 57 Q52.5 55 55 57" stroke="#221A26" stroke-width="2.2" fill="none" stroke-linecap="round"/>
+          <ellipse cx="30" cy="52.5" rx="5.5" ry="2.9" fill="#FF77AD" opacity="0.72"/>
+          <ellipse cx="70" cy="52.5" rx="5.5" ry="2.9" fill="#FF77AD" opacity="0.72"/>
+          <path d="M27.5 54 L29.5 51 M30.5 54 L32.5 51 M67.5 54 L69.5 51 M70.5 54 L72.5 51" stroke="#EC2B7A" stroke-width="1.3" stroke-linecap="round"/>`;
+
+      case 'pout':
+        return `
+          <path d="M33 42 L40 44.5" stroke="#221A26" stroke-width="2.3" stroke-linecap="round"/>
+          <path d="M67 42 L60 44.5" stroke="#221A26" stroke-width="2.3" stroke-linecap="round"/>
+          <circle cx="37" cy="47.2" r="2.9" fill="#221A26"/>
+          <circle cx="36.2" cy="46.2" r="1" fill="#FFFFFF"/>
+          <circle cx="63" cy="47.2" r="2.9" fill="#221A26"/>
+          <circle cx="62.2" cy="46.2" r="1" fill="#FFFFFF"/>
+          ${nose}
+          <path d="M46 59 Q50 56 54 59" stroke="#221A26" stroke-width="2.4" fill="none" stroke-linecap="round"/>
+          <ellipse cx="30" cy="53" rx="5.2" ry="3" fill="#FF77AD" opacity="0.8"/>
+          <ellipse cx="70" cy="53" rx="5.2" ry="3" fill="#FF77AD" opacity="0.8"/>`;
+
+      case 'sulk':
+        return `
+          <path d="M33 43 L41 46" stroke="#221A26" stroke-width="2.5" stroke-linecap="round"/>
+          <path d="M67 43 L59 46" stroke="#221A26" stroke-width="2.5" stroke-linecap="round"/>
+          <circle cx="37" cy="48" r="2.4" fill="#221A26"/>
+          <circle cx="63" cy="48" r="2.4" fill="#221A26"/>
+          ${nose}
+          <path d="M44 59 Q50 54 56 59" stroke="#221A26" stroke-width="2.4" fill="none" stroke-linecap="round"/>`;
+
+      case 'sweat':
+        return `
+          <circle cx="37" cy="46" r="3" fill="#221A26"/>
+          <circle cx="63" cy="46" r="3" fill="#221A26"/>
+          ${nose}
+          <ellipse cx="50" cy="58" rx="4.5" ry="3" fill="none" stroke="#221A26" stroke-width="2.3"/>
+          <path d="M77 35 C77 35 82 41 82 44 C82 47 79.5 49 77 49 C74.5 49 72 47 72 44 C72 41 77 35 77 35 Z" fill="#00FFFF" stroke="#221A26" stroke-width="2"/>`;
+
+      case 'sleepy':
+        return `
+          <path d="M33 47 Q37 50 41 47" stroke="#221A26" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+          <path d="M59 47 Q63 50 67 47" stroke="#221A26" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+          ${nose}
+          <circle cx="50" cy="57" r="2.6" fill="#FE7BBF" stroke="#221A26" stroke-width="1.7"/>
+          <text x="72" y="30" font-family="Mali" font-weight="700" font-size="13" fill="var(--accent-1)">zZ</text>`;
+
+      default: // chill
+        return `
+          <circle cx="37" cy="46" r="3.1" fill="#221A26"/>
+          <circle cx="36" cy="44.8" r="1.1" fill="#FFFFFF"/>
+          <circle cx="63" cy="46" r="3.1" fill="#221A26"/>
+          <circle cx="62" cy="44.8" r="1.1" fill="#FFFFFF"/>
+          ${nose}
+          <path d="M43 56 Q46.5 60 50 56 Q53.5 60 57 56" stroke="#221A26" stroke-width="2.4" fill="none" stroke-linecap="round"/>
+          <ellipse cx="30" cy="52" rx="4.8" ry="2.6" fill="#FE7BBF" opacity="0.75"/>
+          <ellipse cx="70" cy="52" rx="4.8" ry="2.6" fill="#FE7BBF" opacity="0.75"/>`;
+    }
+  }
+
+  // --- BỘ 12 NÉT MẶT CHO BÉ THIÊN NGA ---
+  function getSwanFaceSvg(expr) {
+    const beak = `<path d="M40.5 33 Q44 31 47.5 33 Q44 38.5 40.5 33 Z" fill="#FF9F43" stroke="#221A26" stroke-width="1.7" stroke-linejoin="round"/>`;
+    switch (expr) {
+      case 'happy':
+        return `
+          <path d="M35 29 Q38 25 41 29" stroke="#221A26" stroke-width="2.3" fill="none" stroke-linecap="round"/>
+          <path d="M47 29 Q50 25 53 29" stroke="#221A26" stroke-width="2.3" fill="none" stroke-linecap="round"/>
+          <ellipse cx="33" cy="33.5" rx="4.2" ry="2.3" fill="#EC2B7A" opacity="0.58"/>
+          <ellipse cx="55" cy="33.5" rx="4.2" ry="2.3" fill="#EC2B7A" opacity="0.58"/>
+          ${beak}`;
+
+      case 'wink':
+        return `
+          <circle cx="38" cy="29" r="2.6" fill="#221A26"/>
+          <circle cx="37.2" cy="28" r="0.9" fill="#FFFFFF"/>
+          <path d="M47 29 Q50 25.5 53 29" stroke="#221A26" stroke-width="2.2" fill="none" stroke-linecap="round"/>
+          <ellipse cx="33" cy="33.5" rx="3.9" ry="2.1" fill="#FE7BBF" opacity="0.82"/>
+          <ellipse cx="55" cy="33.5" rx="3.9" ry="2.1" fill="#FE7BBF" opacity="0.82"/>
+          ${beak}`;
+
+      case 'sparkle':
+        return `
+          <path d="M38 24.5 L39.2 27.8 L42.5 29 L39.2 30.2 L38 33.5 L36.8 30.2 L33.5 29 L36.8 27.8 Z" fill="#FACC15" stroke="#221A26" stroke-width="1.2"/>
+          <path d="M50 24.5 L51.2 27.8 L54.5 29 L51.2 30.2 L50 33.5 L48.8 30.2 L45.5 29 L48.8 27.8 Z" fill="#FACC15" stroke="#221A26" stroke-width="1.2"/>
+          <ellipse cx="33" cy="34" rx="3.8" ry="2" fill="#FE7BBF" opacity="0.8"/>
+          <ellipse cx="55" cy="34" rx="3.8" ry="2" fill="#FE7BBF" opacity="0.8"/>
+          ${beak}`;
+
+      case 'love':
+        return `
+          <path d="M38 32 C38 32 34.2 29.4 34.2 27.3 C34.2 26 36 25.6 38 27.2 C40 25.6 41.8 26 41.8 27.3 C41.8 29.4 38 32 38 32 Z" fill="#EC2B7A" stroke="#221A26" stroke-width="1.2"/>
+          <path d="M50 32 C50 32 46.2 29.4 46.2 27.3 C46.2 26 48 25.6 50 27.2 C52 25.6 53.8 26 53.8 27.3 C53.8 29.4 50 32 50 32 Z" fill="#EC2B7A" stroke="#221A26" stroke-width="1.2"/>
+          <ellipse cx="33" cy="34" rx="4" ry="2.2" fill="#FE7BBF" opacity="0.85"/>
+          <ellipse cx="55" cy="34" rx="4" ry="2.2" fill="#FE7BBF" opacity="0.85"/>
+          ${beak}`;
+
+      case 'derp':
+        return `
+          <circle cx="38" cy="29" r="3.4" fill="#FFFFFF" stroke="#221A26" stroke-width="1.8"/>
+          <circle cx="39" cy="28.6" r="1.1" fill="#221A26"/>
+          <circle cx="50" cy="29" r="3.4" fill="#FFFFFF" stroke="#221A26" stroke-width="1.8"/>
+          <circle cx="49" cy="29.4" r="1.1" fill="#221A26"/>
+          ${beak}`;
+
+      case 'smug':
+        return `
+          <line x1="34.5" y1="27.5" x2="41.5" y2="27.5" stroke="#221A26" stroke-width="2.1" stroke-linecap="round"/>
+          <circle cx="38.6" cy="29.5" r="1.8" fill="#221A26"/>
+          <line x1="46.5" y1="27.5" x2="53.5" y2="27.5" stroke="#221A26" stroke-width="2.1" stroke-linecap="round"/>
+          <circle cx="50.6" cy="29.5" r="1.8" fill="#221A26"/>
+          <ellipse cx="33" cy="33.5" rx="3.5" ry="1.9" fill="#FE7BBF" opacity="0.6"/>
+          <ellipse cx="55" cy="33.5" rx="3.5" ry="1.9" fill="#FE7BBF" opacity="0.6"/>
+          ${beak}`;
+
+      case 'shy':
+        return `
+          <circle cx="38" cy="29" r="2.3" fill="#221A26"/>
+          <circle cx="37.3" cy="28.2" r="0.8" fill="#FFFFFF"/>
+          <circle cx="50" cy="29" r="2.3" fill="#221A26"/>
+          <circle cx="49.3" cy="28.2" r="0.8" fill="#FFFFFF"/>
+          <ellipse cx="33" cy="33.8" rx="4.4" ry="2.3" fill="#FF77AD" opacity="0.78"/>
+          <ellipse cx="55" cy="33.8" rx="4.4" ry="2.3" fill="#FF77AD" opacity="0.78"/>
+          <path d="M31 35 L32.5 32.5 M33.5 35 L35 32.5 M53 35 L54.5 32.5 M55.5 35 L57 32.5" stroke="#EC2B7A" stroke-width="1.1" stroke-linecap="round"/>
+          ${beak}`;
+
+      case 'pout':
+        return `
+          <path d="M35 25.5 L40.5 27.5" stroke="#221A26" stroke-width="2" stroke-linecap="round"/>
+          <path d="M53 25.5 L47.5 27.5" stroke="#221A26" stroke-width="2" stroke-linecap="round"/>
+          <circle cx="38" cy="29.8" r="2.3" fill="#221A26"/>
+          <circle cx="50" cy="29.8" r="2.3" fill="#221A26"/>
+          <ellipse cx="33" cy="34" rx="4.2" ry="2.3" fill="#FF77AD" opacity="0.82"/>
+          <ellipse cx="55" cy="34" rx="4.2" ry="2.3" fill="#FF77AD" opacity="0.82"/>
+          ${beak}`;
+
+      case 'sulk':
+        return `
+          <path d="M35 26 L41 28.5" stroke="#221A26" stroke-width="2.2" stroke-linecap="round"/>
+          <path d="M53 26 L47 28.5" stroke="#221A26" stroke-width="2.2" stroke-linecap="round"/>
+          <circle cx="38" cy="30" r="2.1" fill="#221A26"/>
+          <circle cx="50" cy="30" r="2.1" fill="#221A26"/>
+          ${beak}`;
+
+      case 'sweat':
+        return `
+          <circle cx="38" cy="29" r="2.5" fill="#221A26"/>
+          <circle cx="50" cy="29" r="2.5" fill="#221A26"/>
+          ${beak}
+          <path d="M62 23 C62 23 66 28 66 30.5 C66 32.8 64.2 34.5 62 34.5 C59.8 34.5 58 32.8 58 30.5 C58 28 62 23 62 23 Z" fill="#00FFFF" stroke="#221A26" stroke-width="1.8"/>`;
+
+      case 'sleepy':
+        return `
+          <path d="M35 30 Q38 32.5 41 30" stroke="#221A26" stroke-width="2.2" fill="none" stroke-linecap="round"/>
+          <path d="M47 30 Q50 32.5 53 30" stroke="#221A26" stroke-width="2.2" fill="none" stroke-linecap="round"/>
+          ${beak}
+          <text x="61" y="24" font-family="Mali" font-weight="700" font-size="12" fill="var(--accent-1)">zZ</text>`;
+
+      default: // chill
+        return `
+          <circle cx="38" cy="29" r="2.6" fill="#221A26"/>
+          <circle cx="37.2" cy="28" r="0.9" fill="#FFFFFF"/>
+          <circle cx="50" cy="29" r="2.6" fill="#221A26"/>
+          <circle cx="49.2" cy="28" r="0.9" fill="#FFFFFF"/>
+          <ellipse cx="33" cy="33.5" rx="3.8" ry="2.1" fill="#FE7BBF" opacity="0.78"/>
+          <ellipse cx="55" cy="33.5" rx="3.8" ry="2.1" fill="#FE7BBF" opacity="0.78"/>
+          ${beak}`;
+    }
+  }
+
+  // Cập nhật đúng lớp khuôn mặt .mascot-face-layer (không vẽ lại toàn bộ SVG nên siêu mượt)
+  function swapFaceExpressionOnly(expr) {
+    const host = document.getElementById('bunnySvgHost');
+    if (!host) return;
+    const faceLayer = host.querySelector('.mascot-face-layer');
+    if (!faceLayer) return;
+
+    const mType = getActiveMascotType();
+    if (mType === 'swan') {
+      faceLayer.innerHTML = getSwanFaceSvg(expr);
+    } else if (mType === 'seal') {
+      faceLayer.innerHTML = getSealFaceSvg(expr);
+    } else {
+      faceLayer.innerHTML = getBunnyFaceSvg(expr);
+    }
+
+    faceLayer.classList.remove('mascot-face-pop');
+    void faceLayer.offsetWidth;
+    faceLayer.classList.add('mascot-face-pop');
+  }
+
+  function resetExpressionCycle() {
+    clearInterval(exprTimerId);
+    exprTimerId = setInterval(() => {
+      if (document.hidden) return;
+      currentExpr = pickNextExpression(currentExpr);
+      swapFaceExpressionOnly(currentExpr);
+    }, 5000);
+  }
+
+  /* -------------------------------------------------
+     4. PHỤ KIỆN CƠ BẢN & ĐỒ LOLITA CHO BÉ THỎ
+     ------------------------------------------------- */
+  function getBunnyBaseAccSvg(acc) {
+    if (acc === 'flower') {
+      return `
+        <g transform="translate(65, 22) rotate(12)">
+          <circle cx="0" cy="-6" r="5" fill="#FE7BBF" stroke="#221A26" stroke-width="1.8"/>
+          <circle cx="6" cy="-1" r="5" fill="#FE7BBF" stroke="#221A26" stroke-width="1.8"/>
+          <circle cx="4" cy="6" r="5" fill="#FE7BBF" stroke="#221A26" stroke-width="1.8"/>
+          <circle cx="-4" cy="6" r="5" fill="#FE7BBF" stroke="#221A26" stroke-width="1.8"/>
+          <circle cx="-6" cy="-1" r="5" fill="#FE7BBF" stroke="#221A26" stroke-width="1.8"/>
+          <circle cx="0" cy="1" r="4" fill="#CEFF32" stroke="#221A26" stroke-width="1.8"/>
+        </g>`;
+    }
+    if (acc === 'sparkle') {
+      return `
+        <path d="M18 22 C19 28 22 31 28 32 C22 33 19 36 18 42 C17 36 14 33 8 32 C14 31 17 28 18 22 Z" fill="#CEFF32" stroke="#221A26" stroke-width="2"/>
+        <path d="M84 18 C85 22 87 24 91 25 C87 26 85 28 84 32 C83 28 81 26 77 25 C81 24 83 22 84 18 Z" fill="#EC2B7A" stroke="#221A26" stroke-width="2"/>`;
+    }
+    if (acc === 'crown') {
+      return `
+        <path d="M36 22 L41 9 L50 17 L56 7 L62 17 L71 9 L75 22 Z" fill="#EEF660" stroke="#221A26" stroke-width="2.2" stroke-linejoin="round"/>`;
+    }
+    if (acc === 'shades') {
+      return `
+        <rect x="35" y="45" width="18" height="11" rx="4" fill="#221A26" stroke="#00FFFF" stroke-width="2"/>
+        <rect x="58" y="45" width="18" height="11" rx="4" fill="#221A26" stroke="#00FFFF" stroke-width="2"/>
+        <line x1="53" y1="50" x2="58" y2="50" stroke="#00FFFF" stroke-width="2.5"/>`;
+    }
+    if (acc === 'cat') {
+      return `
+        <g transform="translate(72, 62) scale(0.55)">
+          <ellipse cx="18" cy="22" rx="14" ry="12" fill="#221A26"/>
+          <polygon points="8,14 11,3 17,12" fill="#221A26"/>
+          <polygon points="28,14 25,3 19,12" fill="#221A26"/>
+          <path d="M5 20 Q-6 12 2 28 Z" fill="#FFFFFF" stroke="#221A26" stroke-width="2"/>
+          <path d="M31 20 Q42 12 34 28 Z" fill="#FFFFFF" stroke="#221A26" stroke-width="2"/>
+          <circle cx="14" cy="21" r="2" fill="#CEFF32"/>
+          <circle cx="22" cy="21" r="2" fill="#CEFF32"/>
+        </g>`;
+    }
+    return '';
+  }
+
   function getBunnyLolitaSvg(acc) {
     if (acc === 'lolita-bonnet') {
       return `
@@ -443,6 +911,21 @@
         <circle cx="67" cy="77" r="2.8" fill="#FFFFFF" stroke="#221A26" stroke-width="1.3"/>`;
     }
     return '';
+  }
+
+  function renderBunnySvg(expr) {
+    return `
+      <svg class="bunny-svg" id="bunnySvgEl" viewBox="0 0 100 100" fill="none">
+        <path d="M32 36 C28 16 40 12 45 28 C48 27 53 27 57 28 C61 12 74 15 69 36 C82 44 85 66 76 78 C68 88 34 88 25 78 C15 66 19 45 32 36 Z"
+              fill="none" stroke="var(--bunny-aura)" stroke-width="9" stroke-linejoin="round" opacity="0.6"/>
+        <path d="M32 36 C28 16 40 12 45 28 C48 27 53 27 57 28 C61 12 74 15 69 36 C82 44 85 66 76 78 C68 88 34 88 25 78 C15 66 19 45 32 36 Z"
+              fill="#FFFFFF" stroke="var(--bunny-outline)" stroke-width="3.2" stroke-linejoin="round"/>
+        <path d="M27 65 Q33 63 34 69" stroke="#221A26" stroke-width="2.6" stroke-linecap="round"/>
+        <path d="M74 65 Q68 63 67 69" stroke="#221A26" stroke-width="2.6" stroke-linecap="round"/>
+        <g class="mascot-face-layer">${getBunnyFaceSvg(expr)}</g>
+        ${getBunnyBaseAccSvg(state.equippedAccessory)}
+        ${getBunnyLolitaSvg(state.equippedAccessory)}
+      </svg>`;
   }
 
   /* -------------------------------------------------
@@ -535,49 +1018,7 @@
     }
   }
 
-  function renderSealSvg(mood) {
-    let face = `
-      <circle cx="37" cy="46" r="3.1" fill="#221A26"/>
-      <circle cx="36" cy="44.8" r="1.1" fill="#FFFFFF"/>
-      <circle cx="63" cy="46" r="3.1" fill="#221A26"/>
-      <circle cx="62" cy="44.8" r="1.1" fill="#FFFFFF"/>
-      <ellipse cx="50" cy="51" rx="4.2" ry="2.8" fill="#221A26"/>
-      <path d="M43 56 Q46.5 60 50 56 Q53.5 60 57 56" stroke="#221A26" stroke-width="2.4" fill="none" stroke-linecap="round"/>
-      <ellipse cx="30" cy="52" rx="4.8" ry="2.6" fill="#FE7BBF" opacity="0.75"/>
-      <ellipse cx="70" cy="52" rx="4.8" ry="2.6" fill="#FE7BBF" opacity="0.75"/>`;
-
-    if (mood === 'happy') {
-      face = `
-        <path d="M33 46 Q37 41 41 46" stroke="#221A26" stroke-width="2.6" fill="none" stroke-linecap="round"/>
-        <path d="M59 46 Q63 41 67 46" stroke="#221A26" stroke-width="2.6" fill="none" stroke-linecap="round"/>
-        <ellipse cx="50" cy="50.5" rx="4" ry="2.6" fill="#221A26"/>
-        <path d="M43 55 Q50 63 57 55" stroke="#221A26" stroke-width="2.4" fill="#FE7BBF" stroke-linecap="round"/>
-        <ellipse cx="29" cy="52" rx="5.2" ry="2.8" fill="#EC2B7A" opacity="0.55"/>
-        <ellipse cx="71" cy="52" rx="5.2" ry="2.8" fill="#EC2B7A" opacity="0.55"/>`;
-    } else if (mood === 'sulk') {
-      face = `
-        <path d="M33 43 L41 46" stroke="#221A26" stroke-width="2.5" stroke-linecap="round"/>
-        <path d="M67 43 L59 46" stroke="#221A26" stroke-width="2.5" stroke-linecap="round"/>
-        <circle cx="37" cy="48" r="2.4" fill="#221A26"/>
-        <circle cx="63" cy="48" r="2.4" fill="#221A26"/>
-        <ellipse cx="50" cy="51.5" rx="3.8" ry="2.4" fill="#221A26"/>
-        <path d="M44 59 Q50 54 56 59" stroke="#221A26" stroke-width="2.4" fill="none" stroke-linecap="round"/>`;
-    } else if (mood === 'sweat') {
-      face = `
-        <circle cx="37" cy="46" r="3" fill="#221A26"/>
-        <circle cx="63" cy="46" r="3" fill="#221A26"/>
-        <ellipse cx="50" cy="51" rx="3.8" ry="2.4" fill="#221A26"/>
-        <ellipse cx="50" cy="58" rx="4.5" ry="3" fill="none" stroke="#221A26" stroke-width="2.3"/>
-        <path d="M77 35 C77 35 82 41 82 44 C82 47 79.5 49 77 49 C74.5 49 72 47 72 44 C72 41 77 35 77 35 Z" fill="#00FFFF" stroke="#221A26" stroke-width="2"/>`;
-    } else if (mood === 'sleepy') {
-      face = `
-        <path d="M33 47 Q37 50 41 47" stroke="#221A26" stroke-width="2.5" fill="none" stroke-linecap="round"/>
-        <path d="M59 47 Q63 50 67 47" stroke="#221A26" stroke-width="2.5" fill="none" stroke-linecap="round"/>
-        <ellipse cx="50" cy="51" rx="3.6" ry="2.2" fill="#221A26"/>
-        <circle cx="50" cy="57" r="2.6" fill="#FE7BBF" stroke="#221A26" stroke-width="1.7"/>
-        <text x="72" y="30" font-family="Mali" font-weight="700" font-size="13" fill="var(--accent-1)">zZ</text>`;
-    }
-
+  function renderSealSvg(expr) {
     return `
       <svg class="bunny-svg" id="bunnySvgEl" viewBox="0 0 100 100" fill="none">
         <path d="M50 26 C70 26 78 44 78 60 C87 58 92 66 86 73 C81 79 75 84 50 84 C26 84 18 72 21 56 C24 38 32 26 50 26 Z"
@@ -590,7 +1031,7 @@
         <path d="M64 68 C71 72 70 78 60 76" fill="#E8F6FF" stroke="var(--bunny-outline)" stroke-width="2.6" stroke-linecap="round"/>
         <path d="M25 51 L31 52 M25 56 L31 55" stroke="#221A26" stroke-width="1.8" stroke-linecap="round"/>
         <path d="M75 51 L69 52 M75 56 L69 55" stroke="#221A26" stroke-width="1.8" stroke-linecap="round"/>
-        ${face}
+        <g class="mascot-face-layer">${getSealFaceSvg(expr)}</g>
         ${getSealOutfitSvg(state.sealEquipped)}
       </svg>`;
   }
@@ -602,10 +1043,8 @@
     switch (outfit) {
       case 'swan-odette':
         return `
-          <!-- Vương miện lông vũ Odette -->
           <path d="M31 20 L36 10 L42 16 L45 7 L49 16 L55 10 L58 20 Z" fill="#FFFFFF" stroke="#221A26" stroke-width="2" stroke-linejoin="round"/>
           <circle cx="45" cy="14" r="2.4" fill="#93C5FD"/>
-          <!-- Váy Tutu trắng bồng bềnh -->
           <path d="M20 71 Q28 62 36 69 Q46 61 56 69 Q66 61 76 69 Q84 63 87 72 Q72 80 54 79 Q36 80 20 71 Z"
                 fill="#FFFFFF" stroke="#93C5FD" stroke-width="2.2" stroke-linejoin="round"/>
           <path d="M20 71 Q54 79 87 72" stroke="#221A26" stroke-width="1.8" fill="none"/>
@@ -614,11 +1053,9 @@
 
       case 'swan-rose-ballet':
         return `
-          <!-- Bờm hoa hồng ballet -->
           <circle cx="35" cy="19" r="4.5" fill="#FE7BBF" stroke="#221A26" stroke-width="1.6"/>
           <circle cx="44" cy="16" r="5" fill="#EC2B7A" stroke="#221A26" stroke-width="1.6"/>
           <circle cx="53" cy="19" r="4.5" fill="#FE7BBF" stroke="#221A26" stroke-width="1.6"/>
-          <!-- Váy Tutu hồng pastel & nơ ruy-băng -->
           <path d="M19 72 Q29 61 39 69 Q50 60 61 69 Q71 61 81 70 Q86 67 88 73 Q68 82 50 80 Q32 82 19 72 Z"
                 fill="#FFB3D9" stroke="#221A26" stroke-width="2" stroke-linejoin="round"/>
           <path d="M36 48 Q44 52 52 48" stroke="#EC2B7A" stroke-width="3" fill="none" stroke-linecap="round"/>
@@ -628,10 +1065,8 @@
 
       case 'swan-odile':
         return `
-          <!-- Vương miện pha lê Thiên Nga Đen -->
           <path d="M31 20 L36 9 L42 15 L45 6 L49 15 L55 9 L58 20 Z" fill="#221A26" stroke="#EC2B7A" stroke-width="2" stroke-linejoin="round"/>
           <circle cx="45" cy="13" r="2.6" fill="#FF2A54"/>
-          <!-- Cổ ren đen + Váy tutu đen quyền lực -->
           <path d="M35 47 Q44 52 53 47" stroke="#221A26" stroke-width="4" fill="none" stroke-linecap="round"/>
           <circle cx="44" cy="51" r="2.6" fill="#FF2A54"/>
           <path d="M19 71 Q29 61 39 69 Q50 60 61 69 Q72 61 85 71 Q68 82 50 80 Q32 82 19 71 Z"
@@ -640,14 +1075,11 @@
 
       case 'swan-ice-queen':
         return `
-          <!-- Bờm tinh thể băng trượt băng -->
           <path d="M35 19 L39 10 L44 16 L46 7 L50 16 L55 11 L56 19 Z" fill="#BAE6FD" stroke="#0284C7" stroke-width="2" stroke-linejoin="round"/>
-          <!-- Đầm trượt băng xanh băng & viền đá -->
           <path d="M23 68 Q52 78 82 67 L78 78 Q52 86 27 78 Z" fill="rgba(56, 189, 248, 0.78)" stroke="#0284C7" stroke-width="2"/>
           <circle cx="40" cy="73" r="2" fill="#FFFFFF"/>
           <circle cx="54" cy="76" r="2.2" fill="#FFFFFF"/>
           <circle cx="68" cy="73" r="2" fill="#FFFFFF"/>
-          <!-- Bông tuyết sân băng -->
           <g class="swan-sparkle" transform="translate(15, 34)">
             <path d="M0 -6 V6 M-6 0 H6 M-4 -4 L4 4 M-4 4 L4 -4" stroke="#00B2D7" stroke-width="2" stroke-linecap="round"/>
           </g>
@@ -657,7 +1089,6 @@
 
       case 'swan-aurora-skate':
         return `
-          <!-- Dải lụa cực quang trượt băng nghệ thuật -->
           <path class="swan-float-fx" d="M10 66 Q26 42 46 52 T88 28" stroke="#00FFFF" stroke-width="4" fill="none" stroke-linecap="round" opacity="0.8"/>
           <path class="swan-float-fx" d="M12 70 Q28 46 48 56 T89 33" stroke="#C084FC" stroke-width="2.8" fill="none" stroke-linecap="round" opacity="0.85"/>
           <path d="M36 18 Q44 10 53 18" stroke="#00FFFF" stroke-width="3" fill="none" stroke-linecap="round"/>
@@ -666,11 +1097,9 @@
 
       case 'swan-olympic-gold':
         return `
-          <!-- Dải ruy-băng & Huy chương vàng Olympic -->
           <path d="M36 45 L44 61 L52 45" stroke="#EC2B7A" stroke-width="3.2" fill="none" stroke-linejoin="round"/>
           <circle cx="44" cy="63" r="6.8" fill="#FACC15" stroke="#221A26" stroke-width="2"/>
           <path d="M44 59 L45.3 61.8 L48 62.2 L46 64.1 L46.5 66.8 L44 65.5 L41.5 66.8 L42 64.1 L40 62.2 L42.7 61.8 Z" fill="#FFFDF5"/>
-          <!-- Giày trượt băng lưỡi bạc ở dưới -->
           <path d="M34 86 L46 86 L46 91 L33 91 Z" fill="#FFFFFF" stroke="#221A26" stroke-width="1.8"/>
           <path d="M31 94 H49 Q52 94 53 91" stroke="#94A3B8" stroke-width="2.4" fill="none" stroke-linecap="round"/>
           <path d="M56 86 L68 86 L68 91 L55 91 Z" fill="#FFFFFF" stroke="#221A26" stroke-width="1.8"/>
@@ -679,13 +1108,11 @@
 
       case 'swan-baroque':
         return `
-          <!-- Mũ lưới ren quý tộc Baroque -->
           <g transform="translate(46, 17) rotate(10)">
             <ellipse cx="0" cy="4" rx="14" ry="4.5" fill="#FFFDF5" stroke="#221A26" stroke-width="2"/>
             <path d="M-8 3 C-8 -6 8 -6 8 3" fill="#FCE79D" stroke="#221A26" stroke-width="2"/>
             <circle cx="7" cy="1" r="3.2" fill="#EC2B7A" stroke="#221A26" stroke-width="1.4"/>
           </g>
-          <!-- Chuỗi ngọc trai 2 tầng quanh cổ -->
           <circle cx="36" cy="47" r="2.7" fill="#FFFFFF" stroke="#221A26" stroke-width="1.4"/>
           <circle cx="41" cy="50" r="2.7" fill="#FFFFFF" stroke="#221A26" stroke-width="1.4"/>
           <circle cx="47" cy="50" r="2.7" fill="#FFFFFF" stroke="#221A26" stroke-width="1.4"/>
@@ -695,11 +1122,9 @@
 
       case 'swan-violin':
         return `
-          <!-- Nơ nhung đỏ rượu vang cổ điển -->
           <polygon points="36,47 44,50 36,54" fill="#BE123C" stroke="#221A26" stroke-width="1.6"/>
           <polygon points="52,47 44,50 52,54" fill="#BE123C" stroke="#221A26" stroke-width="1.6"/>
           <circle cx="44" cy="50" r="2.6" fill="#FCE79D" stroke="#221A26" stroke-width="1.3"/>
-          <!-- Đàn Violin gỗ cổ điển -->
           <g class="swan-float-fx" transform="translate(69, 44) rotate(18)">
             <rect x="6" y="-10" width="3.5" height="14" fill="#451A03" stroke="#221A26" stroke-width="1.3"/>
             <path d="M3 4 C-2 8 1 13 3 15 C0 19 2 25 8 25 C14 25 16 19 13 15 C15 13 18 8 13 4 Z" fill="#B45309" stroke="#221A26" stroke-width="1.8"/>
@@ -710,13 +1135,11 @@
 
       case 'swan-royal-opera':
         return `
-          <!-- Vương miện hoàng gia nạm hồng ngọc -->
           <path d="M31 20 L34 7 L41 14 L45 4 L49 14 L56 7 L58 20 Z" fill="#FACC15" stroke="#221A26" stroke-width="2.2" stroke-linejoin="round"/>
           <circle cx="45" cy="13" r="2.8" fill="#E11D48" stroke="#221A26" stroke-width="1.2"/>
           <circle cx="34" cy="6" r="2" fill="#FFFDF5"/>
           <circle cx="45" cy="3" r="2.3" fill="#FFFDF5"/>
           <circle cx="56" cy="6" r="2" fill="#FFFDF5"/>
-          <!-- Áo choàng nhung đỏ viền lông trắng hoàng gia -->
           <path d="M24 63 Q52 72 82 62 L85 79 Q52 88 20 79 Z" fill="#BE123C" stroke="#221A26" stroke-width="2.2"/>
           <path d="M24 63 Q34 58 44 63 Q54 58 64 63 Q74 58 82 62" stroke="#FFFFFF" stroke-width="4.2" fill="none" stroke-linecap="round"/>
           <path class="swan-sparkle" d="M14 24 L16 29 L21 31 L16 33 L14 38 L12 33 L7 31 L12 29 Z" fill="#FACC15" stroke="#221A26" stroke-width="1.3"/>
@@ -728,64 +1151,21 @@
     }
   }
 
-  function renderSwanSvg(mood) {
-    // Biểu cảm mặt Bé Thiên Nga (đầu nằm quanh cx=44, cy=30)
-    let face = `
-      <circle cx="38" cy="29" r="2.6" fill="#221A26"/>
-      <circle cx="37.2" cy="28" r="0.9" fill="#FFFFFF"/>
-      <circle cx="50" cy="29" r="2.6" fill="#221A26"/>
-      <circle cx="49.2" cy="28" r="0.9" fill="#FFFFFF"/>
-      <ellipse cx="33" cy="33.5" rx="3.8" ry="2.1" fill="#FE7BBF" opacity="0.78"/>
-      <ellipse cx="55" cy="33.5" rx="3.8" ry="2.1" fill="#FE7BBF" opacity="0.78"/>
-      <path d="M40.5 33 Q44 31 47.5 33 Q44 38.5 40.5 33 Z" fill="#FF9F43" stroke="#221A26" stroke-width="1.7" stroke-linejoin="round"/>`;
-
-    if (mood === 'happy') {
-      face = `
-        <path d="M35 29 Q38 25 41 29" stroke="#221A26" stroke-width="2.3" fill="none" stroke-linecap="round"/>
-        <path d="M47 29 Q50 25 53 29" stroke="#221A26" stroke-width="2.3" fill="none" stroke-linecap="round"/>
-        <ellipse cx="33" cy="33.5" rx="4.2" ry="2.3" fill="#EC2B7A" opacity="0.58"/>
-        <ellipse cx="55" cy="33.5" rx="4.2" ry="2.3" fill="#EC2B7A" opacity="0.58"/>
-        <path d="M40.5 33 Q44 31 47.5 33 Q44 39 40.5 33 Z" fill="#FF9F43" stroke="#221A26" stroke-width="1.7" stroke-linejoin="round"/>`;
-    } else if (mood === 'sulk') {
-      face = `
-        <path d="M35 26 L41 28.5" stroke="#221A26" stroke-width="2.2" stroke-linecap="round"/>
-        <path d="M53 26 L47 28.5" stroke="#221A26" stroke-width="2.2" stroke-linecap="round"/>
-        <circle cx="38" cy="30" r="2.1" fill="#221A26"/>
-        <circle cx="50" cy="30" r="2.1" fill="#221A26"/>
-        <path d="M40.5 34 Q44 32 47.5 34 Q44 38 40.5 34 Z" fill="#FF9F43" stroke="#221A26" stroke-width="1.7"/>`;
-    } else if (mood === 'sweat') {
-      face = `
-        <circle cx="38" cy="29" r="2.5" fill="#221A26"/>
-        <circle cx="50" cy="29" r="2.5" fill="#221A26"/>
-        <path d="M41 33.5 Q44 31.5 47 33.5 Q44 38 41 33.5 Z" fill="#FF9F43" stroke="#221A26" stroke-width="1.7"/>
-        <path d="M62 23 C62 23 66 28 66 30.5 C66 32.8 64.2 34.5 62 34.5 C59.8 34.5 58 32.8 58 30.5 C58 28 62 23 62 23 Z" fill="#00FFFF" stroke="#221A26" stroke-width="1.8"/>`;
-    } else if (mood === 'sleepy') {
-      face = `
-        <path d="M35 30 Q38 32.5 41 30" stroke="#221A26" stroke-width="2.2" fill="none" stroke-linecap="round"/>
-        <path d="M47 30 Q50 32.5 53 30" stroke="#221A26" stroke-width="2.2" fill="none" stroke-linecap="round"/>
-        <path d="M41 34 Q44 32.5 47 34 Q44 37.5 41 34 Z" fill="#FF9F43" stroke="#221A26" stroke-width="1.6"/>
-        <text x="61" y="24" font-family="Mali" font-weight="700" font-size="12" fill="var(--accent-1)">zZ</text>`;
-    }
-
+  function renderSwanSvg(expr) {
     const isBlackSwan = state.swanEquipped === 'swan-odile';
     const bodyFill = isBlackSwan ? '#332C3B' : '#FFFFFF';
     const wingFill = isBlackSwan ? '#221A26' : '#FFFDF8';
 
-    // Dùng id="swanSvgEl" để giữ Thiên Nga thuần khiết trong tủ đồ VIP (không bị đồ Thỏ từ kho-do.js đè lên)
     return `
       <svg class="bunny-svg swan-svg" id="swanSvgEl" viewBox="0 0 100 100" fill="none">
-        <!-- Hào quang thanh lịch -->
         <path d="M44 18 C54 18 59 26 57 35 C55 41 51 44 52 51 C63 50 74 52 84 48 C83 62 79 81 52 85 C27 87 19 74 23 60 C26 51 32 48 34 42 C29 35 31 18 44 18 Z"
               fill="none" stroke="var(--bunny-aura)" stroke-width="8" stroke-linejoin="round" opacity="0.58"/>
-        <!-- Thân & Cổ Bé Thiên Nga vẽ tay -->
         <path d="M44 18 C54 18 59 26 57 35 C55 41 51 44 52 51 C63 50 74 52 84 48 C83 62 79 81 52 85 C27 87 19 74 23 60 C26 51 32 48 34 42 C29 35 31 18 44 18 Z"
               fill="${bodyFill}" stroke="var(--bunny-outline)" stroke-width="3" stroke-linejoin="round"/>
-        <!-- Đôi cánh cong duyên dáng -->
         <path d="M42 58 C53 51 70 55 75 65 C65 73 48 73 41 65 C45 63 45 60 42 58 Z"
               fill="${wingFill}" stroke="var(--bunny-outline)" stroke-width="2.4" stroke-linejoin="round"/>
-        <!-- Chút gợn nước lung linh dưới thân -->
         <path d="M26 89 Q44 93 62 89 Q72 87 80 89" stroke="var(--accent-4, #93C5FD)" stroke-width="2.4" fill="none" stroke-linecap="round" opacity="0.8"/>
-        ${face}
+        <g class="mascot-face-layer">${getSwanFaceSvg(expr)}</g>
         ${getSwanOutfitSvg(state.swanEquipped)}
       </svg>`;
   }
@@ -840,7 +1220,6 @@
   /* -------------------------------------------------
      8. NÂNG CẤP RENDER MASCOT, THANH CHUỖI & TỦ ĐỒ 3 TAB
      ------------------------------------------------- */
-  const origRenderBunnyMascot = window.renderBunnyMascot;
   const origRenderStatsAndTheme = window.renderStatsAndTheme;
   const origRenderAll = window.renderAll;
   const origSetMascotSpeech = window.setMascotSpeech;
@@ -858,33 +1237,38 @@
   };
 
   function detectMood(forcedMood) {
-    if (forcedMood) return forcedMood;
+    if (forcedMood) {
+      currentExpr = forcedMood;
+      resetExpressionCycle();
+      return forcedMood;
+    }
+    if (currentExpr) return currentExpr;
+
     const tasksToday = state.tasks.filter(t => t.date === selectedDate);
     const pendingToday = tasksToday.filter(t => !t.done);
     const hasSulkTask = state.tasks.some(t => !t.done && (t.postponed || 0) >= 3);
     const energy = state.energyByDate[selectedDate] ?? 3;
 
-    if (hasSulkTask) return 'sulk';
-    if (energy === 1 && pendingToday.length > 3) return 'sweat';
-    if (energy === 1) return 'sleepy';
-    if (tasksToday.length > 0 && pendingToday.length === 0) return 'happy';
-    return 'chill';
+    if (hasSulkTask) currentExpr = 'sulk';
+    else if (energy === 1 && pendingToday.length > 3) currentExpr = 'sweat';
+    else if (energy === 1) currentExpr = 'sleepy';
+    else if (tasksToday.length > 0 && pendingToday.length === 0) currentExpr = 'happy';
+    else currentExpr = 'chill';
+    return currentExpr;
   }
 
   window.renderBunnyMascot = function (forcedMood = null) {
     ensureAddonState();
-    const mood = detectMood(forcedMood);
+    const expr = detectMood(forcedMood);
+    const host = document.getElementById('bunnySvgHost');
 
-    if (state.activeMascot === 'swan' && isSwanUnlocked()) {
-      document.getElementById('bunnySvgHost').innerHTML = renderSwanSvg(mood);
-    } else if (state.activeMascot === 'seal' && isSealUnlocked()) {
-      document.getElementById('bunnySvgHost').innerHTML = renderSealSvg(mood);
-    } else {
-      origRenderBunnyMascot(forcedMood);
-      const lolitaSvg = getBunnyLolitaSvg(state.equippedAccessory);
-      if (lolitaSvg) {
-        const svgEl = document.getElementById('bunnySvgEl');
-        if (svgEl) svgEl.insertAdjacentHTML('beforeend', lolitaSvg);
+    if (host) {
+      if (state.activeMascot === 'swan' && isSwanUnlocked()) {
+        host.innerHTML = renderSwanSvg(expr);
+      } else if (state.activeMascot === 'seal' && isSealUnlocked()) {
+        host.innerHTML = renderSealSvg(expr);
+      } else {
+        host.innerHTML = renderBunnySvg(expr);
       }
     }
     renderMascotSwitcherBar();
@@ -911,7 +1295,6 @@
     if (lolitaOpen && !swanOpen) nextGoalText = `🦢 Thiên Nga: ${Math.min(best, 30)}/30`;
     if (swanOpen) nextGoalText = `👑 VIP 30 ngày`;
 
-    // Bảo toàn nút Kho Đồ (nếu kho-do.js đã gắn vào bar trước đó)
     const existingKhoDoBtn = document.getElementById('btnOpenKhoDo');
 
     bar.innerHTML = `
@@ -990,7 +1373,6 @@
     }
   };
 
-  // Tủ đồ 3 Tab: Bé Thỏ (+ Lolita 15d) | Hải Cẩu (7d - 12 bộ) | Thiên Nga VIP (30d - 10 bộ)
   window.renderShop = function () {
     ensureAddonState();
     const modalSheet = document.querySelector('#shopModal .modal-sheet');
@@ -1043,7 +1425,6 @@
 
     grid.innerHTML = '';
 
-    /* ----- TAB 1: BÉ THỎ + LOLITA 15 NGÀY ----- */
     if (activeShopTab === 'bunny') {
       filterBar.style.display = 'none';
 
@@ -1086,7 +1467,6 @@
       return;
     }
 
-    /* ----- TAB 2: BÉ HẢI CẨU (7 NGÀY - 12 BỘ) ----- */
     if (activeShopTab === 'seal') {
       if (!sealOpen) {
         filterBar.style.display = 'none';
@@ -1137,7 +1517,6 @@
       return;
     }
 
-    /* ----- TAB 3: BÉ THIÊN NGA VIP PRO (30 NGÀY - 10 BỘ BALLET / TRƯỢT BĂNG / CỔ ĐIỂN) ----- */
     if (!swanOpen) {
       filterBar.style.display = 'none';
       const pct = Math.min(100, Math.round((best / 30) * 100));
@@ -1302,6 +1681,11 @@
   const stageEl = document.getElementById('bunnyStage');
   if (stageEl) {
     stageEl.addEventListener('click', () => {
+      // Bấm chọt là đổi sang 1 biểu cảm mới liền tay & reset chu kỳ 5s
+      currentExpr = pickNextExpression(currentExpr);
+      swapFaceExpressionOnly(currentExpr);
+      resetExpressionCycle();
+
       if (state.activeMascot === 'swan' && isSwanUnlocked()) {
         const list = SWAN_DIALOGUES[state.persona]?.poke || SWAN_DIALOGUES.soft.poke;
         setMascotSpeech(pickRandom(list));
@@ -1367,4 +1751,5 @@
 
   ensureAddonState();
   window.renderAll();
+  resetExpressionCycle();
 })();
