@@ -1,9 +1,10 @@
 /**
  * ============================================================================
- * INKDAY UPGRADE PACK v2.2 (Unified Wallet + Live SVG Gacha Mix & Match)
- * - Gộp chung 100% xu Vào Trận / Boss / Lặp / Túi Mù vào túi xu gốc state.coins
- * - Vẽ SVG thật cho đủ 10 phụ kiện Túi Mù lên cả Thỏ, Hải Cẩu & Thiên Nga
- * - Cho phép đeo chồng nhiều món Túi Mù & kết hợp trực tiếp với Tủ Đồ + Kho Đồ
+ * INKDAY UPGRADE PACK v2.3
+ * - Túi xu chung duy nhất state.coins
+ * - Live SVG Gacha Mix & Match cho Thỏ / Hải Cẩu / Thiên Nga
+ * - Vào Trận v2: 15p (+15 xu), 25p (+30 xu), 30p (+40 xu), 45p (+60 xu),
+ *   hoạt ảnh Thỏ cày bài sống động & chạy nền chuẩn xác khi khóa máy / đổi tab
  * ============================================================================
  */
 (function () {
@@ -11,6 +12,16 @@
 
   const STORAGE_KEY = 'inkday_upgrade_v2_data';
   const BASE_STORAGE_KEY = 'inkday_planner_v1';
+  // Prefix iks_ để inkday-sync-addon.js bỏ qua, không spam đồng bộ Cloud khi đồng hồ chạy
+  const FOCUS_RUNTIME_KEY = 'iks_focus_timer_state';
+
+  // Mức xu thưởng cho từng mốc thời gian Vào Trận (phút: xu)
+  const FOCUS_REWARDS = {
+    15: 15,
+    25: 30,
+    30: 40,
+    45: 60
+  };
 
   // --- 1. DỮ LIỆU MẶC ĐỊNH & KHO ĐỒ GACHA ---
   const GACHA_POOL = [
@@ -136,7 +147,6 @@
     if (typeof merged.bonusCoins !== 'number' || Number.isNaN(merged.bonusCoins)) merged.bonusCoins = 0;
     if (typeof merged.coinsMigratedToMain !== 'boolean') merged.coinsMigratedToMain = false;
 
-    // Chuyển đổi từ equipped đơn sang equippedList đa món (để phối nhiều phụ kiện cùng lúc)
     if (!Array.isArray(merged.equippedList)) {
       merged.equippedList = merged.equipped && merged.inventory.includes(merged.equipped) ? [merged.equipped] : [];
     } else {
@@ -228,17 +238,6 @@
       spendOrAddCoins(oldBonus);
     }
 
-    if (
-      typeof state !== 'undefined' &&
-      state &&
-      state.khoDo &&
-      state.khoDo.walletSync &&
-      state.khoDo.walletSync.extKeyBaselines
-    ) {
-      state.khoDo.walletSync.extKeyBaselines[`${STORAGE_KEY}::bonusCoins`] = 0;
-      if (typeof saveState === 'function') saveState();
-    }
-
     upgState.bonusCoins = 0;
     upgState.coinsMigratedToMain = true;
     localStorage.setItem(STORAGE_KEY, JSON.stringify(upgState));
@@ -279,7 +278,7 @@
 
   function buildGachaItemSvg(id, m) {
     switch (id) {
-      case 'item_strawberry': // 🎀 Nơ Dâu Tây Ngọt Ngào
+      case 'item_strawberry':
         return wrapGachaHead(m, `
           <g transform="translate(69, 25) rotate(14)">
             <path d="M0 0 C-9 -8 -16 3 -10 8 C-5 10 -1 4 0 2 Z" fill="#FF77AD" stroke="#221A26" stroke-width="1.9"/>
@@ -289,7 +288,7 @@
             <circle cx="1.5" cy="4" r="0.8" fill="#EEF660"/>
           </g>`);
 
-      case 'item_daisy': // 🌼 Kẹp Hoa Cúc Họa Mi
+      case 'item_daisy':
         return wrapGachaHead(m, `
           <g transform="translate(31, 27) rotate(-14)">
             <circle cx="0" cy="-6" r="4.2" fill="#FFFFFF" stroke="#221A26" stroke-width="1.6"/>
@@ -300,7 +299,7 @@
             <circle cx="0" cy="0" r="3.6" fill="#FACC15" stroke="#221A26" stroke-width="1.6"/>
           </g>`);
 
-      case 'item_glasses': // 🕶️ Kính Râm Ngầu Lòi
+      case 'item_glasses':
         if (m === 'swan') {
           return `
             <g transform="translate(0, 0)">
@@ -320,7 +319,7 @@
             <line x1="61" y1="48.5" x2="67" y2="48.5" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round"/>
           </g>`;
 
-      case 'item_matcha': // 🍵 Ly Uji Matcha Latte bay bên cạnh
+      case 'item_matcha':
         return `
           <g class="id-gacha-float" transform="translate(8, 56)">
             <path d="M2 7 L16 7 L14 23 L4 23 Z" fill="#84CC16" stroke="#221A26" stroke-width="2" stroke-linejoin="round"/>
@@ -330,7 +329,7 @@
             <circle cx="9" cy="17.5" r="2" fill="#FFFFFF" opacity="0.75"/>
           </g>`;
 
-      case 'item_headphones': // 🎧 Tai Nghe Mèo Chill
+      case 'item_headphones':
         return wrapGachaHead(m, `
           <path d="M22 44 C20 14 80 14 78 44" fill="none" stroke="#221A26" stroke-width="4" stroke-linecap="round"/>
           <path d="M22 44 C20 14 80 14 78 44" fill="none" stroke="#FE7BBF" stroke-width="2" stroke-linecap="round"/>
@@ -339,7 +338,7 @@
           <rect x="17" y="38" width="9" height="17" rx="4.5" fill="#FE7BBF" stroke="#221A26" stroke-width="2.1"/>
           <rect x="74" y="38" width="9" height="17" rx="4.5" fill="#FE7BBF" stroke="#221A26" stroke-width="2.1"/>`);
 
-      case 'item_sprout': // 🌱 Mầm Cây Tri Thức đung đưa trên đỉnh đầu
+      case 'item_sprout':
         return wrapGachaHead(m, `
           <g class="id-gacha-sway" transform="translate(50, 22)">
             <path d="M0 4 Q0 -5 1 -11" stroke="#15803D" stroke-width="2.6" fill="none" stroke-linecap="round"/>
@@ -347,7 +346,7 @@
             <path d="M1 -10 C10 -18 17 -11 11 -5 C7 -3 3 -6 1 -10 Z" fill="#A3E635" stroke="#221A26" stroke-width="1.8"/>
           </g>`);
 
-      case 'item_wizard': // 🧙‍♀️ Mũ Phù Thủy Deadline
+      case 'item_wizard':
         return wrapGachaHead(m, `
           <g transform="rotate(-10 50 22)">
             <ellipse cx="50" cy="24" rx="23" ry="5" fill="#4C1D95" stroke="#221A26" stroke-width="2.1"/>
@@ -356,7 +355,7 @@
             <path class="id-gacha-blink" d="M49 9 L50.5 12 L53.5 13 L50.5 14 L49 17 L47.5 14 L44.5 13 L47.5 12 Z" fill="#EEF660"/>
           </g>`);
 
-      case 'item_crown': // 👑 Vương Miện Mây Hồng SSR
+      case 'item_crown':
         return wrapGachaHead(m, `
           <g transform="translate(0, -3)">
             <path d="M35 23 L38 10 L45 16 L50 6 L55 16 L62 10 L65 23 Z" fill="#FACC15" stroke="#221A26" stroke-width="2" stroke-linejoin="round"/>
@@ -367,7 +366,7 @@
             <path class="id-gacha-blink" d="M50 0 L51.5 3 L54.5 4 L51.5 5 L50 8 L48.5 5 L45.5 4 L48.5 3 Z" fill="#EC2B7A"/>
           </g>`);
 
-      case 'item_angel': // 😇 Hào Quang Chiến Thần SSR
+      case 'item_angel':
         return wrapGachaHead(m, `
           <g class="id-gacha-float" transform="translate(0, -6)">
             <ellipse cx="50" cy="11" rx="18" ry="5" fill="none" stroke="#FACC15" stroke-width="4.2"/>
@@ -376,7 +375,7 @@
             <path class="id-gacha-blink-delay" d="M75 6 L76.2 9 L79 10.2 L76.2 11.4 L75 14.5 L73.8 11.4 L71 10.2 L73.8 9 Z" fill="#00FFFF" stroke="#221A26" stroke-width="1.1"/>
           </g>`);
 
-      case 'item_seal_gold': // 🦭 Bé Hải Cẩu Hoàng Kim SSR đồng hành
+      case 'item_seal_gold':
         return `
           <g class="id-gacha-float" transform="translate(68, 60) scale(0.32)">
             <path d="M50 20 C72 20 82 40 82 60 C92 58 97 67 90 75 C84 82 76 88 50 88 C24 88 15 76 18 58 C21 38 30 20 50 20 Z"
@@ -401,7 +400,6 @@
     const svg = host.querySelector('svg');
     if (!svg) return;
 
-    // Xóa lớp Gacha cũ trước khi vẽ mới để không bị chồng trùng
     svg.querySelectorAll('.id-gacha-svg-layer').forEach(el => el.remove());
 
     const activeItems = Array.isArray(upgState.equippedList) ? upgState.equippedList : [];
@@ -419,7 +417,6 @@
     if (!host || host.dataset.gachaWatched) return;
     host.dataset.gachaWatched = '1';
 
-    // Bất kỳ file nào (index.html, mascots-addon.js, kho-do.js) vẽ lại linh vật -> tự động phủ lại đồ Túi Mù ngay lập tức
     const observer = new MutationObserver(() => {
       renderGachaOnMascot();
     });
@@ -495,7 +492,7 @@
     } catch (e) {}
   }
 
-  // --- 4. INJECT CSS NEO-DOODLE & ANIMATION PHỤ KIỆN TÚI MÙ ---
+  // --- 4. INJECT CSS NEO-DOODLE, GACHA & HOẠT ẢNH THỎ VÀO TRẬN ---
   function injectStyles() {
     if (document.getElementById('inkday-upgrade-styles')) return;
     const style = document.createElement('style');
@@ -545,6 +542,128 @@
       @keyframes idGachaBlink {
         0%, 100% { opacity: 0.25; transform: scale(0.6) rotate(0deg); }
         50% { opacity: 1; transform: scale(1.2) rotate(20deg); }
+      }
+
+      /* === HOẠT ẢNH THỎ VÀO TRẬN === */
+      .id-focus-stage {
+        width: 170px;
+        height: 118px;
+        margin: 4px auto 8px;
+        background: linear-gradient(180deg, #FFF7FB 0%, #EDFDF5 100%);
+        border: 2.5px solid var(--id-ink);
+        border-radius: 22px;
+        box-shadow: 3px 3px 0px var(--id-ink);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        position: relative;
+        overflow: hidden;
+      }
+      .id-focus-stage svg {
+        width: 162px;
+        height: 112px;
+        overflow: visible;
+      }
+      .id-fb-breathe {
+        transform-box: fill-box;
+        transform-origin: bottom center;
+        animation: idFbBreathe 2.2s ease-in-out infinite;
+      }
+      @keyframes idFbBreathe {
+        0%, 100% { transform: translateY(0px) scale(1, 1); }
+        50% { transform: translateY(-2.5px) scale(1.015, 0.99); }
+      }
+      .id-fb-ear-l {
+        transform-box: fill-box;
+        transform-origin: bottom center;
+        animation: idFbEarL 2.6s ease-in-out infinite;
+      }
+      .id-fb-ear-r {
+        transform-box: fill-box;
+        transform-origin: bottom center;
+        animation: idFbEarR 2.6s ease-in-out infinite;
+      }
+      @keyframes idFbEarL {
+        0%, 100% { transform: rotate(-3deg); }
+        50% { transform: rotate(7deg); }
+      }
+      @keyframes idFbEarR {
+        0%, 100% { transform: rotate(3deg); }
+        50% { transform: rotate(-7deg); }
+      }
+      .id-fb-blink {
+        transform-box: fill-box;
+        transform-origin: center;
+        animation: idFbBlink 3.6s ease-in-out infinite;
+      }
+      @keyframes idFbBlink {
+        0%, 92%, 100% { transform: scaleY(1); }
+        96% { transform: scaleY(0.1); }
+      }
+      .id-fb-study-bob {
+        transform-box: fill-box;
+        transform-origin: bottom center;
+        animation: idFbStudyBob 0.72s ease-in-out infinite;
+      }
+      @keyframes idFbStudyBob {
+        0%, 100% { transform: translateY(0px) rotate(-1.5deg); }
+        50% { transform: translateY(2.2px) rotate(2deg); }
+      }
+      .id-fb-pencil {
+        transform-box: fill-box;
+        transform-origin: bottom left;
+        animation: idFbPencil 0.36s ease-in-out infinite;
+      }
+      @keyframes idFbPencil {
+        0%, 100% { transform: translate(0px, 0px) rotate(-8deg); }
+        50% { transform: translate(4px, -2px) rotate(10deg); }
+      }
+      .id-fb-steam {
+        transform-box: fill-box;
+        transform-origin: center;
+        animation: idFbSteam 1.8s ease-out infinite;
+      }
+      .id-fb-steam-2 {
+        transform-box: fill-box;
+        transform-origin: center;
+        animation: idFbSteam 1.8s ease-out 0.9s infinite;
+      }
+      @keyframes idFbSteam {
+        0% { opacity: 0; transform: translateY(4px) scale(0.7); }
+        40% { opacity: 0.9; }
+        100% { opacity: 0; transform: translateY(-10px) scale(1.1); }
+      }
+      .id-fb-jump {
+        transform-box: fill-box;
+        transform-origin: bottom center;
+        animation: idFbJump 0.65s cubic-bezier(0.34, 1.56, 0.64, 1) infinite;
+      }
+      @keyframes idFbJump {
+        0%, 100% { transform: translateY(0px) scale(1.04, 0.96); }
+        45% { transform: translateY(-12px) scale(0.96, 1.05); }
+      }
+      .id-fb-progress-wrap {
+        width: 100%;
+        height: 11px;
+        background: #FFF;
+        border: 2px solid var(--id-ink);
+        border-radius: 999px;
+        overflow: hidden;
+        margin: -4px 0 12px;
+      }
+      .id-fb-progress-fill {
+        height: 100%;
+        width: 0%;
+        background: linear-gradient(90deg, #FFB5C2, #B8E0D2, #FFF099);
+        transition: width 0.3s linear;
+      }
+      .id-dock-btn.focus-live {
+        background: var(--id-yellow) !important;
+        animation: idFocusPulse 1.8s ease-in-out infinite;
+      }
+      @keyframes idFocusPulse {
+        0%, 100% { transform: scale(1); }
+        50% { transform: scale(1.04); }
       }
 
       .app-shell {
@@ -850,15 +969,15 @@
 
       .id-timer-display {
         font-family: 'Mali', monospace;
-        font-size: 46px;
+        font-size: 44px;
         font-weight: 800;
         text-align: center;
         background: #fff;
         color: var(--id-ink);
         border: 3px solid var(--id-ink);
         border-radius: 20px;
-        padding: 14px;
-        margin: 12px 0;
+        padding: 10px 14px;
+        margin: 10px 0 10px;
         box-shadow: var(--id-shadow);
       }
     `;
@@ -971,10 +1090,10 @@
       }
     });
 
-    // Cộng xu thẳng vào túi chung khi hoàn thành đồng hồ "Cày cùng Thỏ"
+    // Đồng bộ luôn mức xu thưởng nếu người dùng chạy đồng hồ "Cày cùng Thỏ"
     window.addEventListener('inkday:focus-complete', (e) => {
       const mins = Number(e.detail?.minutes) || 25;
-      const reward = mins >= 45 ? 25 : (mins >= 25 ? 15 : 10);
+      const reward = FOCUS_REWARDS[mins] || (mins >= 45 ? 60 : (mins >= 30 ? 40 : (mins >= 25 ? 30 : 15)));
       spendOrAddCoins(reward);
       playCuteTone('win');
       showBunnyToast(`Xong ${mins} phút cày cùng Thỏ, cộng +${reward} xu vào túi chung! ✦`);
@@ -1043,7 +1162,7 @@
     dock.innerHTML = `
       <button type="button" class="id-dock-btn pink" data-open="modal-gacha">🎁 Túi Mù</button>
       <button type="button" class="id-dock-btn" data-open="modal-boss">⚔️ Boss & Lặp</button>
-      <button type="button" class="id-dock-btn mint" data-open="modal-focus">⏱️ Vào Trận</button>
+      <button type="button" class="id-dock-btn mint" id="id-dock-focus-btn" data-open="modal-focus">⏱️ Vào Trận</button>
       <button type="button" class="id-dock-btn lav" data-open="modal-recap">📊 Tổng Kết</button>
       <button type="button" class="id-dock-btn" data-open="modal-sync">☁️ Sync</button>
     `;
@@ -1051,7 +1170,7 @@
 
     const modalsWrap = document.createElement('div');
     modalsWrap.innerHTML = `
-      <!-- 1. MODAL TÚI MÙ GACHA (ĐEO TRỰC TIẾP LÊN THỎ / HẢI CẨU / THIÊN NGA) -->
+      <!-- 1. MODAL TÚI MÙ GACHA -->
       <div class="id-modal-backdrop" id="modal-gacha">
         <div class="id-modal-card">
           <div class="id-modal-header">
@@ -1116,42 +1235,65 @@
         </div>
       </div>
 
-      <!-- 3. MODAL FOCUS TIMER "VÀO TRẬN" -->
+      <!-- 3. MODAL FOCUS TIMER "VÀO TRẬN" (HOẠT ẢNH + CHẠY NỀN CHUẨN GIỜ THỰC) -->
       <div class="id-modal-backdrop" id="modal-focus">
         <div class="id-modal-card" style="text-align:center;">
           <div class="id-modal-header">
             <h3 class="id-modal-title">⏱️ Chế Độ Vào Trận Cùng Thỏ</h3>
             <button type="button" class="id-close-btn">✕</button>
           </div>
-          <div style="font-size:48px;margin:4px 0;" id="id-focus-bunny">🐰📖</div>
-          <p id="id-focus-status" style="font-weight:700;margin:4px 0;">Chọn thời gian tập trung. Hoàn thành phiên nhận ngay <b>+15 xu</b> vào túi chung!</p>
+          <div class="id-focus-stage" id="id-focus-bunny"></div>
+          <p id="id-focus-status" style="font-weight:700;margin:4px 0;font-size:13.5px;line-height:1.4;">
+            Chọn thời gian tập trung. Hoàn thành phiên 25 phút nhận ngay <b>+30 xu</b> vào túi chung!
+          </p>
           <div class="id-timer-display" id="id-timer-clock">25:00</div>
-          <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-bottom:10px;">
-            <button type="button" class="id-chip active" data-mins="25">25 phút (Pomodoro)</button>
-            <button type="button" class="id-chip" data-mins="15">15 phút (Chạy nhanh)</button>
-            <button type="button" class="id-chip" data-mins="45">45 phút (Cày sâu)</button>
+          <div class="id-fb-progress-wrap">
+            <div class="id-fb-progress-fill" id="id-focus-progress"></div>
+          </div>
+          <div style="display:flex;gap:6px;justify-content:center;flex-wrap:wrap;margin-bottom:12px;">
+            <button type="button" class="id-chip" data-mins="15">🌱 15 phút (+15 xu)</button>
+            <button type="button" class="id-chip active" data-mins="25">⚡ 25 phút (+30 xu)</button>
+            <button type="button" class="id-chip" data-mins="30">🍵 30 phút (+40 xu)</button>
+            <button type="button" class="id-chip" data-mins="45">🔥 45 phút (+60 xu)</button>
           </div>
           <div style="display:flex;gap:10px;justify-content:center;">
             <button type="button" class="id-dock-btn mint" id="id-timer-start" style="font-size:15px;padding:8px 20px;">▶️ Bắt đầu cày</button>
             <button type="button" class="id-dock-btn" id="id-timer-reset" style="font-size:15px;padding:8px 16px;">🔄 Đặt lại</button>
           </div>
+          <p style="font-size:11.5px;color:#666;margin:10px 0 0;">
+            🛡️ Hỗ trợ chạy nền — chuyển tab hoặc tắt màn hình điện thoại giờ vẫn đếm chuẩn!
+          </p>
         </div>
       </div>
 
-      <!-- 4. MODAL TỔNG KẾT THÁNG & STORY CARD 9:16 -->
+     <!-- 4. MODAL TỔNG KẾT THÁNG & STORY CARD 9:16 -->
       <div class="id-modal-backdrop" id="modal-recap">
         <div class="id-modal-card">
           <div class="id-modal-header">
             <h3 class="id-modal-title">📊 Bản Đồ Cảm Xúc & Tổng Kết</h3>
             <button type="button" class="id-close-btn">✕</button>
           </div>
-          <div id="id-recap-stats" style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center;margin-bottom:14px;"></div>
+          <div id="id-recap-stats" style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center;margin-bottom:12px;"></div>
           <h4 style="margin:0 0 8px;">🌤️ Thống kê Thời tiết tâm trạng tháng này:</h4>
           <div id="id-mood-bars" style="background:#fff;border:2px solid #2D2A32;border-radius:14px;padding:10px;margin-bottom:14px;"></div>
-          <div style="text-align:center;">
+
+          <hr style="border:1px dashed #2D2A32;margin:12px 0;">
+          <h4 style="margin:0 0 8px;">🎨 Chọn style Thẻ Story (9:16 Full HD):</h4>
+          <div id="id-story-style-chips" style="display:flex;gap:6px;flex-wrap:wrap;justify-content:center;margin-bottom:10px;">
+            <button type="button" class="id-chip active" data-story-style="pink">🌸 Kẹo Hồng</button>
+            <button type="button" class="id-chip" data-story-style="celadon">🪶 Thanh Ngọc</button>
+            <button type="button" class="id-chip" data-story-style="crayon">🖍️ Bút Sáp</button>
+            <button type="button" class="id-chip" data-story-style="neon">🌌 Đêm Neon</button>
+          </div>
+
+          <div style="display:flex;flex-direction:column;align-items:center;gap:10px;">
+            <div style="width:196px;aspect-ratio:9/16;border:2.5px solid #2D2A32;border-radius:18px;overflow:hidden;box-shadow:4px 4px 0 #2D2A32;background:#FFFDF7;">
+              <img id="id-story-preview" alt="Xem trước thẻ Story InkDay" style="width:100%;height:100%;display:block;object-fit:cover;" />
+            </div>
             <button type="button" class="id-dock-btn pink" id="id-download-story-btn" style="font-size:14px;padding:9px 18px;">
-              📸 Tải Ảnh Thẻ Story (9:16) Khoe Bạn Bè
+              📸 Tải Ảnh Story Full HD (9:16)
             </button>
+            <span style="font-size:11.5px;color:#666;">💡 Trên iPhone có thể nhấn giữ ảnh xem trước để lưu nhanh về Ảnh!</span>
           </div>
         </div>
       </div>
@@ -1225,7 +1367,7 @@
     }
   }
 
-  // 10A. Gacha & Milestone (Đeo nhiều món cùng lúc lên linh vật)
+  // 10A. Gacha & Milestone
   function renderGachaModal() {
     syncCoinBadge();
 
@@ -1546,108 +1688,935 @@
     });
   }
 
-  // 10C. Focus Timer "Vào Trận"
+  // 10C. Focus Timer "Vào Trận" v2 — Hoạt ảnh Thỏ sống động + Chạy nền chuẩn thời gian thực
+  function buildFocusBunnySvg(mode) {
+    // Khung bàn gỗ & ly Uji Matcha chung cho trạng thái idle / running / paused
+    const deskBase = `
+      <rect x="14" y="88" width="134" height="14" rx="6" fill="#FDE6B8" stroke="#2D2A32" stroke-width="2.4"/>
+      <line x1="22" y1="95" x2="140" y2="95" stroke="#E2B97B" stroke-width="2" stroke-linecap="round"/>
+      <!-- Ly Uji Matcha trên góc bàn -->
+      <g transform="translate(116, 65)">
+        <path d="M2 6 L17 6 L15 23 L4 23 Z" fill="#A3E635" stroke="#2D2A32" stroke-width="2" stroke-linejoin="round"/>
+        <path d="M2 6 L17 6 L16.3 11 L2.7 11 Z" fill="#FFFDF7" stroke="#2D2A32" stroke-width="1.5"/>
+        <line x1="10" y1="-1" x2="11.5" y2="9" stroke="#EC2B7A" stroke-width="2.2" stroke-linecap="round"/>
+        <path class="id-fb-steam" d="M6 -3 Q4 -7 7 -10" stroke="#94A3B8" stroke-width="1.6" fill="none" stroke-linecap="round"/>
+        <path class="id-fb-steam-2" d="M13 -2 Q15 -6 12 -9" stroke="#94A3B8" stroke-width="1.6" fill="none" stroke-linecap="round"/>
+      </g>`;
+
+    if (mode === 'running') {
+      return `
+        <svg viewBox="0 0 162 112" fill="none">
+          <!-- Tia năng lượng tập trung -->
+          <path class="id-gacha-blink" d="M22 22 L24 27 L29 29 L24 31 L22 36 L20 31 L15 29 L20 27 Z" fill="#FACC15" stroke="#2D2A32" stroke-width="1.3"/>
+          <path class="id-gacha-blink-delay" d="M138 22 L139.5 25.5 L143 27 L139.5 28.5 L138 32 L136.5 28.5 L133 27 L136.5 25.5 Z" fill="#FE7BBF" stroke="#2D2A32" stroke-width="1.2"/>
+          <!-- Bé Thỏ đeo băng đô cắm cúi ghi bài -->
+          <g class="id-fb-study-bob">
+            <ellipse class="id-fb-ear-l" cx="63" cy="24" rx="7.5" ry="18" transform="rotate(-14 63 24)" fill="#FFFFFF" stroke="#2D2A32" stroke-width="2.5"/>
+            <ellipse class="id-fb-ear-l" cx="63" cy="25" rx="3.5" ry="11" transform="rotate(-14 63 25)" fill="#FFB5C2"/>
+            <ellipse class="id-fb-ear-r" cx="89" cy="24" rx="7.5" ry="18" transform="rotate(14 89 24)" fill="#FFFFFF" stroke="#2D2A32" stroke-width="2.5"/>
+            <ellipse class="id-fb-ear-r" cx="89" cy="25" rx="3.5" ry="11" transform="rotate(14 89 25)" fill="#FFB5C2"/>
+            <path d="M47 64 C47 41 105 41 105 64 C105 83 96 90 76 90 C56 90 47 83 47 64 Z" fill="#FFFFFF" stroke="#2D2A32" stroke-width="2.6"/>
+            <!-- Băng đô quyết tâm chiến deadline -->
+            <path d="M51 47 Q76 41 101 47 L102 53 Q76 47 50 53 Z" fill="#EC2B7A" stroke="#2D2A32" stroke-width="2"/>
+            <path d="M100 49 L112 43 M101 52 L113 53" stroke="#EC2B7A" stroke-width="3.2" stroke-linecap="round"/>
+            <!-- Ánh mắt siêu tập trung -->
+            <path d="M61 57 L68 60 M91 57 L84 60" stroke="#2D2A32" stroke-width="2.2" stroke-linecap="round"/>
+            <circle cx="65" cy="63" r="2.6" fill="#2D2A32"/>
+            <circle cx="87" cy="63" r="2.6" fill="#2D2A32"/>
+            <ellipse cx="57" cy="68" rx="4.5" ry="2.4" fill="#FF77AD" opacity="0.78"/>
+            <ellipse cx="95" cy="68" rx="4.5" ry="2.4" fill="#FF77AD" opacity="0.78"/>
+            <path d="M73 67 Q76 70 79 67" stroke="#2D2A32" stroke-width="2.2" fill="none" stroke-linecap="round"/>
+          </g>
+          ${deskBase}
+          <!-- Cuốn sổ mở + cây bút chì lia lia -->
+          <path d="M44 82 L76 80 L106 82 L103 91 L76 89 L47 91 Z" fill="#FFFFFF" stroke="#2D2A32" stroke-width="2.1" stroke-linejoin="round"/>
+          <line x1="76" y1="80" x2="76" y2="89" stroke="#2D2A32" stroke-width="1.8"/>
+          <line x1="53" y1="85" x2="69" y2="84" stroke="#94A3B8" stroke-width="1.6" stroke-linecap="round"/>
+          <line x1="82" y1="84" x2="98" y2="85" stroke="#94A3B8" stroke-width="1.6" stroke-linecap="round"/>
+          <g class="id-fb-pencil">
+            <path d="M84 85 L97 65 L102 68 L89 88 L83 89 Z" fill="#FACC15" stroke="#2D2A32" stroke-width="1.9" stroke-linejoin="round"/>
+            <circle cx="88" cy="79" r="5" fill="#FFFFFF" stroke="#2D2A32" stroke-width="2.2"/>
+          </g>
+        </svg>`;
+    }
+
+    if (mode === 'paused') {
+      return `
+        <svg viewBox="0 0 162 112" fill="none">
+          <text class="id-fb-steam" x="112" y="34" font-family="Mali, sans-serif" font-weight="800" font-size="14" fill="#6366F1">zZ</text>
+          <g class="id-fb-breathe">
+            <ellipse cx="64" cy="29" rx="7.5" ry="17" transform="rotate(-26 64 29)" fill="#FFFFFF" stroke="#2D2A32" stroke-width="2.5"/>
+            <ellipse cx="64" cy="30" rx="3.4" ry="10" transform="rotate(-26 64 30)" fill="#FFB5C2"/>
+            <ellipse cx="90" cy="29" rx="7.5" ry="17" transform="rotate(26 90 29)" fill="#FFFFFF" stroke="#2D2A32" stroke-width="2.5"/>
+            <ellipse cx="90" cy="30" rx="3.4" ry="10" transform="rotate(26 90 30)" fill="#FFB5C2"/>
+            <path d="M48 64 C48 41 106 41 106 64 C106 83 97 90 77 90 C57 90 48 83 48 64 Z" fill="#FFFFFF" stroke="#2D2A32" stroke-width="2.6"/>
+            <path d="M62 61 Q66 64 70 61" stroke="#2D2A32" stroke-width="2.4" fill="none" stroke-linecap="round"/>
+            <path d="M84 61 Q88 64 92 61" stroke="#2D2A32" stroke-width="2.4" fill="none" stroke-linecap="round"/>
+            <ellipse cx="58" cy="67" rx="4.6" ry="2.4" fill="#FFB5C2" opacity="0.85"/>
+            <ellipse cx="96" cy="67" rx="4.6" ry="2.4" fill="#FFB5C2" opacity="0.85"/>
+            <path d="M74 68 Q77 72 80 68" stroke="#2D2A32" stroke-width="2.2" fill="none" stroke-linecap="round"/>
+          </g>
+          ${deskBase}
+          <!-- Ôm cốc trà ấm chill -->
+          <rect x="65" y="75" width="24" height="15" rx="5" fill="#FFE5EC" stroke="#2D2A32" stroke-width="2.1"/>
+          <path d="M89 79 C94 79 94 86 89 86" stroke="#2D2A32" stroke-width="2" fill="none"/>
+          <circle cx="66" cy="83" r="4.5" fill="#FFFFFF" stroke="#2D2A32" stroke-width="2"/>
+          <circle cx="88" cy="83" r="4.5" fill="#FFFFFF" stroke="#2D2A32" stroke-width="2"/>
+        </svg>`;
+    }
+
+    if (mode === 'done') {
+      return `
+        <svg viewBox="0 0 162 112" fill="none">
+          <path class="id-gacha-blink" d="M26 24 L28.5 30 L34.5 32.5 L28.5 35 L26 41 L23.5 35 L17.5 32.5 L23.5 30 Z" fill="#FACC15" stroke="#2D2A32" stroke-width="1.3"/>
+          <path class="id-gacha-blink-delay" d="M135 20 L137 25 L142 27 L137 29 L135 34 L133 29 L128 27 L133 25 Z" fill="#EC2B7A" stroke="#2D2A32" stroke-width="1.2"/>
+          <circle class="id-fb-steam" cx="44" cy="70" r="4" fill="#00B2D7"/>
+          <circle class="id-fb-steam-2" cx="118" cy="66" r="4.2" fill="#A3E635"/>
+          <g class="id-fb-jump">
+            <ellipse cx="67" cy="28" rx="7.5" ry="18" transform="rotate(-12 67 28)" fill="#FFFFFF" stroke="#2D2A32" stroke-width="2.5"/>
+            <ellipse cx="67" cy="29" rx="3.4" ry="11" transform="rotate(-12 67 29)" fill="#FFB5C2"/>
+            <ellipse cx="95" cy="28" rx="7.5" ry="18" transform="rotate(12 95 28)" fill="#FFFFFF" stroke="#2D2A32" stroke-width="2.5"/>
+            <ellipse cx="95" cy="29" rx="3.4" ry="11" transform="rotate(12 95 29)" fill="#FFB5C2"/>
+            <!-- Hai tay giơ lên ăn mừng -->
+            <path d="M53 68 Q40 56 46 49" stroke="#2D2A32" stroke-width="3" fill="none" stroke-linecap="round"/>
+            <path d="M109 68 Q122 56 116 49" stroke="#2D2A32" stroke-width="3" fill="none" stroke-linecap="round"/>
+            <path d="M53 66 C53 43 109 43 109 66 C109 86 100 95 81 95 C62 95 53 86 53 66 Z" fill="#FFFFFF" stroke="#2D2A32" stroke-width="2.6"/>
+            <!-- Mắt cười tít ^ ^ -->
+            <path d="M66 63 Q70 57 74 63" stroke="#2D2A32" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+            <path d="M88 63 Q92 57 96 63" stroke="#2D2A32" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+            <path d="M76 68 Q81 76 86 68 Z" fill="#FE7BBF" stroke="#2D2A32" stroke-width="2"/>
+            <ellipse cx="62" cy="69" rx="5" ry="2.6" fill="#EC2B7A" opacity="0.55"/>
+            <ellipse cx="100" cy="69" rx="5" ry="2.6" fill="#EC2B7A" opacity="0.55"/>
+          </g>
+        </svg>`;
+    }
+
+    // Trạng thái mặc định: idle (chờ vào trận, tai nhún & chớp mắt)
+    return `
+      <svg viewBox="0 0 162 112" fill="none">
+        <path class="id-gacha-blink" d="M25 28 L27 32 L31 33.5 L27 35 L25 39 L23 35 L19 33.5 L23 32 Z" fill="#FACC15" stroke="#2D2A32" stroke-width="1.2"/>
+        <g class="id-fb-breathe">
+          <ellipse class="id-fb-ear-l" cx="64" cy="24" rx="7.5" ry="18" transform="rotate(-10 64 24)" fill="#FFFFFF" stroke="#2D2A32" stroke-width="2.5"/>
+          <ellipse class="id-fb-ear-l" cx="64" cy="25" rx="3.4" ry="11" transform="rotate(-10 64 25)" fill="#FFB5C2"/>
+          <ellipse class="id-fb-ear-r" cx="90" cy="24" rx="7.5" ry="18" transform="rotate(10 90 24)" fill="#FFFFFF" stroke="#2D2A32" stroke-width="2.5"/>
+          <ellipse class="id-fb-ear-r" cx="90" cy="25" rx="3.4" ry="11" transform="rotate(10 90 25)" fill="#FFB5C2"/>
+          <path d="M48 64 C48 41 106 41 106 64 C106 83 97 90 77 90 C57 90 48 83 48 64 Z" fill="#FFFFFF" stroke="#2D2A32" stroke-width="2.6"/>
+          <g class="id-fb-blink">
+            <circle cx="66" cy="61" r="2.8" fill="#2D2A32"/>
+            <circle cx="65.2" cy="59.8" r="1" fill="#FFFFFF"/>
+            <circle cx="88" cy="61" r="2.8" fill="#2D2A32"/>
+            <circle cx="87.2" cy="59.8" r="1" fill="#FFFFFF"/>
+          </g>
+          <ellipse cx="58" cy="67" rx="4.6" ry="2.4" fill="#FFB5C2" opacity="0.85"/>
+          <ellipse cx="96" cy="67" rx="4.6" ry="2.4" fill="#FFB5C2" opacity="0.85"/>
+          <path d="M73 66 Q77 71 81 66" stroke="#2D2A32" stroke-width="2.3" fill="none" stroke-linecap="round"/>
+        </g>
+        ${deskBase}
+        <!-- Cuốn sách mở sẵn chờ cày -->
+        <path d="M51 82 L77 79 L103 82 L100 91 L77 88 L54 91 Z" fill="#FFE5EC" stroke="#2D2A32" stroke-width="2.1" stroke-linejoin="round"/>
+        <line x1="77" y1="79" x2="77" y2="88" stroke="#2D2A32" stroke-width="1.8"/>
+      </svg>`;
+  }
+
   function setupFocusTimerLogic() {
+    const basePageTitle = document.title;
     let selectedMins = 25;
     let remainingSec = 25 * 60;
+    let endTime = null;
+    let isRunning = false;
     let intervalId = null;
+    let currentScene = '';
 
     const clockEl = document.getElementById('id-timer-clock');
     const statusEl = document.getElementById('id-focus-status');
     const bunnyEl = document.getElementById('id-focus-bunny');
+    const progressEl = document.getElementById('id-focus-progress');
     const startBtn = document.getElementById('id-timer-start');
     const resetBtn = document.getElementById('id-timer-reset');
+    const dockFocusBtn = document.getElementById('id-dock-focus-btn');
+    const presetChips = document.querySelectorAll('#modal-focus [data-mins]');
 
-    function updateClockText() {
-      const m = String(Math.floor(remainingSec / 60)).padStart(2, '0');
-      const s = String(remainingSec % 60).padStart(2, '0');
-      clockEl.textContent = `${m}:${s}`;
+    function getRewardFor(mins) {
+      return FOCUS_REWARDS[mins] || 30;
     }
 
-    document.querySelectorAll('#modal-focus [data-mins]').forEach(chip => {
+    function formatMMSS(sec) {
+      const safe = Math.max(0, Math.floor(sec));
+      const m = String(Math.floor(safe / 60)).padStart(2, '0');
+      const s = String(safe % 60).padStart(2, '0');
+      return `${m}:${s}`;
+    }
+
+    function setBunnyScene(mode) {
+      if (currentScene === mode) return;
+      currentScene = mode;
+      bunnyEl.innerHTML = buildFocusBunnySvg(mode);
+    }
+
+    function highlightPreset(mins) {
+      presetChips.forEach(c => {
+        c.classList.toggle('active', Number(c.dataset.mins) === mins);
+      });
+    }
+
+    function persistRuntime() {
+      try {
+        localStorage.setItem(FOCUS_RUNTIME_KEY, JSON.stringify({
+          selectedMins,
+          remainingSec,
+          endTime,
+          isRunning
+        }));
+      } catch (e) {}
+    }
+
+    function clearRuntime() {
+      try { localStorage.removeItem(FOCUS_RUNTIME_KEY); } catch (e) {}
+    }
+
+    function updateVisuals() {
+      const text = formatMMSS(remainingSec);
+      clockEl.textContent = text;
+
+      const totalSec = selectedMins * 60;
+      const pct = totalSec > 0 ? Math.min(100, Math.max(0, ((totalSec - remainingSec) / totalSec) * 100)) : 0;
+      if (progressEl) progressEl.style.width = `${pct}%`;
+
+      if (isRunning) {
+        if (dockFocusBtn) {
+          dockFocusBtn.textContent = `⏱️ ${text}`;
+          dockFocusBtn.classList.add('focus-live');
+        }
+        document.title = `⏱️ ${text} • InkDay`;
+      } else {
+        if (dockFocusBtn) {
+          dockFocusBtn.textContent = (remainingSec < totalSec && remainingSec > 0) ? `⏸️ ${text}` : '⏱️ Vào Trận';
+          dockFocusBtn.classList.remove('focus-live');
+        }
+        document.title = basePageTitle;
+      }
+    }
+
+    function stopTicker() {
+      if (intervalId) {
+        clearInterval(intervalId);
+        intervalId = null;
+      }
+    }
+
+    function finishSession() {
+      stopTicker();
+      const finishedMins = selectedMins;
+      const reward = getRewardFor(finishedMins);
+
+      isRunning = false;
+      endTime = null;
+      remainingSec = 0;
+      clearRuntime();
+
+      setBunnyScene('done');
+      startBtn.textContent = '▶️ Bắt đầu cày';
+      statusEl.innerHTML = `Hoàn thành phiên <b>${finishedMins} phút</b>! Thưởng nóng <b>+${reward} xu</b> vào túi chung! 🎉`;
+      updateVisuals();
+
+      spendOrAddCoins(reward);
+      playCuteTone('win');
+      if (typeof spawnDoodleBurst === 'function') {
+        spawnDoodleBurst(window.innerWidth / 2, window.innerHeight / 3, true);
+      }
+      showBunnyToast(`Xong ${finishedMins} phút Vào Trận +${reward} xu vào túi chung! Quá đỉnh 👏`);
+
+      // Đặt lại đồng hồ cho phiên tiếp theo sau 1 nhịp ngắn
+      remainingSec = selectedMins * 60;
+      clockEl.textContent = formatMMSS(remainingSec);
+      if (dockFocusBtn) {
+        dockFocusBtn.textContent = '⏱️ Vào Trận';
+        dockFocusBtn.classList.remove('focus-live');
+      }
+      document.title = basePageTitle;
+    }
+
+    // Tính lại số giây còn lại dựa trên đồng hồ hệ thống thực (không bị đóng băng khi khóa máy / đổi tab)
+    function syncFromRealClock() {
+      if (!isRunning || !endTime) return;
+      const leftMs = endTime - Date.now();
+      if (leftMs <= 0) {
+        finishSession();
+        return;
+      }
+      remainingSec = Math.ceil(leftMs / 1000);
+      updateVisuals();
+    }
+
+    function startTicker() {
+      stopTicker();
+      syncFromRealClock();
+      intervalId = setInterval(syncFromRealClock, 250);
+    }
+
+    presetChips.forEach(chip => {
       chip.addEventListener('click', () => {
-        if (intervalId) return;
-        document.querySelectorAll('#modal-focus [data-mins]').forEach(c => c.classList.remove('active'));
-        chip.classList.add('active');
+        if (isRunning) {
+          showBunnyToast('Bấm Tạm dừng hoặc Đặt lại trước khi đổi mốc thời gian nha!');
+          return;
+        }
         selectedMins = Number(chip.dataset.mins);
         remainingSec = selectedMins * 60;
-        updateClockText();
+        endTime = null;
+        highlightPreset(selectedMins);
+        clearRuntime();
+        setBunnyScene('idle');
+        startBtn.textContent = '▶️ Bắt đầu cày';
+        statusEl.innerHTML = `Chốt kèo <b>${selectedMins} phút</b> — Hoàn thành nhận ngay <b>+${getRewardFor(selectedMins)} xu</b> vào túi chung!`;
+        updateVisuals();
       });
     });
 
     startBtn.addEventListener('click', () => {
-      if (intervalId) {
-        clearInterval(intervalId);
-        intervalId = null;
+      if (isRunning) {
+        // Tạm dừng: chốt lại đúng số giây còn lại từ thời gian thực
+        syncFromRealClock();
+        if (!isRunning) return;
+        stopTicker();
+        isRunning = false;
+        endTime = null;
+        persistRuntime();
         startBtn.textContent = '▶️ Tiếp tục';
-        bunnyEl.textContent = '🐰☕';
-        statusEl.textContent = 'Đang tạm nghỉ giải lao xíu...';
+        setBunnyScene('paused');
+        statusEl.textContent = 'Đang tạm nghỉ làm ngụm matcha xíu... Sẵn sàng bấm Tiếp tục nha!';
+        updateVisuals();
         return;
       }
 
-      startBtn.textContent = '⏸️ Tạm dừng';
-      bunnyEl.textContent = '🐰✍️';
-      statusEl.textContent = 'Bé Thỏ đang cắm cúi học chung với cậu nè, cố lên!! 🔥';
+      if (remainingSec <= 0) remainingSec = selectedMins * 60;
+      isRunning = true;
+      endTime = Date.now() + remainingSec * 1000;
+      persistRuntime();
 
-      intervalId = setInterval(() => {
-        remainingSec--;
-        updateClockText();
-        if (remainingSec <= 0) {
-          clearInterval(intervalId);
-          intervalId = null;
-          startBtn.textContent = '▶️ Bắt đầu cày';
-          bunnyEl.textContent = '🐰🎉';
-          statusEl.innerHTML = 'Hoàn thành phiên tập trung! Thưởng nóng <b>+15 xu</b> vào túi chung!';
-          spendOrAddCoins(15);
-          playCuteTone('win');
-          showBunnyToast('Xong phiên Vào Trận +15 xu vào túi chung! Quá đỉnh luôn 👏');
-          remainingSec = selectedMins * 60;
-          updateClockText();
-        }
-      }, 1000);
+      startBtn.textContent = '⏸️ Tạm dừng';
+      setBunnyScene('running');
+      statusEl.innerHTML = `Bé Thỏ đang cắm cúi cày <b>${selectedMins} phút</b> (+${getRewardFor(selectedMins)} xu) cùng cậu nè!! 🔥`;
+      startTicker();
     });
 
     resetBtn.addEventListener('click', () => {
-      clearInterval(intervalId);
-      intervalId = null;
+      stopTicker();
+      isRunning = false;
+      endTime = null;
       remainingSec = selectedMins * 60;
-      updateClockText();
+      clearRuntime();
       startBtn.textContent = '▶️ Bắt đầu cày';
-      bunnyEl.textContent = '🐰📖';
-      statusEl.innerHTML = 'Chọn thời gian tập trung. Hoàn thành phiên nhận ngay <b>+15 xu</b> vào túi chung!';
+      setBunnyScene('idle');
+      statusEl.innerHTML = `Chọn thời gian tập trung. Hoàn thành phiên <b>${selectedMins} phút</b> nhận ngay <b>+${getRewardFor(selectedMins)} xu</b> vào túi chung!`;
+      updateVisuals();
     });
+
+    // Tự đồng bộ ngay lập tức khi mở lại tab trên laptop hoặc bật sáng lại điện thoại
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden && isRunning) syncFromRealClock();
+    });
+    window.addEventListener('focus', () => {
+      if (isRunning) syncFromRealClock();
+    });
+
+    // Khôi phục phiên đang chạy nếu trình duyệt điện thoại tự reload sau khi ngủ sâu
+    try {
+      const savedRaw = localStorage.getItem(FOCUS_RUNTIME_KEY);
+      if (savedRaw) {
+        const saved = JSON.parse(savedRaw);
+        if (saved && FOCUS_REWARDS[Number(saved.selectedMins)]) {
+          selectedMins = Number(saved.selectedMins);
+          highlightPreset(selectedMins);
+
+          if (saved.isRunning && typeof saved.endTime === 'number') {
+            endTime = saved.endTime;
+            isRunning = true;
+            if (endTime <= Date.now()) {
+              finishSession();
+              return;
+            }
+            startBtn.textContent = '⏸️ Tạm dừng';
+            setBunnyScene('running');
+            statusEl.innerHTML = `Tiếp tục phiên <b>${selectedMins} phút</b> (+${getRewardFor(selectedMins)} xu) đang chạy nền!! 🔥`;
+            startTicker();
+            return;
+          }
+
+          if (typeof saved.remainingSec === 'number' && saved.remainingSec > 0 && saved.remainingSec < selectedMins * 60) {
+            remainingSec = saved.remainingSec;
+            startBtn.textContent = '▶️ Tiếp tục';
+            setBunnyScene('paused');
+            statusEl.textContent = 'Phiên Vào Trận đang tạm nghỉ — bấm Tiếp tục để cày nốt nha!';
+            updateVisuals();
+            return;
+          }
+        }
+      }
+    } catch (e) {}
+
+    setBunnyScene('idle');
+    updateVisuals();
   }
 
-  // 10D. Tổng Kết Tháng & Xuất Thẻ Story 9:16
+  // 10D. Tổng Kết Tháng & Xuất Thẻ Story 9:16 Full HD (Scrapbook Bento)
+  const STORY_THEMES = {
+    pink: {
+      bgTop: '#FFF2F8',
+      bgMid: '#FFE0EF',
+      bgBot: '#FFF8D6',
+      glow1: 'rgba(236, 43, 122, 0.16)',
+      glow2: 'rgba(206, 255, 50, 0.25)',
+      dot: 'rgba(45, 42, 50, 0.10)',
+      cardBg: '#FFFDF8',
+      innerBg: '#FFF5F9',
+      ink: '#2D2A32',
+      muted: '#6E5D75',
+      shadow: '#2D2A32',
+      accent: '#EC2B7A',
+      tape1: 'rgba(255, 181, 194, 0.82)',
+      tape2: 'rgba(206, 255, 50, 0.78)',
+      bento: ['#FFE3EE', '#FFF3B8', '#DFF7EB', '#EFE3FF'],
+      barFill: '#FF77AD',
+      pillBg: '#EC2B7A',
+      pillText: '#FFFFFF',
+      aura: '#FE7BBF',
+      dark: false
+    },
+    celadon: {
+      bgTop: '#D4EEF0',
+      bgMid: '#EAF8F7',
+      bgBot: '#F7E3EB',
+      glow1: 'rgba(135, 201, 197, 0.26)',
+      glow2: 'rgba(241, 191, 208, 0.34)',
+      dot: 'rgba(74, 122, 130, 0.12)',
+      cardBg: '#FCFFFF',
+      innerBg: '#EDF8F7',
+      ink: '#29464D',
+      muted: '#5D7F87',
+      shadow: '#6D9BA3',
+      accent: '#E28BA6',
+      tape1: 'rgba(174, 227, 229, 0.85)',
+      tape2: 'rgba(244, 198, 214, 0.85)',
+      bento: ['#E2F5F4', '#FCE9F0', '#EBF7EC', '#EEF2FA'],
+      barFill: '#7CC4C0',
+      pillBg: '#29464D',
+      pillText: '#FFFFFF',
+      aura: '#B5E6E7',
+      dark: false
+    },
+    crayon: {
+      bgTop: '#F0F8FF',
+      bgMid: '#FFE3F1',
+      bgBot: '#FFD5E8',
+      glow1: 'rgba(203, 228, 255, 0.45)',
+      glow2: 'rgba(255, 246, 184, 0.42)',
+      dot: 'rgba(235, 132, 186, 0.28)',
+      cardBg: '#FFFDFB',
+      innerBg: '#FFF3F8',
+      ink: '#4B68A6',
+      muted: '#7B92C4',
+      shadow: '#8EA7DC',
+      accent: '#FF8EC0',
+      tape1: 'rgba(203, 228, 255, 0.88)',
+      tape2: 'rgba(255, 246, 184, 0.90)',
+      bento: ['#FFE6F2', '#FFF8C7', '#E3F6E8', '#E3F0FF'],
+      barFill: '#FF8EC0',
+      pillBg: '#4B68A6',
+      pillText: '#FFFFFF',
+      aura: '#CBE4FF',
+      dark: false
+    },
+    neon: {
+      bgTop: '#050A30',
+      bgMid: '#0D1754',
+      bgBot: '#062847',
+      glow1: 'rgba(0, 255, 255, 0.18)',
+      glow2: 'rgba(236, 43, 122, 0.22)',
+      dot: 'rgba(0, 255, 255, 0.16)',
+      cardBg: '#0E1854',
+      innerBg: '#16236E',
+      ink: '#F2FEFF',
+      muted: '#93C5FD',
+      shadow: '#00FFFF',
+      accent: '#00FFFF',
+      tape1: 'rgba(0, 255, 255, 0.55)',
+      tape2: 'rgba(254, 123, 191, 0.65)',
+      bento: ['#1D2266', '#162C6B', '#11335E', '#2A1D66'],
+      barFill: '#00FFFF',
+      pillBg: '#00FFFF',
+      pillText: '#050A30',
+      aura: '#00FFFF',
+      dark: true
+    }
+  };
+
+  let activeStoryStyle = 'pink';
+
+  function getMergedMoodCounts() {
+    const mainMoods = (typeof state !== 'undefined' && state && state.moods) ? state.moods : {};
+    const combined = { ...(upgState.moodLog || {}), ...mainMoods };
+    const counts = { '✨': 0, '☀️': 0, '🌸': 0, '🌧️': 0, '⚡': 0, '💤': 0 };
+    Object.values(combined).forEach(m => {
+      if (counts[m] !== undefined) counts[m]++;
+    });
+    const totalDays = Math.max(1, Object.values(counts).reduce((a, b) => a + b, 0));
+    return { combined, counts, totalDays };
+  }
+
+  function getRecapMetrics() {
+    const mainTasks = (typeof state !== 'undefined' && state && Array.isArray(state.tasks)) ? state.tasks : [];
+    const doneTasks = mainTasks.filter(t => t.done).length;
+    const defeatedBosses = upgState.bosses.filter(b => b.defeated).length;
+
+    const mainStreak = (typeof state !== 'undefined' && state) ? Number(state.maxStreak || 0) : 0;
+    const streakCount = Math.max(Number(upgState.streak?.count || 1), mainStreak);
+
+    const xp = (typeof state !== 'undefined' && state) ? Number(state.xp || 0) : 0;
+    const level = Math.floor(xp / 100) + 1;
+    let rank = 'Chiến thần mới nhú';
+    if (level >= 8) rank = 'Trùm cuối sổ tay';
+    else if (level >= 5) rank = 'Hệ điều hành năng suất';
+    else if (level >= 3) rank = 'Không nước tới chân';
+    else if (level >= 2) rank = 'Tập sự săn deadline';
+
+    const mainAcc = (typeof state !== 'undefined' && state && Array.isArray(state.ownedAccessories))
+      ? state.ownedAccessories.filter(x => x !== 'none').length : 0;
+    const sealAcc = (typeof state !== 'undefined' && state && Array.isArray(state.sealOwned))
+      ? state.sealOwned.filter(x => x !== 'seal-none').length : 0;
+    const swanAcc = (typeof state !== 'undefined' && state && Array.isArray(state.swanOwned))
+      ? state.swanOwned.filter(x => x !== 'swan-none').length : 0;
+    const kdSets = (typeof state !== 'undefined' && state && state.khoDo && Array.isArray(state.khoDo.ownedSets))
+      ? state.khoDo.ownedSets.length : 0;
+    const collectionTotal = upgState.inventory.length + mainAcc + sealAcc + swanAcc + kdSets;
+
+    const { counts, totalDays } = getMergedMoodCounts();
+    let topMood = '🌸';
+    let topMoodVal = -1;
+    Object.entries(counts).forEach(([emoji, cnt]) => {
+      if (cnt > topMoodVal) {
+        topMoodVal = cnt;
+        topMood = emoji;
+      }
+    });
+
+    const moodNames = {
+      '✨': 'Năng suất lấp lánh',
+      '☀️': 'Nắng đẹp siêu chill',
+      '🌸': 'Nhẹ nhàng chữa lành',
+      '🌧️': 'Mưa nhẹ sâu lắng',
+      '⚡': 'Chiến thần deadline',
+      '💤': 'Sạc pin ngủ đông'
+    };
+
+    return {
+      streakCount,
+      doneTotal: doneTasks + defeatedBosses,
+      defeatedBosses,
+      coins: getTotalCoins(),
+      level,
+      rank,
+      collectionTotal,
+      counts,
+      totalDays,
+      topMood,
+      topMoodLabel: moodNames[topMood] || 'Chill mỗi ngày'
+    };
+  }
+
+  function roundRectPath(ctx, x, y, w, h, r) {
+    const rad = Math.min(r, w / 2, h / 2);
+    ctx.beginPath();
+    ctx.moveTo(x + rad, y);
+    ctx.lineTo(x + w - rad, y);
+    ctx.quadraticCurveTo(x + w, y, x + w, y + rad);
+    ctx.lineTo(x + w, y + h - rad);
+    ctx.quadraticCurveTo(x + w, y + h, x + w - rad, y + h);
+    ctx.lineTo(x + rad, y + h);
+    ctx.quadraticCurveTo(x, y + h, x, y + h - rad);
+    ctx.lineTo(x, y + rad);
+    ctx.quadraticCurveTo(x, y, x + rad, y);
+    ctx.closePath();
+  }
+
+  function drawDoodleCard(ctx, x, y, w, h, r, fill, stroke, shadowColor, shadowOffset = 10, lineWidth = 4.5) {
+    ctx.save();
+    roundRectPath(ctx, x + shadowOffset, y + shadowOffset, w, h, r);
+    ctx.fillStyle = shadowColor;
+    ctx.fill();
+
+    roundRectPath(ctx, x, y, w, h, r);
+    ctx.fillStyle = fill;
+    ctx.fill();
+    ctx.lineWidth = lineWidth;
+    ctx.strokeStyle = stroke;
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawStar4(ctx, cx, cy, r, fill, stroke) {
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.beginPath();
+    ctx.moveTo(0, -r);
+    ctx.quadraticCurveTo(r * 0.22, -r * 0.22, r, 0);
+    ctx.quadraticCurveTo(r * 0.22, r * 0.22, 0, r);
+    ctx.quadraticCurveTo(-r * 0.22, r * 0.22, -r, 0);
+    ctx.quadraticCurveTo(-r * 0.22, -r * 0.22, 0, -r);
+    ctx.closePath();
+    ctx.fillStyle = fill;
+    ctx.fill();
+    if (stroke) {
+      ctx.lineWidth = 2.6;
+      ctx.strokeStyle = stroke;
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  function drawWashiTape(ctx, cx, cy, w, h, angleRad, color, border) {
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(angleRad);
+    ctx.fillStyle = color;
+    ctx.strokeStyle = border;
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.rect(-w / 2, -h / 2, w, h);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawStoryBunnyPortrait(ctx, cx, cy, t) {
+    ctx.save();
+    ctx.translate(cx, cy);
+
+    // Khung tròn aura phía sau Bé Thỏ
+    ctx.beginPath();
+    ctx.arc(0, 0, 114, 0, Math.PI * 2);
+    ctx.fillStyle = t.aura;
+    ctx.globalAlpha = t.dark ? 0.28 : 0.45;
+    ctx.fill();
+    ctx.globalAlpha = 1;
+    ctx.lineWidth = 4;
+    ctx.setLineDash([12, 8]);
+    ctx.strokeStyle = t.ink;
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // Tai trái & tai phải
+    const outline = t.dark ? '#00FFFF' : '#2D2A32';
+    ctx.fillStyle = '#FFFFFF';
+    ctx.strokeStyle = outline;
+    ctx.lineWidth = 5;
+
+    ctx.save();
+    ctx.translate(-32, -56);
+    ctx.rotate(-0.2);
+    ctx.beginPath(); ctx.ellipse(0, 0, 19, 44, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#FFB5C2';
+    ctx.beginPath(); ctx.ellipse(0, 4, 9, 26, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+
+    ctx.save();
+    ctx.translate(32, -56);
+    ctx.rotate(0.2);
+    ctx.fillStyle = '#FFFFFF';
+    ctx.beginPath(); ctx.ellipse(0, 0, 19, 44, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#FFB5C2';
+    ctx.beginPath(); ctx.ellipse(0, 4, 9, 26, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+
+    // Thân Bé Thỏ múp tròn
+    ctx.fillStyle = '#FFFFFF';
+    ctx.beginPath();
+    ctx.ellipse(0, 20, 72, 62, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Hai mắt cười híp ^ ^
+    ctx.strokeStyle = '#2D2A32';
+    ctx.lineWidth = 5.5;
+    ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.arc(-25, 10, 10, Math.PI * 1.12, Math.PI * 1.88); ctx.stroke();
+    ctx.beginPath(); ctx.arc(25, 10, 10, Math.PI * 1.12, Math.PI * 1.88); ctx.stroke();
+
+    // Má hồng pastel
+    ctx.fillStyle = '#FF8EC0';
+    ctx.globalAlpha = 0.72;
+    ctx.beginPath(); ctx.ellipse(-44, 24, 14, 8, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(44, 24, 14, 8, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.globalAlpha = 1;
+
+    // Miệng mèo nhỏ xinh
+    ctx.beginPath();
+    ctx.moveTo(-12, 24);
+    ctx.quadraticCurveTo(-6, 34, 0, 25);
+    ctx.quadraticCurveTo(6, 34, 12, 24);
+    ctx.stroke();
+
+    // Bông hoa cài tai pop-art
+    ctx.save();
+    ctx.translate(48, -42);
+    for (let a = 0; a < 5; a++) {
+      const ang = (a * Math.PI * 2) / 5;
+      ctx.beginPath();
+      ctx.arc(Math.cos(ang) * 11, Math.sin(ang) * 11, 8.5, 0, Math.PI * 2);
+      ctx.fillStyle = '#FE7BBF';
+      ctx.fill();
+      ctx.lineWidth = 2.8;
+      ctx.strokeStyle = '#2D2A32';
+      ctx.stroke();
+    }
+    ctx.beginPath();
+    ctx.arc(0, 0, 7.5, 0, Math.PI * 2);
+    ctx.fillStyle = '#FFF099';
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+
+    // Sao lấp lánh nhỏ quanh Bé Thỏ
+    drawStar4(ctx, -96, -54, 15, '#FFF099', '#2D2A32');
+    drawStar4(ctx, 96, 48, 12, '#FE7BBF', '#2D2A32');
+
+    ctx.restore();
+  }
+
+  function buildStoryCardDataUrl(styleKey = activeStoryStyle) {
+    const t = STORY_THEMES[styleKey] || STORY_THEMES.pink;
+    const m = getRecapMetrics();
+    const now = new Date();
+    const monthNum = now.getMonth() + 1;
+    const yearNum = now.getFullYear();
+    const dateLabel = `${String(now.getDate()).padStart(2, '0')}/${String(monthNum).padStart(2, '0')}/${yearNum}`;
+
+    const W = 1080;
+    const H = 1920;
+    const canvas = document.createElement('canvas');
+    canvas.width = W;
+    canvas.height = H;
+    const ctx = canvas.getContext('2d');
+
+    // 1. Nền Gradient mềm + Quầng sáng + Lưới chấm bi sổ tay
+    const bgGrad = ctx.createLinearGradient(0, 0, W * 0.4, H);
+    bgGrad.addColorStop(0, t.bgTop);
+    bgGrad.addColorStop(0.52, t.bgMid);
+    bgGrad.addColorStop(1, t.bgBot);
+    ctx.fillStyle = bgGrad;
+    ctx.fillRect(0, 0, W, H);
+
+    const g1 = ctx.createRadialGradient(210, 260, 20, 210, 260, 420);
+    g1.addColorStop(0, t.glow1);
+    g1.addColorStop(1, 'transparent');
+    ctx.fillStyle = g1;
+    ctx.fillRect(0, 0, W, H);
+
+    const g2 = ctx.createRadialGradient(880, 1580, 20, 880, 1580, 460);
+    g2.addColorStop(0, t.glow2);
+    g2.addColorStop(1, 'transparent');
+    ctx.fillStyle = g2;
+    ctx.fillRect(0, 0, W, H);
+
+    ctx.fillStyle = t.dot;
+    for (let x = 28; x < W; x += 36) {
+      for (let y = 28; y < H; y += 36) {
+        ctx.beginPath();
+        ctx.arc(x, y, 2.4, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    // 2. Khung Scrapbook chính + 2 miếng băng keo Washi dán góc
+    drawDoodleCard(ctx, 64, 92, 952, 1736, 48, t.cardBg, t.ink, t.shadow, 14, 5.5);
+    drawWashiTape(ctx, 170, 96, 210, 52, -0.34, t.tape1, t.ink);
+    drawWashiTape(ctx, 910, 100, 210, 52, 0.30, t.tape2, t.ink);
+
+    // 3. Header: Nhãn InkDay + Tiêu đề tháng
+    drawDoodleCard(ctx, 300, 154, 480, 58, 29, t.pillBg, t.ink, t.shadow, 5, 3.5);
+    ctx.fillStyle = t.pillText;
+    ctx.font = '700 26px "Mali", "Be Vietnam Pro", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('✦ INKDAY • MONTHLY RECAP ✦', W / 2, 184);
+
+    ctx.fillStyle = t.ink;
+    ctx.font = '800 58px "Mali", "Be Vietnam Pro", sans-serif';
+    ctx.fillText(`TỔNG KẾT THÁNG ${monthNum}`, W / 2, 268);
+
+    // Đường gạch nét đứt trang trí
+    ctx.save();
+    ctx.beginPath();
+    ctx.setLineDash([12, 10]);
+    ctx.moveTo(124, 314);
+    ctx.lineTo(956, 314);
+    ctx.lineWidth = 3.5;
+    ctx.strokeStyle = t.muted;
+    ctx.globalAlpha = 0.5;
+    ctx.stroke();
+    ctx.restore();
+
+    // 4. Khung Hero: Bé Thỏ vẽ tay + Cấp độ + Mood chủ đạo
+    drawDoodleCard(ctx, 124, 344, 832, 338, 36, t.innerBg, t.ink, t.shadow, 9, 4.2);
+    drawStoryBunnyPortrait(ctx, 292, 513, t);
+
+    // Thông tin bên phải Bé Thỏ
+    ctx.textAlign = 'left';
+    drawDoodleCard(ctx, 456, 386, 456, 54, 27, t.bento[1], t.ink, t.shadow, 4, 3);
+    ctx.fillStyle = t.ink;
+    ctx.font = '700 25px "Mali", "Be Vietnam Pro", sans-serif';
+    const rankDisplay = `Lv.${m.level} • ${m.rank}`;
+    ctx.fillText(rankDisplay.length > 26 ? rankDisplay.slice(0, 25) + '…' : rankDisplay, 482, 414);
+
+    ctx.fillStyle = t.muted;
+    ctx.font = '700 24px "Be Vietnam Pro", sans-serif';
+    ctx.fillText('TÂM TRẠNG CHỦ ĐẠO THÁNG NÀY', 458, 482);
+
+    ctx.fillStyle = t.ink;
+    ctx.font = '800 38px "Mali", "Be Vietnam Pro", sans-serif';
+    ctx.fillText(`${m.topMood} ${m.topMoodLabel}`, 456, 536);
+
+    ctx.fillStyle = t.muted;
+    ctx.font = '600 24px "Be Vietnam Pro", sans-serif';
+    ctx.fillText(`📅 Chốt sổ ngày ${dateLabel}`, 458, 608);
+
+    drawStar4(ctx, 902, 624, 16, t.accent, t.ink);
+
+    // 5. Lưới 2×2 Bento Stats Cards
+    const bentoItems = [
+      { icon: '🔥', value: `${m.streakCount} ngày`, label: 'Chuỗi chăm chỉ', bg: t.bento[0] },
+      { icon: '✅', value: `${m.doneTotal} kèo`, label: 'Plan & Boss đã chốt', bg: t.bento[1] },
+      { icon: '✦', value: `${m.coins} xu`, label: 'Túi xu tích lũy', bg: t.bento[2] },
+      { icon: '🎀', value: `${m.collectionTotal} món`, label: 'Bộ sưu tập đồ', bg: t.bento[3] }
+    ];
+
+    bentoItems.forEach((card, idx) => {
+      const col = idx % 2;
+      const row = Math.floor(idx / 2);
+      const bx = 124 + col * 429;
+      const by = 718 + row * 218;
+      drawDoodleCard(ctx, bx, by, 403, 194, 30, card.bg, t.ink, t.shadow, 8, 4);
+
+      ctx.textAlign = 'right';
+      ctx.font = '46px sans-serif';
+      ctx.fillStyle = t.ink;
+      ctx.fillText(card.icon, bx + 368, by + 58);
+
+      ctx.textAlign = 'left';
+      ctx.font = '800 50px "Mali", "Be Vietnam Pro", sans-serif';
+      ctx.fillStyle = t.ink;
+      ctx.fillText(card.value, bx + 32, by + 94);
+
+      ctx.font = '700 24px "Be Vietnam Pro", sans-serif';
+      ctx.fillStyle = t.muted;
+      ctx.fillText(card.label, bx + 32, by + 150);
+    });
+
+    // 6. Bản đồ Thời tiết Tâm trạng (2 cột × 3 hàng gọn đẹp)
+    drawDoodleCard(ctx, 124, 1170, 832, 412, 34, t.innerBg, t.ink, t.shadow, 9, 4.2);
+
+    ctx.textAlign = 'center';
+    ctx.fillStyle = t.ink;
+    ctx.font = '800 30px "Mali", "Be Vietnam Pro", sans-serif';
+    ctx.fillText('🌤️ BẢN ĐỒ THỜI TIẾT TÂM TRẠNG', W / 2, 1226);
+
+    const moodMeta = [
+      { emoji: '✨', name: 'Lấp lánh' },
+      { emoji: '☀️', name: 'Nắng chill' },
+      { emoji: '🌸', name: 'Dễ thương' },
+      { emoji: '🌧️', name: 'Hơi mưa' },
+      { emoji: '⚡', name: 'Deadline' },
+      { emoji: '💤', name: 'Sạc pin' }
+    ];
+
+    moodMeta.forEach((item, idx) => {
+      const col = idx % 2;
+      const row = Math.floor(idx / 2);
+      const mx = 162 + col * 398;
+      const my = 1278 + row * 96;
+      const barW = 358;
+      const cnt = m.counts[item.emoji] || 0;
+      const pct = Math.max(cnt > 0 ? 0.10 : 0, cnt / m.totalDays);
+
+      ctx.textAlign = 'left';
+      ctx.fillStyle = t.ink;
+      ctx.font = '700 24px "Be Vietnam Pro", sans-serif';
+      ctx.fillText(`${item.emoji} ${item.name}`, mx, my);
+
+      ctx.textAlign = 'right';
+      ctx.fillStyle = t.muted;
+      ctx.font = '700 23px "Mali", sans-serif';
+      ctx.fillText(`${cnt} ngày`, mx + barW, my);
+
+      // Thanh nền progress
+      roundRectPath(ctx, mx, my + 20, barW, 24, 12);
+      ctx.fillStyle = t.cardBg;
+      ctx.fill();
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = t.ink;
+      ctx.stroke();
+
+      // Phần tô màu theo tỷ lệ
+      if (pct > 0) {
+        roundRectPath(ctx, mx + 3, my + 23, Math.max(22, (barW - 6) * pct), 18, 9);
+        ctx.fillStyle = t.barFill;
+        ctx.fill();
+      }
+    });
+
+    // 7. Sticky Quote kết bài + Watermark
+    drawDoodleCard(ctx, 144, 1618, 792, 106, 28, t.bento[1], t.ink, t.shadow, 7, 3.8);
+    ctx.textAlign = 'center';
+    ctx.fillStyle = t.ink;
+    ctx.font = '700 28px "Mali", "Be Vietnam Pro", sans-serif';
+    ctx.fillText('“Từng bước nhỏ mỗi ngày đều đáng tự hào!” 🐰✨', W / 2, 1672);
+
+    ctx.fillStyle = t.muted;
+    ctx.font = '700 22px "Be Vietnam Pro", sans-serif';
+    ctx.fillText(`✦ INKDAY PLANNER • THÁNG ${monthNum}/${yearNum} ✦`, W / 2, 1776);
+
+    // Điểm thêm 2 ngôi sao trang trí góc dưới
+    drawStar4(ctx, 118, 1772, 14, t.accent, t.ink);
+    drawStar4(ctx, 962, 1772, 14, t.barFill, t.ink);
+
+    return canvas.toDataURL('image/png');
+  }
+
+  function updateStoryPreview() {
+    const img = document.getElementById('id-story-preview');
+    if (!img) return;
+    const renderNow = () => {
+      img.src = buildStoryCardDataUrl(activeStoryStyle);
+    };
+    if (document.fonts && document.fonts.ready) {
+      document.fonts.ready.then(renderNow).catch(renderNow);
+    } else {
+      renderNow();
+    }
+  }
+
   function renderRecapModal() {
     const statsEl = document.getElementById('id-recap-stats');
     const barsEl = document.getElementById('id-mood-bars');
     if (!statsEl || !barsEl) return;
 
-    const defeatedCount = upgState.bosses.filter(b => b.defeated).length;
+    const m = getRecapMetrics();
     statsEl.innerHTML = `
       <div style="background:#FFE5EC;border:2px solid #2D2A32;border-radius:14px;padding:8px;">
-        <div style="font-size:20px;font-weight:900;">🔥 ${upgState.streak.count}</div>
+        <div style="font-size:20px;font-weight:900;">🔥 ${m.streakCount}</div>
         <div style="font-size:11.5px;font-weight:700;">Chuỗi Streak</div>
       </div>
       <div style="background:#FFF099;border:2px solid #2D2A32;border-radius:14px;padding:8px;">
-        <div style="font-size:20px;font-weight:900;">👾 ${defeatedCount}</div>
-        <div style="font-size:11.5px;font-weight:700;">Boss Hạ Gục</div>
+        <div style="font-size:20px;font-weight:900;">✅ ${m.doneTotal}</div>
+        <div style="font-size:11.5px;font-weight:700;">Kèo & Boss</div>
       </div>
       <div style="background:#E3F6EF;border:2px solid #2D2A32;border-radius:14px;padding:8px;">
-        <div style="font-size:20px;font-weight:900;">🎀 ${upgState.inventory.length}</div>
-        <div style="font-size:11.5px;font-weight:700;">Phụ Kiện Thỏ</div>
+        <div style="font-size:20px;font-weight:900;">🎀 ${m.collectionTotal}</div>
+        <div style="font-size:11.5px;font-weight:700;">Bộ Sưu Tập</div>
       </div>
     `;
 
-    const counts = { '✨': 0, '☀️': 0, '🌸': 0, '🌧️': 0, '⚡': 0, '💤': 0 };
-    Object.values(upgState.moodLog).forEach(m => {
-      if (counts[m] !== undefined) counts[m]++;
-    });
-    const totalDays = Math.max(1, Object.keys(upgState.moodLog).length);
-
-    barsEl.innerHTML = Object.entries(counts).map(([emoji, cnt]) => {
-      const pct = Math.round((cnt / totalDays) * 100);
+    barsEl.innerHTML = Object.entries(m.counts).map(([emoji, cnt]) => {
+      const pct = Math.round((cnt / m.totalDays) * 100);
       return `
         <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px;font-size:13px;">
           <span style="width:26px;font-size:16px;">${emoji}</span>
@@ -1658,71 +2627,44 @@
         </div>
       `;
     }).join('');
+
+    updateStoryPreview();
   }
 
   function setupRecapLogic() {
-    document.getElementById('id-download-story-btn').addEventListener('click', () => {
-      const canvas = document.createElement('canvas');
-      canvas.width = 720;
-      canvas.height = 1280;
-      const ctx = canvas.getContext('2d');
+    // Tự chọn style Story mặc định khớp với theme app hiện tại
+    const appTheme = (typeof state !== 'undefined' && state && state.theme) || '';
+    if (appTheme === 'celadon-feather') activeStoryStyle = 'celadon';
+    else if (appTheme === 'doodle-crayon') activeStoryStyle = 'crayon';
+    else if (appTheme === 'electric-tundra') activeStoryStyle = 'neon';
+    else activeStoryStyle = 'pink';
 
-      ctx.fillStyle = '#FFFDF7';
-      ctx.fillRect(0, 0, 720, 1280);
-      ctx.fillStyle = '#DCD6C8';
-      for (let x = 24; x < 720; x += 32) {
-        for (let y = 24; y < 1280; y += 32) {
-          ctx.beginPath();
-          ctx.arc(x, y, 2, 0, Math.PI * 2);
-          ctx.fill();
-        }
-      }
-
-      ctx.strokeStyle = '#2D2A32';
-      ctx.lineWidth = 6;
-      ctx.fillStyle = '#FFE5EC';
-      ctx.fillRect(48, 70, 624, 1140);
-      ctx.strokeRect(48, 70, 624, 1140);
-
-      ctx.fillStyle = '#2D2A32';
-      ctx.font = 'bold 48px sans-serif';
-      ctx.textAlign = 'center';
-      ctx.fillText('INKDAY • MONTHLY RECAP', 360, 175);
-
-      ctx.font = '110px sans-serif';
-      ctx.fillText('🐰✨', 360, 340);
-
-      const defeated = upgState.bosses.filter(b => b.defeated).length;
-      const lines = [
-        `🔥 Chuỗi Streak: ${upgState.streak.count} ngày liên tiếp`,
-        `✦ Tổng Xu Tích Lũy: ${getTotalCoins()} xu`,
-        `👾 Boss Đã Hạ Gục: ${defeated} Boss`,
-        `🎀 Bộ Sưu Tập Thỏ: ${upgState.inventory.length}/${GACHA_POOL.length} món`,
-        `🌤️ Mood Hôm Nay: ${upgState.moodLog[getTodayStr()] || '🌸'}`
-      ];
-
-      ctx.fillStyle = '#FFFDF7';
-      ctx.fillRect(90, 420, 540, 520);
-      ctx.strokeRect(90, 420, 540, 520);
-
-      ctx.fillStyle = '#2D2A32';
-      ctx.font = 'bold 30px sans-serif';
-      lines.forEach((line, idx) => {
-        ctx.fillText(line, 360, 510 + idx * 85);
+    const styleWrap = document.getElementById('id-story-style-chips');
+    if (styleWrap) {
+      styleWrap.querySelectorAll('[data-story-style]').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.storyStyle === activeStoryStyle);
+        btn.addEventListener('click', () => {
+          activeStoryStyle = btn.dataset.storyStyle;
+          styleWrap.querySelectorAll('[data-story-style]').forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+          playCuteTone('pop');
+          updateStoryPreview();
+        });
       });
+    }
 
-      ctx.font = 'italic 26px sans-serif';
-      ctx.fillText('"Từng bước nhỏ mỗi ngày cùng Bé Thỏ Múp"', 360, 1060);
-
+    document.getElementById('id-download-story-btn').addEventListener('click', () => {
+      const dataUrl = buildStoryCardDataUrl(activeStoryStyle);
       const link = document.createElement('a');
-      link.download = `InkDay-Recap-${getTodayStr()}.png`;
-      link.href = canvas.toDataURL('image/png');
+      link.download = `InkDay-Story-${activeStoryStyle}-${getTodayStr()}.png`;
+      link.href = dataUrl;
+      document.body.appendChild(link);
       link.click();
+      link.remove();
       playCuteTone('win');
-      showBunnyToast('Đã xuất ảnh thẻ Story 9:16 siêu xinh! 📸');
+      showBunnyToast('Đã xuất ảnh Story 9:16 Full HD siêu xinh! 📸✨');
     });
   }
-
   // 10E. Đồng Bộ Mã Sync & Firebase REST
   async function pushToFirebaseSilent() {
     if (!upgState.firebaseUrl) return false;
@@ -1823,7 +2765,6 @@
     injectQuickFilterBar();
     createUpgradeUI();
 
-    // Đảm bảo phủ lại lớp phụ kiện Túi Mù sau khi kho-do.js tải xong
     window.addEventListener('load', renderGachaOnMascot);
     setTimeout(renderGachaOnMascot, 350);
   }
