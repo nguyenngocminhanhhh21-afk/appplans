@@ -1284,6 +1284,7 @@
             <button type="button" class="id-chip" data-story-style="celadon">🪶 Thanh Ngọc</button>
             <button type="button" class="id-chip" data-story-style="crayon">🖍️ Bút Sáp</button>
             <button type="button" class="id-chip" data-story-style="neon">🌌 Đêm Neon</button>
+            <button type="button" class="id-chip" data-story-style="tarot">🔮 Tarot</button>
           </div>
 
           <div style="display:flex;flex-direction:column;align-items:center;gap:10px;">
@@ -2145,8 +2146,31 @@
       barFill: '#00FFFF',
       pillBg: '#00FFFF',
       pillText: '#050A30',
-      aura: '#00FFFF',
+     aura: '#00FFFF',
       dark: true
+    },
+    tarot: {
+      bgTop: '#090F1D',
+      bgMid: '#111B30',
+      bgBot: '#18223A',
+      glow1: 'rgba(229, 193, 105, 0.22)',
+      glow2: 'rgba(143, 189, 179, 0.18)',
+      dot: 'rgba(229, 193, 105, 0.20)',
+      cardBg: '#121D34',
+      innerBg: '#1A2945',
+      ink: '#F6EFE0',
+      muted: '#B4C7DC',
+      shadow: 'rgba(229, 193, 105, 0.48)',
+      accent: '#E5C169',
+      tape1: 'rgba(229, 193, 105, 0.65)',
+      tape2: 'rgba(143, 189, 179, 0.65)',
+      bento: ['#1D2E4E', '#252B47', '#183044', '#2A2542'],
+      barFill: '#E5C169',
+      pillBg: '#E5C169',
+      pillText: '#101829',
+      aura: '#8FBDB3',
+      dark: true,
+      isTarot: true
     }
   };
 
@@ -2305,7 +2329,7 @@
     ctx.setLineDash([]);
 
     // Tai trái & tai phải
-    const outline = t.dark ? '#00FFFF' : '#2D2A32';
+    const outline = t.dark ? t.accent : '#2D2A32';
     ctx.fillStyle = '#FFFFFF';
     ctx.strokeStyle = outline;
     ctx.lineWidth = 5;
@@ -2427,9 +2451,31 @@
     }
 
     // 2. Khung Scrapbook chính + 2 miếng băng keo Washi dán góc
-    drawDoodleCard(ctx, 64, 92, 952, 1736, 48, t.cardBg, t.ink, t.shadow, 14, 5.5);
-    drawWashiTape(ctx, 170, 96, 210, 52, -0.34, t.tape1, t.ink);
-    drawWashiTape(ctx, 910, 100, 210, 52, 0.30, t.tape2, t.ink);
+   const frameBorder = t.isTarot ? t.accent : t.ink;
+    drawDoodleCard(ctx, 64, 92, 952, 1736, 48, t.cardBg, frameBorder, t.shadow, 14, 5.5);
+    if (t.isTarot) {
+      ctx.save();
+      roundRectPath(ctx, 88, 116, 904, 1688, 34);
+      ctx.lineWidth = 2.5;
+      ctx.strokeStyle = 'rgba(229, 193, 105, 0.72)';
+      ctx.stroke();
+      [182, 898].forEach((mx, idx) => {
+        ctx.save();
+        ctx.translate(mx, 183);
+        if (idx === 1) ctx.scale(-1, 1);
+        ctx.fillStyle = '#F5E1A4';
+        ctx.beginPath();
+        ctx.arc(0, 0, 24, Math.PI * 0.35, Math.PI * 1.65, false);
+        ctx.quadraticCurveTo(-8, 0, Math.cos(Math.PI * 0.35) * 24, Math.sin(Math.PI * 0.35) * 24);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      });
+      ctx.restore();
+    } else {
+      drawWashiTape(ctx, 170, 96, 210, 52, -0.34, t.tape1, t.ink);
+      drawWashiTape(ctx, 910, 100, 210, 52, 0.30, t.tape2, t.ink);
+    }
 
     // 3. Header: Nhãn InkDay + Tiêu đề tháng
     drawDoodleCard(ctx, 300, 154, 480, 58, 29, t.pillBg, t.ink, t.shadow, 5, 3.5);
@@ -2637,6 +2683,7 @@
     if (appTheme === 'celadon-feather') activeStoryStyle = 'celadon';
     else if (appTheme === 'doodle-crayon') activeStoryStyle = 'crayon';
     else if (appTheme === 'electric-tundra') activeStoryStyle = 'neon';
+    else if (appTheme === 'ink-cream') activeStoryStyle = 'tarot';
     else activeStoryStyle = 'pink';
 
     const styleWrap = document.getElementById('id-story-style-chips');
