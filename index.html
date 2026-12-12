@@ -99,26 +99,80 @@
       --nav-bg: rgba(255, 255, 255, 0.95);
     }
 
-    /* THEME 4 (Bonus bản gốc): INKDAY CREAM */
+   /* THEME 4: TAROT NHŨ VÀNG (Vườn hoa thảo mộc & ánh kim trên nền nhung đêm) */
     [data-theme="ink-cream"] {
-      --bg-gradient: linear-gradient(180deg, #FFFBF2 0%, #FFFBF2 100%);
-      --dot-color: #DCD6C8;
-      --surface: #FFFDF8;
-      --surface-soft: #F7F1E3;
-      --ink: #232129;
-      --ink-muted: #6F6A78;
-      --accent-1: #F9B8C6;
-      --accent-2: #C3DFB5;
-      --accent-3: #FCE79D;
-      --accent-4: #B9DDF5;
-      --highlight-done: #C3DFB5;
-      --circle-today: #F9B8C6;
-      --shadow-color: #232129;
-      --btn-text: #232129;
-      --badge-text: #232129;
-      --bunny-outline: #232129;
-      --bunny-aura: #FCE79D;
-      --nav-bg: rgba(255, 251, 242, 0.95);
+      color-scheme: dark;
+      --bg-gradient:
+        radial-gradient(circle at 18% 14%, rgba(229, 193, 105, 0.14) 0%, transparent 42%),
+        radial-gradient(circle at 84% 26%, rgba(143, 189, 179, 0.13) 0%, transparent 46%),
+        radial-gradient(circle at 52% 88%, rgba(227, 167, 182, 0.11) 0%, transparent 48%),
+        linear-gradient(155deg, #090F1D 0%, #111B30 48%, #0E1A2C 78%, #181E34 100%);
+      --dot-color: rgba(229, 193, 105, 0.17);
+      --surface: rgba(18, 28, 48, 0.90);
+      --surface-soft: #1B2B47;
+      --ink: #F6EFE0;
+      --ink-muted: #A9BDD3;
+      --accent-1: #E5C169;
+      --accent-2: #8FBDB3;
+      --accent-3: #F5E1A4;
+      --accent-4: #E3A7B6;
+      --highlight-done: rgba(229, 193, 105, 0.34);
+      --circle-today: #E5C169;
+      --shadow-color: rgba(229, 193, 105, 0.42);
+      --btn-text: #101829;
+      --badge-text: #101829;
+      --bunny-outline: #E5C169;
+      --bunny-aura: #8FBDB3;
+      --nav-bg: rgba(12, 20, 36, 0.94);
+    }
+
+    [data-theme="ink-cream"] .sketch-card {
+      border-color: #D8B460;
+      box-shadow: 3.5px 3.5px 0px rgba(229, 193, 105, 0.38), inset 0 1px 0 rgba(255, 244, 204, 0.16);
+      background-image: linear-gradient(135deg, rgba(246, 226, 153, 0.08) 0%, transparent 38%, rgba(143, 189, 179, 0.05) 100%);
+      backdrop-filter: blur(8px);
+    }
+
+    [data-theme="ink-cream"] .sketch-btn,
+    [data-theme="ink-cream"] .brand-title,
+    [data-theme="ink-cream"] .day-heading,
+    [data-theme="ink-cream"] .bottom-dock,
+    [data-theme="ink-cream"] .speech-bubble,
+    [data-theme="ink-cream"] .sketch-input,
+    [data-theme="ink-cream"] .sketch-textarea,
+    [data-theme="ink-cream"] .toast {
+      border-color: #D8B460;
+    }
+
+    [data-theme="ink-cream"] .theme-dot,
+    [data-theme="ink-cream"] .stat-badge,
+    [data-theme="ink-cream"] .rank-tag,
+    [data-theme="ink-cream"] .persona-toggle,
+    [data-theme="ink-cream"] .xp-track,
+    [data-theme="ink-cream"] .cal-cell.selected,
+    [data-theme="ink-cream"] .mood-btn.active,
+    [data-theme="ink-cream"] .battery-shell,
+    [data-theme="ink-cream"] .bat-cell,
+    [data-theme="ink-cream"] .task-check,
+    [data-theme="ink-cream"] .meta-tag,
+    [data-theme="ink-cream"] .mini-act-btn,
+    [data-theme="ink-cream"] .choice-chip,
+    [data-theme="ink-cream"] .shop-item,
+    [data-theme="ink-cream"] .mascot-pill-btn,
+    [data-theme="ink-cream"] .kd-card,
+    [data-theme="ink-cream"] .kd-slot-btn,
+    [data-theme="ink-cream"] .shop-filter-chip,
+    [data-theme="ink-cream"] .shop-locked-box {
+      border-color: rgba(229, 193, 105, 0.78);
+    }
+
+    [data-theme="ink-cream"] .battery-shell::after {
+      background: #E5C169;
+    }
+
+    [data-theme="ink-cream"] .bottom-dock {
+      box-shadow: 0 0 18px rgba(229, 193, 105, 0.22), 3px 3px 0px rgba(229, 193, 105, 0.55);
+    }
     }
 /* THEME 5: VŨ LỤA THANH NGỌC (Lông vũ uốn lượn tinh tế) */
     [data-theme="celadon-feather"] {
@@ -353,8 +407,8 @@
     .dot-1 { background: linear-gradient(135deg, #EC2B7A 0%, #FE7BBF 50%, #CEFF32 100%); }
     .dot-2 { background: linear-gradient(135deg, #050A30 0%, #0000FF 55%, #00FFFF 100%); }
     .dot-3 { background: conic-gradient(#FE3781 0 90deg, #FF77AD 90deg 180deg, #EEF660 180deg 270deg, #00B2D7 270deg 360deg); }
-    .dot-4 { background: linear-gradient(135deg, #FFFBF2 0%, #F9B8C6 50%, #C3DFB5 100%); }
-.dot-5 { background: linear-gradient(135deg, #AEE3E5 0%, #ECF9F8 52%, #F1BFD0 100%); }
+    .dot-4 { background: conic-gradient(from 35deg, #0D172B 0deg 115deg, #F3D684 115deg 195deg, #8FBDB3 195deg 275deg, #E3A7B6 275deg 360deg); }
+    .dot-5 { background: linear-gradient(135deg, #AEE3E5 0%, #ECF9F8 52%, #F1BFD0 100%); }
     .dot-6 { background: linear-gradient(135deg, #CBE4FF 0%, #FFD5E8 55%, #FFF6B8 100%); }
 
     [data-theme="celadon-feather"] .sketch-card {
@@ -1286,7 +1340,7 @@
         <button class="theme-dot dot-1 active" data-set-theme="neon-petal" title="1. Neon Petal"></button>
         <button class="theme-dot dot-2" data-set-theme="electric-tundra" title="2. Electric Tundra"></button>
         <button class="theme-dot dot-3" data-set-theme="colorful-pop" title="3. Colorful Pop"></button>
-        <button class="theme-dot dot-4" data-set-theme="ink-cream" title="4. Giấy Kem"></button>
+        <button class="theme-dot dot-4" data-set-theme="ink-cream" title="4. Tarot Nhũ Vàng"></button>
         <button class="theme-dot dot-5" data-set-theme="celadon-feather" title="5. Vũ Lụa Thanh Ngọc"></button>
         <button class="theme-dot dot-6" data-set-theme="doodle-crayon" title="6. Sổ Tay Bút Sáp"></button>
       </div>
@@ -1803,7 +1857,8 @@
       }
     }
 /* =========================================
-       4B. HIỆU ỨNG CHÍNH THỨC CHO THEME 5 (LÔNG VŨ) & THEME 6 (BÚT SÁP)
+      /* =========================================
+       4B. HIỆU ỨNG CHÍNH THỨC CHO THEME 4 (TAROT NHŨ VÀNG), THEME 5 (LÔNG VŨ) & THEME 6 (BÚT SÁP)
        ========================================= */
     const updateThemeFx = (() => {
       const fxCanvas = document.getElementById('themeFxCanvas');
@@ -1813,8 +1868,13 @@
       let fxDpr = Math.min(window.devicePixelRatio || 1, 2);
       let fxMode = null;
       let fxRaf = null;
+
       let feathers = [];
       let critters = [];
+      let tarotAmbient = [];
+      let tarotTrail = [];
+      let tarotCards = [];
+      let tarotSigils = [];
       const ptr = { x: -999, y: -999, lastX: -999, lastY: -999, active: false };
 
       function resizeFxCanvas() {
@@ -1828,7 +1888,248 @@
       window.addEventListener('resize', resizeFxCanvas);
       resizeFxCanvas();
 
-      // --- THEME 5: LÔNG VŨ UỐN LƯỢN NHẸ NHÀNG, TINH TẾ ---
+      // =====================================================
+      // THEME 4: TAROT NHŨ VÀNG (Vườn hoa, ánh trăng & bài ép kim)
+      // =====================================================
+      const TAROT_BOTANICAL = ['#8FBDB3', '#E3A7B6', '#F6EFE0', '#E5C169', '#A8C8E0'];
+      const TAROT_GLYPHS = ['moon', 'halo', 'blossom'];
+
+      function makeTarotAmbient(randomY = true) {
+        const roll = Math.random();
+        const kind = roll < 0.54 ? 'foil' : (roll < 0.78 ? 'star' : (roll < 0.91 ? 'petal' : 'moon'));
+        return {
+          kind,
+          x: Math.random() * fxW,
+          y: randomY ? Math.random() * fxH : fxH + 20 + Math.random() * 50,
+          vx: (Math.random() - 0.5) * 0.18,
+          vy: -(0.14 + Math.random() * 0.28),
+          vxBoost: 0,
+          vyBoost: 0,
+          size: kind === 'moon' ? (7 + Math.random() * 5) : (kind === 'petal' ? (4.5 + Math.random() * 3.5) : (2.2 + Math.random() * 3.6)),
+          rot: Math.random() * Math.PI * 2,
+          vRot: (Math.random() - 0.5) * 0.015,
+          phase: Math.random() * Math.PI * 2,
+          twinkleSpeed: 0.025 + Math.random() * 0.03,
+          color: TAROT_BOTANICAL[Math.floor(Math.random() * TAROT_BOTANICAL.length)],
+          baseAlpha: 0.35 + Math.random() * 0.45
+        };
+      }
+
+      function spawnTarotTrail(x, y, burst = false) {
+        const count = burst ? 8 : 2;
+        for (let i = 0; i < count; i++) {
+          const r = Math.random();
+          const kind = r < 0.46 ? 'star' : (r < 0.76 ? 'foil' : (r < 0.92 ? 'petal' : 'moon'));
+          const ang = Math.random() * Math.PI * 2;
+          const spd = burst ? (0.9 + Math.random() * 2.4) : (0.25 + Math.random() * 0.9);
+          tarotTrail.push({
+            kind,
+            x: x + (Math.random() - 0.5) * (burst ? 14 : 8),
+            y: y + (Math.random() - 0.5) * (burst ? 14 : 8),
+            vx: Math.cos(ang) * spd,
+            vy: Math.sin(ang) * spd - (burst ? 0.45 : 0.25),
+            size: kind === 'moon' ? 6.5 : (kind === 'petal' ? 4.8 : (3 + Math.random() * 3.8)),
+            rot: Math.random() * Math.PI * 2,
+            vRot: (Math.random() - 0.5) * 0.07,
+            phase: Math.random() * Math.PI * 2,
+            color: TAROT_BOTANICAL[Math.floor(Math.random() * TAROT_BOTANICAL.length)],
+            life: 1,
+            decay: burst ? (0.013 + Math.random() * 0.008) : (0.018 + Math.random() * 0.01)
+          });
+        }
+        if (tarotTrail.length > 68) tarotTrail.splice(0, tarotTrail.length - 68);
+      }
+
+      function spawnTarotTapSpread(x, y) {
+        // 1. Vòng tròn Ấn Ký Tarot (Trăng & Sao) lan tỏa ngay điểm bấm/chạm
+        tarotSigils.push({
+          x, y,
+          radius: 10,
+          maxRadius: 56 + Math.random() * 18,
+          rot: Math.random() * Math.PI,
+          vRot: (Math.random() > 0.5 ? 1 : -1) * 0.022,
+          life: 1
+        });
+        if (tarotSigils.length > 6) tarotSigils.shift();
+
+        // 2. Xòe nhẹ 2 lá bài Tarot ép kim mini xoay lật bắt sáng
+        const cardCount = 2;
+        for (let i = 0; i < cardCount; i++) {
+          const dir = i === 0 ? -1 : 1;
+          tarotCards.push({
+            x: x + dir * 8,
+            y: y - 4,
+            vx: dir * (0.9 + Math.random() * 0.9),
+            vy: -(1.5 + Math.random() * 1.1),
+            gravity: 0.032,
+            rot: dir * (0.18 + Math.random() * 0.18),
+            vRot: dir * 0.016,
+            flipPhase: Math.random() * 1.2,
+            flipSpeed: 0.075 + Math.random() * 0.03,
+            glyph: TAROT_GLYPHS[Math.floor(Math.random() * TAROT_GLYPHS.length)],
+            accent: i === 0 ? '#8FBDB3' : '#E3A7B6',
+            life: 1,
+            decay: 0.012
+          });
+        }
+        if (tarotCards.length > 10) tarotCards.splice(0, tarotCards.length - 10);
+
+        // 3. Bụi nhũ vàng & cánh hoa tỏa ra
+        spawnTarotTrail(x, y, true);
+      }
+
+      function drawTarotMote(p, alpha) {
+        fxCtx.save();
+        fxCtx.translate(p.x, p.y);
+        fxCtx.rotate(p.rot);
+        fxCtx.globalAlpha = Math.max(0, Math.min(1, alpha));
+
+        const shimmer = 0.5 + 0.5 * Math.sin(p.phase);
+        const goldColor = shimmer > 0.65 ? '#FFF5C4' : '#E5C169';
+
+        if (p.kind === 'star') {
+          const r = p.size * (0.85 + shimmer * 0.3);
+          fxCtx.fillStyle = goldColor;
+          fxCtx.beginPath();
+          fxCtx.moveTo(0, -r * 1.45);
+          fxCtx.quadraticCurveTo(r * 0.18, -r * 0.18, r * 1.2, 0);
+          fxCtx.quadraticCurveTo(r * 0.18, r * 0.18, 0, r * 1.45);
+          fxCtx.quadraticCurveTo(-r * 0.18, r * 0.18, -r * 1.2, 0);
+          fxCtx.quadraticCurveTo(-r * 0.18, -r * 0.18, 0, -r * 1.45);
+          fxCtx.closePath();
+          fxCtx.fill();
+        } else if (p.kind === 'moon') {
+          const r = p.size;
+          fxCtx.fillStyle = goldColor;
+          fxCtx.beginPath();
+          fxCtx.arc(0, 0, r, 0.35, Math.PI * 1.65, false);
+          fxCtx.quadraticCurveTo(-r * 0.25, 0, Math.cos(0.35) * r, Math.sin(0.35) * r);
+          fxCtx.closePath();
+          fxCtx.fill();
+        } else if (p.kind === 'petal') {
+          // Cánh hoa cẩm tú cầu / lá thảo mộc viền nhũ vàng
+          const r = p.size;
+          fxCtx.fillStyle = p.color;
+          fxCtx.beginPath();
+          fxCtx.ellipse(0, 0, r * 1.15, r * 0.62, 0, 0, Math.PI * 2);
+          fxCtx.fill();
+          fxCtx.strokeStyle = 'rgba(246, 226, 153, 0.72)';
+          fxCtx.lineWidth = 0.8;
+          fxCtx.stroke();
+        } else {
+          // Hạt bụi vàng ép kim lấp lánh
+          const r = p.size * (0.7 + shimmer * 0.45);
+          fxCtx.fillStyle = goldColor;
+          fxCtx.beginPath();
+          fxCtx.arc(0, 0, r * 0.55, 0, Math.PI * 2);
+          fxCtx.fill();
+        }
+
+        fxCtx.restore();
+      }
+
+      function drawTarotSigil(s) {
+        fxCtx.save();
+        fxCtx.translate(s.x, s.y);
+        fxCtx.rotate(s.rot);
+        fxCtx.globalAlpha = s.life * 0.78;
+        fxCtx.strokeStyle = '#F5DF98';
+        fxCtx.lineWidth = 1.25;
+
+        // Vòng ngoài & vòng nét đứt kiểu đồng tiền Tarot (Pentacles)
+        fxCtx.beginPath();
+        fxCtx.arc(0, 0, s.radius, 0, Math.PI * 2);
+        fxCtx.stroke();
+
+        fxCtx.setLineDash([4, 5]);
+        fxCtx.beginPath();
+        fxCtx.arc(0, 0, s.radius * 0.76, 0, Math.PI * 2);
+        fxCtx.stroke();
+        fxCtx.setLineDash([]);
+
+        // 4 điểm sao ở 4 phương vòng tròn
+        for (let k = 0; k < 4; k++) {
+          const a = (k * Math.PI) / 2;
+          const sx = Math.cos(a) * s.radius;
+          const sy = Math.sin(a) * s.radius;
+          fxCtx.fillStyle = '#FFF5C4';
+          fxCtx.beginPath();
+          fxCtx.arc(sx, sy, 2.2, 0, Math.PI * 2);
+          fxCtx.fill();
+        }
+        fxCtx.restore();
+      }
+
+      function drawMiniTarotCard(c) {
+        const w = 22;
+        const h = 34;
+        const flipScale = 0.25 + 0.75 * Math.abs(Math.cos(c.flipPhase));
+
+        fxCtx.save();
+        fxCtx.translate(c.x, c.y);
+        fxCtx.rotate(c.rot);
+        fxCtx.scale(flipScale, 1);
+        fxCtx.globalAlpha = Math.min(1, c.life * 1.5);
+
+        // Nền lá bài xanh đêm + viền ép kim đôi
+        fxCtx.fillStyle = '#121E36';
+        fxCtx.strokeStyle = '#E5C169';
+        fxCtx.lineWidth = 1.6;
+        fxCtx.beginPath();
+        fxCtx.roundRect(-w / 2, -h / 2, w, h, 3.5);
+        fxCtx.fill();
+        fxCtx.stroke();
+
+        fxCtx.strokeStyle = 'rgba(246, 226, 153, 0.55)';
+        fxCtx.lineWidth = 0.8;
+        fxCtx.strokeRect(-w / 2 + 2.5, -h / 2 + 2.5, w - 5, h - 5);
+
+        // Họa tiết biểu tượng trên lá bài
+        if (c.glyph === 'moon') {
+          fxCtx.fillStyle = '#F6E299';
+          fxCtx.beginPath();
+          fxCtx.arc(0, -2, 5.2, 0.4, Math.PI * 1.6);
+          fxCtx.quadraticCurveTo(-1, -2, Math.cos(0.4) * 5.2, -2 + Math.sin(0.4) * 5.2);
+          fxCtx.fill();
+          fxCtx.fillStyle = c.accent;
+          fxCtx.beginPath();
+          fxCtx.arc(0, 8, 2.2, 0, Math.PI * 2);
+          fxCtx.fill();
+        } else if (c.glyph === 'halo') {
+          fxCtx.strokeStyle = '#F6E299';
+          fxCtx.lineWidth = 1.1;
+          fxCtx.beginPath(); fxCtx.arc(0, -1, 5.5, 0, Math.PI * 2); fxCtx.stroke();
+          fxCtx.fillStyle = c.accent;
+          fxCtx.beginPath(); fxCtx.arc(0, -1, 2.4, 0, Math.PI * 2); fxCtx.fill();
+        } else {
+          fxCtx.fillStyle = c.accent;
+          for (let a = 0; a < 5; a++) {
+            const ang = (a * Math.PI * 2) / 5;
+            fxCtx.beginPath();
+            fxCtx.arc(Math.cos(ang) * 4, -1 + Math.sin(ang) * 4, 2.2, 0, Math.PI * 2);
+            fxCtx.fill();
+          }
+          fxCtx.fillStyle = '#FFF5C4';
+          fxCtx.beginPath(); fxCtx.arc(0, -1, 1.8, 0, Math.PI * 2); fxCtx.fill();
+        }
+
+        // Vệt ánh nhũ vàng quét chéo mặt lá bài khi lật
+        const sheen = Math.sin(c.flipPhase);
+        if (Math.abs(sheen) < 0.65) {
+          fxCtx.strokeStyle = 'rgba(255, 248, 214, 0.65)';
+          fxCtx.lineWidth = 3;
+          fxCtx.beginPath();
+          fxCtx.moveTo(-w / 2 + 2, sheen * h * 0.5 - 6);
+          fxCtx.lineTo(w / 2 - 2, sheen * h * 0.5 + 6);
+          fxCtx.stroke();
+        }
+
+        fxCtx.restore();
+      }
+
+      // =====================================================
+      // THEME 5: LÔNG VŨ UỐN LƯỢN NHẸ NHÀNG, TINH TẾ
+      // =====================================================
       const FEATHER_TONES = [
         { base: 'rgba(255,255,255,0.92)', mid: 'rgba(222,247,246,0.88)', tip: 'rgba(155,220,226,0.84)', stem: 'rgba(98,158,166,0.58)' },
         { base: 'rgba(252,255,255,0.90)', mid: 'rgba(208,240,244,0.86)', tip: 'rgba(138,208,219,0.80)', stem: 'rgba(84,145,156,0.55)' },
@@ -1877,7 +2178,6 @@
         grad.addColorStop(0.52, f.tone.mid);
         grad.addColorStop(1, f.tone.tip);
 
-        // Cánh lông trên uốn mềm có khía tơ
         fxCtx.fillStyle = grad;
         fxCtx.beginPath();
         fxCtx.moveTo(-L * 0.40, 0);
@@ -1889,7 +2189,6 @@
         fxCtx.closePath();
         fxCtx.fill();
 
-        // Cánh lông dưới
         fxCtx.beginPath();
         fxCtx.moveTo(-L * 0.40, 0);
         fxCtx.bezierCurveTo(-L * 0.25, W * 0.96 + curve * 0.3, -L * 0.07, W * 1.06 + curve * 0.65, L * 0.03, W * 0.86 + curve * 0.75);
@@ -1900,7 +2199,6 @@
         fxCtx.closePath();
         fxCtx.fill();
 
-        // Viền ánh xà cừ mảnh & chút lông tơ ở cuống
         fxCtx.strokeStyle = 'rgba(255, 255, 255, 0.52)';
         fxCtx.lineWidth = 0.65;
         fxCtx.stroke();
@@ -1914,7 +2212,6 @@
         fxCtx.quadraticCurveTo(-L * 0.48, W * 0.42, -L * 0.36, W * 0.50);
         fxCtx.stroke();
 
-        // Cuống lông cong dẻo
         fxCtx.beginPath();
         fxCtx.moveTo(-L * 0.58, -curve * 0.22);
         fxCtx.quadraticCurveTo(L * 0.02, curve * 0.52, L * 0.53, curve);
@@ -1926,7 +2223,9 @@
         fxCtx.restore();
       }
 
-      // --- THEME 6: MẤY BÉ VẼ TAY RỚT RA KHI RÊ CHUỘT / BẤM ---
+      // =====================================================
+      // THEME 6: MẤY BÉ VẼ TAY RỚT RA KHI RÊ CHUỘT / BẤM
+      // =====================================================
       const CRITTER_POOL = ['cat', 'bear', 'elephant', 'frog', 'fish', 'apple-cat', 'cat', 'bear', 'elephant', 'frog', 'bow', 'star'];
 
       function spawnCritter(x, y, burst = false) {
@@ -2100,6 +2399,9 @@
         fxCtx.restore();
       }
 
+      // =====================================================
+      // VÒNG LẶP VẼ CHUNG CHO CẢ 3 THEME CÓ HIỆU ỨNG
+      // =====================================================
       function tickFx() {
         if (!fxMode) {
           fxRaf = null;
@@ -2107,7 +2409,74 @@
         }
         fxCtx.clearRect(0, 0, fxW, fxH);
 
-        if (fxMode === 'celadon-feather') {
+        if (fxMode === 'ink-cream') {
+          // 1. Hạt bụi nhũ vàng, cánh hoa & trăng khuyết trôi nền
+          for (let i = 0; i < tarotAmbient.length; i++) {
+            const p = tarotAmbient[i];
+            p.phase += p.twinkleSpeed;
+            p.rot += p.vRot;
+
+            if (ptr.active) {
+              const dx = ptr.x - p.x;
+              const dy = ptr.y - p.y;
+              const dist = Math.hypot(dx, dy);
+              if (dist > 14 && dist < 130) {
+                const pull = (1 - dist / 130) * 0.045;
+                p.vxBoost += (dx / dist) * pull - (dy / dist) * pull * 0.5;
+                p.vyBoost += (dy / dist) * pull + (dx / dist) * pull * 0.5;
+              }
+            }
+
+            p.vxBoost *= 0.94;
+            p.vyBoost *= 0.94;
+            p.x += p.vx + Math.sin(p.phase * 0.6) * 0.22 + p.vxBoost;
+            p.y += p.vy + p.vyBoost;
+
+            if (p.y < -30) tarotAmbient[i] = makeTarotAmbient(false);
+            else if (p.x < -30) p.x = fxW + 25;
+            else if (p.x > fxW + 30) p.x = -25;
+
+            const twinkle = 0.5 + 0.5 * Math.sin(p.phase);
+            drawTarotMote(p, p.baseAlpha * (0.45 + 0.55 * twinkle));
+          }
+
+          // 2. Vòng ấn ký Tarot lan tỏa khi bấm/chạm
+          for (let i = tarotSigils.length - 1; i >= 0; i--) {
+            const s = tarotSigils[i];
+            s.radius += (s.maxRadius - s.radius) * 0.11;
+            s.rot += s.vRot;
+            s.life -= 0.024;
+            if (s.life <= 0) tarotSigils.splice(i, 1);
+            else drawTarotSigil(s);
+          }
+
+          // 3. Dải bụi nhũ & hoa thảo mộc theo tay/chuột
+          for (let i = tarotTrail.length - 1; i >= 0; i--) {
+            const p = tarotTrail[i];
+            p.x += p.vx;
+            p.y += p.vy;
+            p.vx *= 0.97;
+            p.vy = p.vy * 0.97 - 0.006;
+            p.rot += p.vRot;
+            p.phase += 0.12;
+            p.life -= p.decay;
+            if (p.life <= 0) tarotTrail.splice(i, 1);
+            else drawTarotMote(p, p.life);
+          }
+
+          // 4. Lá bài Tarot mini xoay lật bắt sáng nhũ vàng
+          for (let i = tarotCards.length - 1; i >= 0; i--) {
+            const c = tarotCards[i];
+            c.vy += c.gravity;
+            c.x += c.vx;
+            c.y += c.vy;
+            c.rot += c.vRot;
+            c.flipPhase += c.flipSpeed;
+            c.life -= c.decay;
+            if (c.life <= 0) tarotCards.splice(i, 1);
+            else drawMiniTarotCard(c);
+          }
+        } else if (fxMode === 'celadon-feather') {
           for (let i = 0; i < feathers.length; i++) {
             const f = feathers[i];
             f.swayPhase += f.swayFreq;
@@ -2138,13 +2507,9 @@
             const targetAngle = f.baseAngle + Math.atan2(vy, vx + 1.9) * 0.42 + Math.sin(f.swayPhase) * 0.38;
             f.angle = f.angle ? f.angle + (targetAngle - f.angle) * 0.08 : targetAngle;
 
-            if (f.y > fxH + 70) {
-              feathers[i] = makeFeather(false);
-            } else if (f.x < -80) {
-              f.x = fxW + 70;
-            } else if (f.x > fxW + 80) {
-              f.x = -70;
-            }
+            if (f.y > fxH + 70) feathers[i] = makeFeather(false);
+            else if (f.x < -80) f.x = fxW + 70;
+            else if (f.x > fxW + 80) f.x = -70;
             drawFeather(f);
           }
         } else if (fxMode === 'doodle-crayon') {
@@ -2156,11 +2521,8 @@
             c.rot += c.vRot;
             c.life -= c.decay;
 
-            if (c.life <= 0 || c.y > fxH + 60) {
-              critters.splice(i, 1);
-            } else {
-              drawCritter(c);
-            }
+            if (c.life <= 0 || c.y > fxH + 60) critters.splice(i, 1);
+            else drawCritter(c);
           }
         }
 
@@ -2172,7 +2534,14 @@
         ptr.y = e.clientY;
         ptr.active = true;
 
-        if (fxMode === 'doodle-crayon') {
+        if (fxMode === 'ink-cream') {
+          const dist = Math.hypot(e.clientX - ptr.lastX, e.clientY - ptr.lastY);
+          if (dist > 26) {
+            ptr.lastX = e.clientX;
+            ptr.lastY = e.clientY;
+            spawnTarotTrail(e.clientX, e.clientY, false);
+          }
+        } else if (fxMode === 'doodle-crayon') {
           const dist = Math.hypot(e.clientX - ptr.lastX, e.clientY - ptr.lastY);
           if (dist > 66) {
             ptr.lastX = e.clientX;
@@ -2186,8 +2555,18 @@
         ptr.active = false;
       });
 
+      window.addEventListener('pointerup', (e) => {
+        if (e.pointerType === 'touch') ptr.active = false;
+      }, { passive: true });
+
       window.addEventListener('pointerdown', (e) => {
-        if (fxMode === 'doodle-crayon') {
+        ptr.x = e.clientX;
+        ptr.y = e.clientY;
+        ptr.active = true;
+
+        if (fxMode === 'ink-cream') {
+          spawnTarotTapSpread(e.clientX, e.clientY);
+        } else if (fxMode === 'doodle-crayon') {
           const n = 4 + Math.floor(Math.random() * 2);
           for (let i = 0; i < n; i++) spawnCritter(e.clientX, e.clientY, true);
         } else if (fxMode === 'celadon-feather') {
@@ -2197,7 +2576,7 @@
       }, { passive: true });
 
       return function setMode(themeId) {
-        const next = (themeId === 'celadon-feather' || themeId === 'doodle-crayon') ? themeId : null;
+        const next = (themeId === 'ink-cream' || themeId === 'celadon-feather' || themeId === 'doodle-crayon') ? themeId : null;
         if (next === fxMode) return;
         fxMode = next;
         fxCtx.clearRect(0, 0, fxW, fxH);
@@ -2206,6 +2585,10 @@
           fxCanvas.classList.remove('active');
           feathers = [];
           critters = [];
+          tarotAmbient = [];
+          tarotTrail = [];
+          tarotCards = [];
+          tarotSigils = [];
           if (fxRaf) {
             cancelAnimationFrame(fxRaf);
             fxRaf = null;
@@ -2216,12 +2599,22 @@
         fxCanvas.style.zIndex = fxMode === 'doodle-crayon' ? '145' : '45';
         fxCanvas.classList.add('active');
 
-        if (fxMode === 'celadon-feather') {
+        if (fxMode === 'ink-cream') {
+          const count = fxW < 640 ? 22 : 34;
+          tarotAmbient = Array.from({ length: count }, () => makeTarotAmbient(true));
+          tarotTrail = [];
+          tarotCards = [];
+          tarotSigils = [];
+          feathers = [];
+          critters = [];
+        } else if (fxMode === 'celadon-feather') {
           const count = fxW < 640 ? 12 : 19;
           feathers = Array.from({ length: count }, () => makeFeather(true));
           critters = [];
+          tarotAmbient = [];
         } else {
           feathers = [];
+          tarotAmbient = [];
           critters = [];
           for (let i = 0; i < 5; i++) {
             spawnCritter(fxW * (0.22 + i * 0.14), fxH * 0.25, true);
@@ -2598,7 +2991,7 @@
         'neon-petal': '#EC2B7A',
         'electric-tundra': '#050A30',
         'colorful-pop': '#FE3781',
-        'ink-cream': '#FFFBF2',
+        'ink-cream': '#0B1221',
         'celadon-feather': '#C7E7EA',
         'doodle-crayon': '#FFD5E8'
       };
