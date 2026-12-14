@@ -1846,4 +1846,57 @@
   } else {
     bootPlaza();
   }
+   /* --- TỰ ĐỘNG GOM ĐỦ 6 NÚT TIỆN ÍCH LÊN THANH NỔI DƯỚI MÀN HÌNH --- */
+  function injectPlazaDockButton() {
+    const dock = document.getElementById('id-upgrade-dock');
+    if (!dock) return false;
+
+    dock.style.setProperty('display', 'flex', 'important');
+    dock.style.setProperty('visibility', 'visible', 'important');
+    dock.style.setProperty('opacity', '1', 'important');
+
+    let pzBtn = document.getElementById('pzDockBtn');
+    if (!pzBtn) {
+      pzBtn = document.createElement('button');
+      pzBtn.type = 'button';
+      pzBtn.id = 'pzDockBtn';
+      pzBtn.className = 'id-dock-btn';
+      pzBtn.style.background = '#FFF099';
+      pzBtn.innerHTML = '🎪 Phố Xu';
+      pzBtn.addEventListener('click', () => {
+        playPlazaSfx('tap');
+        openPlaza();
+      });
+    }
+    if (pzBtn.parentElement !== dock) {
+      dock.prepend(pzBtn);
+    }
+
+    const modalIds = ['modal-gacha', 'modal-boss', 'modal-focus', 'modal-recap', 'modal-sync'];
+    modalIds.forEach(mid => {
+      const btn = document.querySelector(`[data-open="${mid}"]`);
+      if (btn) {
+        const oldBox = btn.parentElement;
+        btn.style.removeProperty('display');
+        if (btn.parentElement !== dock) {
+          dock.appendChild(btn);
+        }
+        if (oldBox && oldBox !== dock && oldBox.children.length === 0) {
+          oldBox.style.display = 'none';
+          const prev = oldBox.previousElementSibling;
+          if (prev && prev.tagName === 'BUTTON') prev.style.display = 'none';
+        }
+      }
+    });
+
+    updatePlazaBadges();
+    return true;
+  }
+
+  let _pzSyncCount = 0;
+  const _pzSyncTimer = setInterval(() => {
+    injectPlazaDockButton();
+    _pzSyncCount++;
+    if (_pzSyncCount >= 15) clearInterval(_pzSyncTimer);
+  }, 300);
 })();
