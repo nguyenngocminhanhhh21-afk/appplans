@@ -1,5 +1,5 @@
 /* ============================================================================
-   INKDAY PLAZA ADD-ON v1.4 ("PHỐ XU" — VƯỜN THẢO MỘC 12 LOÀI & NHÀ KÍNH VIP)
+   INKDAY PLAZA ADD-ON v1.5 ("PHỐ XU" — FIX CHUẨN MOBILE ĐỨNG YÊN + 12 LOÀI HOA)
    - Quán Ăn Vặt (20-45 xu) + Cấp Thân Mật + Khiên Giữ Chuỗi (tự cứu chuỗi)
    - Vòng Quay Hôm Nay (30 xu/lượt) + Buff x2 Xu tự nhân khi tick task
    - Quầy Tarot (1 lá Free/ngày, 3 lá 40 xu) + Album đủ 22 Lá Ẩn Chính (3D flip)
@@ -720,33 +720,46 @@
     const style = document.createElement('style');
     style.id = 'pz-styles';
     style.textContent = `
+      .pz-backdrop, .pz-backdrop *, .gh-modal-bg, .gh-modal-bg * {
+        box-sizing: border-box;
+      }
       .pz-backdrop {
         position: fixed;
         inset: 0;
-        background: rgba(24, 20, 34, 0.56);
+        width: 100%;
+        max-width: 100vw;
+        background: rgba(24, 20, 34, 0.58);
         backdrop-filter: blur(3px);
         z-index: 10010;
         display: none;
         align-items: center;
         justify-content: center;
-        padding: 12px;
+        padding: 10px;
+        overflow: hidden;
+        overscroll-behavior: contain;
+        touch-action: none;
         color-scheme: light;
       }
       .pz-backdrop.open { display: flex; }
 
       .pz-modal {
         width: 100%;
-        max-width: 560px;
-        max-height: 89vh;
+        max-width: min(560px, calc(100vw - 20px));
+        max-height: 88vh;
+        max-height: 88dvh;
         overflow-y: auto;
+        overflow-x: hidden;
+        -webkit-overflow-scrolling: touch;
+        overscroll-behavior: contain;
+        touch-action: pan-y;
         background: #FFFDF7;
         background-image: radial-gradient(#DED7C8 1px, transparent 1px);
         background-size: 16px 16px;
         color: #2D2A32;
         border: 3px solid #2D2A32;
         border-radius: 24px;
-        box-shadow: 6px 6px 0px #2D2A32;
-        padding: 16px;
+        box-shadow: 5px 5px 0px #2D2A32;
+        padding: 15px;
         font-family: 'Quicksand', 'Be Vietnam Pro', sans-serif;
         animation: pzPop 0.2s ease;
       }
@@ -796,11 +809,18 @@
 
       .pz-tabs {
         display: grid;
-        grid-template-columns: repeat(5, 1fr);
+        grid-template-columns: repeat(5, minmax(0, 1fr));
         gap: 5px;
         margin-bottom: 12px;
+        width: 100%;
       }
       .pz-tab {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 3px;
+        min-width: 0;
+        width: 100%;
         font-family: 'Mali', 'Quicksand', sans-serif;
         font-size: 11.5px;
         font-weight: 700;
@@ -811,8 +831,11 @@
         color: #2D2A32;
         cursor: pointer;
         white-space: nowrap;
+        overflow: hidden;
         transition: transform 0.12s;
       }
+      .pz-tab-ic { line-height: 1; flex-shrink: 0; }
+      .pz-tab-lb { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
       .pz-tab.active {
         background: #FF8EC0;
         color: #FFF;
@@ -846,10 +869,13 @@
         border: 2px solid #2D2A32;
         border-radius: 16px;
         padding: 10px;
+        min-width: 0;
+        max-width: 100%;
         box-shadow: 2.5px 2.5px 0 #2D2A32;
       }
-      .pz-grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 9px; }
-      .pz-grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+      .pz-grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; width: 100%; }
+      .pz-grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; width: 100%; }
+      #pzBody { width: 100%; max-width: 100%; overflow-x: hidden; }
 
       .pz-bond-box {
         background: linear-gradient(135deg, #FFF0F6, #FFFBE0);
@@ -1120,6 +1146,129 @@
       .gh-stage { width: 158px; height: 168px; margin: 8px auto 10px; border-radius: 22px; border: 2.4px solid #2D2A32; box-shadow: 3px 3px 0 #2D2A32; padding: 10px; }
       #ghMascotVase { position: absolute; right: -13px; bottom: -7px; width: 44px; height: 48px; z-index: 6; cursor: pointer; filter: drop-shadow(1.5px 2px 0 rgba(34, 26, 38, 0.35)); transition: transform 0.16s ease; }
       #ghMascotVase:hover { transform: scale(1.14) rotate(4deg); }
+
+      /* === FIX CHUẨN GIAO DIỆN ĐIỆN THOẠI (ĐỨNG YÊN 100%, KHÔNG TRƯỢT NGANG) === */
+      @media (max-width: 540px) {
+        .pz-backdrop {
+          padding: 8px;
+          padding-top: max(10px, env(safe-area-inset-top));
+          padding-bottom: max(10px, env(safe-area-inset-bottom));
+        }
+        .pz-modal {
+          width: 100%;
+          max-width: calc(100vw - 16px);
+          max-height: 86dvh;
+          padding: 12px 10px 14px;
+          border-width: 2.5px;
+          box-shadow: 4px 4px 0px #2D2A32;
+        }
+        .pz-head {
+          padding-bottom: 8px;
+          margin-bottom: 9px;
+          gap: 6px;
+        }
+        .pz-title {
+          font-size: 15.5px;
+          flex-wrap: wrap;
+          min-width: 0;
+          gap: 5px;
+        }
+        .pz-coin-pill {
+          font-size: 12px;
+          padding: 2px 8px;
+        }
+        .pz-close {
+          flex-shrink: 0;
+          width: 30px;
+          height: 30px;
+        }
+        .pz-tabs {
+          grid-template-columns: repeat(5, minmax(0, 1fr));
+          gap: 4px;
+          margin-bottom: 10px;
+        }
+        .pz-tab {
+          flex-direction: column;
+          gap: 2px;
+          padding: 5px 2px;
+          font-size: 10px;
+          line-height: 1.1;
+          white-space: normal;
+          text-align: center;
+        }
+        .pz-tab-ic {
+          font-size: 15px;
+        }
+        .pz-tab-lb {
+          display: block;
+          width: 100%;
+          overflow: hidden;
+          text-overflow: ellipsis;
+          white-space: nowrap;
+        }
+        .pz-bond-box {
+          padding: 9px;
+          gap: 9px;
+        }
+        .pz-pet-avatar {
+          width: 52px;
+          height: 52px;
+          font-size: 28px;
+          border-radius: 14px;
+        }
+        .pz-grid-2 {
+          gap: 7px;
+        }
+        .pz-grid-3 {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+          gap: 7px;
+        }
+        .pz-card {
+          padding: 8px 7px;
+        }
+        .pz-btn {
+          font-size: 11.5px;
+          padding: 6px 8px;
+          max-width: 100%;
+          white-space: normal;
+          line-height: 1.2;
+        }
+        .pz-wheel-stage {
+          width: 216px;
+          height: 216px;
+        }
+        .pz-wheel-rotator svg {
+          width: 100%;
+          height: 100%;
+          display: block;
+        }
+        .pz-tarot-table {
+          padding: 10px 8px;
+        }
+        .pz-tarot-spread {
+          gap: 7px;
+        }
+        .pz-tcard-wrap {
+          width: 96px;
+          height: 150px;
+        }
+        .pz-tcard-sym {
+          font-size: 28px;
+          margin: 3px 0;
+        }
+        .gh-grid {
+          grid-template-columns: repeat(3, minmax(0, 1fr));
+          gap: 6px;
+        }
+        .gh-jar {
+          padding: 6px 4px;
+          min-width: 0;
+        }
+        .gh-jar-art {
+          width: 56px;
+          height: 60px;
+        }
+      }
     `;
     document.head.appendChild(style);
   }
@@ -1259,11 +1408,11 @@
         </div>
 
         <div class="pz-tabs" id="pzTabs">
-          <button type="button" class="pz-tab active" data-tab="snacks">🍡 Ăn & Khiên</button>
-          <button type="button" class="pz-tab" data-tab="wheel">🍀 Vòng Quay</button>
-          <button type="button" class="pz-tab" data-tab="tarot">🔮 Tarot</button>
-          <button type="button" class="pz-tab" data-tab="garden">🌱 Vườn Mini</button>
-          <button type="button" class="pz-tab" data-tab="persona">🗣️ Tính Cách</button>
+          <button type="button" class="pz-tab active" data-tab="snacks"><span class="pz-tab-ic">🍡</span><span class="pz-tab-lb">Ăn &amp; Khiên</span></button>
+          <button type="button" class="pz-tab" data-tab="wheel"><span class="pz-tab-ic">🍀</span><span class="pz-tab-lb">Vòng Quay</span></button>
+          <button type="button" class="pz-tab" data-tab="tarot"><span class="pz-tab-ic">🔮</span><span class="pz-tab-lb">Tarot</span></button>
+          <button type="button" class="pz-tab" data-tab="garden"><span class="pz-tab-ic">🌱</span><span class="pz-tab-lb">Vườn Mini</span></button>
+          <button type="button" class="pz-tab" data-tab="persona"><span class="pz-tab-ic">🗣️</span><span class="pz-tab-lb">Tính Cách</span></button>
         </div>
 
         <div id="pzBody"></div>
@@ -1286,10 +1435,25 @@
     });
   }
 
+  let prevBodyOverflow = '';
+  let prevHtmlOverflow = '';
+
   function openPlaza(tab = null) {
     ensureModalDom();
     if (tab) activeTab = tab;
-    document.getElementById('pzBackdrop').classList.add('open');
+    const backdrop = document.getElementById('pzBackdrop');
+    if (!backdrop.classList.contains('open')) {
+      prevBodyOverflow = document.body.style.overflow;
+      prevHtmlOverflow = document.documentElement.style.overflow;
+      document.body.style.overflow = 'hidden';
+      document.documentElement.style.overflow = 'hidden';
+    }
+    backdrop.classList.add('open');
+    const modal = backdrop.querySelector('.pz-modal');
+    if (modal) {
+      modal.scrollLeft = 0;
+      modal.scrollTop = 0;
+    }
     renderPlazaBody();
     startGardenTimer();
   }
@@ -1297,6 +1461,8 @@
   function closePlaza() {
     const el = document.getElementById('pzBackdrop');
     if (el) el.classList.remove('open');
+    document.body.style.overflow = prevBodyOverflow;
+    document.documentElement.style.overflow = prevHtmlOverflow;
     stopGardenTimer();
   }
 
@@ -1417,7 +1583,7 @@
         }).join('')}
       </div>
 
-      <div class="pz-card" style="background:linear-gradient(135deg,#EBF5FF,#F0FDF4);display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+      <div class="pz-card" style="background:linear-gradient(135deg,#EBF5FF,#F0FDF4);display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;flex-wrap:wrap;">
         <div style="flex:1;min-width:190px;">
           <div style="font-family:'Mali',sans-serif;font-weight:800;font-size:14px;">
             🛡️ Khiên Giữ Chuỗi (Đang trữ: ${plaza.shields}/3)
@@ -2235,7 +2401,7 @@
           const active = curPersona === p.id;
           const sample = (typeof DIALOGUES !== 'undefined' && DIALOGUES[p.id]?.greet?.[0]) || '';
           return `
-            <div class="pz-card" style="display:flex;align-items:center;justify-content:space-between;gap:10px;${active ? 'background:#FFF4D6;border-color:#EC2B7A;' : ''}">
+            <div class="pz-card" style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;${active ? 'background:#FFF4D6;border-color:#EC2B7A;' : ''}">
               <div style="flex:1;min-width:0;">
                 <div style="font-family:'Mali',sans-serif;font-weight:800;font-size:14px;">
                   ${p.icon} ${p.name} ${active ? '<span class="pz-fav-tag" style="background:#D8F3DC;">✓ Đang bật</span>' : ''}
