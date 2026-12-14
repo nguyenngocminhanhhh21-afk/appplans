@@ -347,6 +347,10 @@
     if (typeof DIALOGUES !== 'undefined') {
       Object.assign(DIALOGUES, EXTRA_DIALOGUES);
     }
+     if (typeof state !== 'undefined' && state && EXTRA_DIALOGUES[state.persona] && typeof setMascotSpeech === 'function') {
+  const list = EXTRA_DIALOGUES[state.persona].greet;
+  setMascotSpeech(list[Math.floor(Math.random() * list.length)], false);
+}
 
     // Bọc renderStatsAndTheme để hiện đúng nhãn nút của cả 5 tính cách
     if (typeof window.renderStatsAndTheme === 'function') {
