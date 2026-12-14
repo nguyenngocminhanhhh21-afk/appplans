@@ -1,0 +1,1840 @@
+/* ============================================================================
+   INKDAY PLAZA ADD-ON v1.0 ("PHỐ XU" — TIÊU XU VÔ HẠN & TĂNG ĐỘ CUỐN)
+   - Quán Ăn Vặt (20-45 xu) + Cấp Thân Mật + Khiên Giữ Chuỗi (tự cứu chuỗi)
+   - Vòng Quay Hôm Nay (30 xu/lượt) + Buff x2 Xu tự nhân khi tick task
+   - Quầy Tarot (1 lá Free/ngày, 3 lá 40 xu) + Album đủ 22 Lá Ẩn Chính (3D flip)
+   - Vườn Thảo Mộc Mini (3 chậu, 6 hạt giống, tưới nước/phân bón, kệ hoa)
+   - 3 Gói Tính Cách mới (Quý Tộc, Kiếm Hiệp, Tiên Tri Vũ Trụ) gắn thẳng nút chính
+   ============================================================================ */
+(function () {
+  'use strict';
+
+  const PLAZA_KEY = 'inkday_plaza_v1';
+
+  /* -------------------------------------------------
+     1. DỮ LIỆU 5 GIAN HÀNG
+     ------------------------------------------------- */
+  const SNACKS = [
+    { id: 'carrot', name: 'Cà Rốt Mật Ong', icon: '🥕', price: 20, bond: 12, fav: 'bunny', desc: 'Giòn rụm ngọt thanh, ăn lấy sức chạy kèo.' },
+    { id: 'matcha', name: 'Mochi Uji Matcha', icon: '🍡', price: 25, bond: 16, fav: 'all', desc: 'Đậm vị trà xanh, nhân kem lạnh béo ngậy.' },
+    { id: 'salmon', name: 'Sashimi Cá Hồi', icon: '🍣', price: 30, bond: 20, fav: 'seal', desc: 'Món tủ của Hải Cẩu! Tươi rói béo múp.' },
+    { id: 'cake', name: 'Bánh Kem Dâu Tây', icon: '🍰', price: 35, bond: 24, fav: 'bunny', desc: 'Món tủ của Bé Thỏ! Thơm nức mũi.' },
+    { id: 'macaron', name: 'Set Trà Chiều Macaron', icon: '🫖', price: 45, bond: 34, fav: 'swan', desc: 'Món tủ của Thiên Nga VIP! Chuẩn quý tộc.' }
+  ];
+
+  const BOND_TITLES = [
+    { lv: 1, title: 'Mới quen còn ngại' },
+    { lv: 2, title: 'Bạn đồng hành mới nhú' },
+    { lv: 3, title: 'Cạ cứng chạy deadline' },
+    { lv: 5, title: 'Tri kỷ trà sữa & matcha' },
+    { lv: 7, title: 'Tâm giao không thể tách rời' },
+    { lv: 10, title: 'Huyền thoại gắn kết vĩnh cửu' }
+  ];
+
+  const WHEEL_PRIZES = [
+    { id: 'x2', label: '⚡ x2 Xu', full: 'Buff ⚡ x2 Xu cho kèo tiếp theo!', color: '#FFF099' },
+    { id: 'jackpot', label: '🪙 +80 xu', full: 'NỔ HŨ! Cộng thẳng +80 xu vào túi!', color: '#FFB5C2' },
+    { id: 'snack', label: '🍡 Mochi', full: 'Tặng ngay 1 Mochi Matcha (+18 Thân mật)!', color: '#D8F3DC' },
+    { id: 'shard', label: '🛡️ Mảnh', full: 'Nhặt được 1 Mảnh Khiên (2 mảnh = 1 Khiên)!', color: '#CBE4FF' },
+    { id: 'fert', label: '✨ Phân bón', full: 'Tặng 1 gói Phân Ánh Trăng cho Vườn Mini!', color: '#E2D4FF' },
+    { id: 'refund', label: '🪙 +35 xu', full: 'Lời nhẹ nhàng +35 xu xài chơi!', color: '#FFE5B4' },
+    { id: 'xp', label: '🌟 +40 XP', full: 'Bùng nổ tinh thần! Nhận ngay +40 XP!', color: '#C3ECEA' },
+    { id: 'prophecy', label: '🔮 Quẻ xàm', full: 'Nhận 1 lời tiên tri vũ trụ + 15 xu an ủi!', color: '#FFD6E8' }
+  ];
+
+  const SILLY_PROPHECIES = [
+    'Hôm nay uống một ngụm nước lạnh sẽ đột ngột thông minh hơn 17%!',
+    'Coi chừng lướt điện thoại "5 phút thôi" rồi thấy trời sáng nha ní.',
+    'Vũ trụ nhắn: cái việc bạn định dời sang mai làm 10 phút là xong đó!',
+    'Tối nay ăn ngon một bữa đi, năng lượng đang kêu gào cần nạp đồ ăn vặt.',
+    'Một món đồ dễ thương sắp xuất hiện trong tầm mắt bạn trong 24 giờ tới ✨',
+    'Bé Thỏ vừa bói bằng cà rốt: hôm nay bạn làm gì cũng suôn sẻ bất ngờ!'
+  ];
+
+  const SEEDS = [
+    { id: 'clover', name: 'Cỏ Bốn Lá', icon: '🍀', price: 25, mins: 3, color: '#4ADE80', petal: '#22C55E', bond: 10, xp: 15 },
+    { id: 'strawberry', name: 'Dâu Tây Ngọt', icon: '🍓', price: 35, mins: 5, color: '#FB7185', petal: '#FF3B6B', bond: 14, xp: 20 },
+    { id: 'hydrangea', name: 'Cẩm Tú Cầu', icon: '💐', price: 45, mins: 8, color: '#93C5FD', petal: '#A78BFA', bond: 18, xp: 25 },
+    { id: 'sakura', name: 'Hoa Anh Đào', icon: '🌸', price: 55, mins: 10, color: '#F9A8D4', petal: '#F472B6', bond: 22, xp: 30 },
+    { id: 'mushroom', name: 'Nấm Đom Đóm', icon: '🍄', price: 65, mins: 12, color: '#F87171', petal: '#FEF08A', bond: 26, xp: 35 },
+    { id: 'moonflower', name: 'Hoa Ánh Trăng', icon: '🌙', price: 80, mins: 15, color: '#E5C169', petal: '#FDE68A', bond: 35, xp: 45 }
+  ];
+
+  // Đủ trọn bộ 22 Lá Ẩn Chính (Major Arcana)
+  const MAJOR_ARCANA = [
+    { id: 0, num: '0', en: 'The Fool', vi: 'Chàng Khờ', sym: '🌅', up: 'Khởi đầu mới mẻ, cứ mạnh dạn bước tới đừng sợ sai.', rev: 'Chậm lại một nhịp để xem kỹ đường đi, tránh vội vàng.', tip: 'Thử bắt đầu việc bạn ngại nhất chỉ trong 5 phút.' },
+    { id: 1, num: 'I', en: 'The Magician', vi: 'Ảo Thuật Gia', sym: '🪄', up: 'Bạn đang có đủ công cụ và sự sắc bén để biến ý tưởng thành thật.', rev: 'Năng lượng đang hơi phân tán, đừng ôm quá nhiều việc cùng lúc.', tip: 'Chọn đúng 1 mục tiêu quan trọng nhất hôm nay để dồn lực.' },
+    { id: 2, num: 'II', en: 'The High Priestess', vi: 'Nữ Tư Tế', sym: '🌙', up: 'Trực giác của bạn đang rất nhạy. Hãy tin vào cảm nhận sâu bên trong.', rev: 'Đừng phớt lờ tín hiệu mệt mỏi của cơ thể và tâm trí.', tip: 'Dành 10 phút yên tĩnh không màn hình để nghe lòng mình.' },
+    { id: 3, num: 'III', en: 'The Empress', vi: 'Nữ Hoàng', sym: '🌿', up: 'Năng lượng dồi dào, sáng tạo nở rộ và mọi thứ đang đơm hoa.', rev: 'Bạn đang chăm lo cho nhiều thứ mà quên tự nuông chiều bản thân.', tip: 'Tự thưởng món đồ uống ngon hoặc chăm sóc da/người thật dịu dàng.' },
+    { id: 4, num: 'IV', en: 'The Emperor', vi: 'Hoàng Đế', sym: '👑', up: 'Kỷ luật, trật tự và bản lĩnh sẽ giúp bạn làm chủ hoàn toàn hôm nay.', rev: 'Đừng quá khắt khe hay cứng nhắc với chính mình khi kế hoạch lệch nhẹ.', tip: 'Sắp xếp lại danh sách việc theo thứ tự ưu tiên từ trên xuống.' },
+    { id: 5, num: 'V', en: 'The Hierophant', vi: 'Giáo Hoàng', sym: '📜', up: 'Học hỏi bài bản, dựa vào nền tảng vững chắc sẽ mang lại kết quả bền.', rev: 'Đã đến lúc phá khuôn một chút và tìm cách học hợp với riêng bạn.', tip: 'Ôn lại một phần kiến thức nền tảng hoặc ghi chú cũ.' },
+    { id: 6, num: 'VI', en: 'The Lovers', vi: 'Đôi Tình Nhân', sym: '💞', up: 'Sự hài hòa, kết nối đẹp và những lựa chọn thuận theo trái tim.', rev: 'Đang hơi phân vân giữa hai hướng — hãy chọn điều bạn thật sự coi trọng.', tip: 'Nhắn một lời hỏi thăm dễ thương cho người bạn quý.' },
+    { id: 7, num: 'VII', en: 'The Chariot', vi: 'Cỗ Xe Chiến', sym: '⚡', up: 'Tốc độ, quyết tâm cao và chiến thắng rõ ràng nếu giữ vững tay lái!', rev: 'Đừng cố chạy khi hết xăng; chỉnh lại hướng rồi mới tăng tốc.', tip: 'Bật Vào Trận 25 phút xử gọn 1 việc đang treo.' },
+    { id: 8, num: 'VIII', en: 'Strength', vi: 'Sức Mạnh', sym: '🦁', up: 'Sự dịu dàng nhưng bền bỉ giúp bạn vượt qua áp lực êm ru.', rev: 'Đừng tự nghi ngờ bản thân — bạn giỏi hơn bạn nghĩ rất nhiều.', tip: 'Khen bản thân một câu thật lòng trước khi bắt đầu.' },
+    { id: 9, num: 'IX', en: 'The Hermit', vi: 'Ẩn Sĩ', sym: '🏮', up: 'Khoảng lặng một mình hôm nay sẽ cho bạn câu trả lời sáng rõ.', rev: 'Đừng thu mình quá lâu kẻo thấy trống trải, mở cửa đón chút nắng nha.', tip: 'Tắt thông báo 30 phút để tập trung sâu hoàn toàn.' },
+    { id: 10, num: 'X', en: 'Wheel of Fortune', vi: 'Bánh Xe Vận Mệnh', sym: '☸️', up: 'Vòng xoay may mắn đang nghiêng về phía bạn, có bất ngờ nhỏ dễ thương!', rev: 'Vài chuyện ngoài dự tính chỉ là sóng nhỏ, bình tĩnh nương theo là qua.', tip: 'Thử một góc học mới hoặc đổi theme để lấy vận may.' },
+    { id: 11, num: 'XI', en: 'Justice', vi: 'Công Lý', sym: '⚖️', up: 'Mọi nỗ lực bạn gieo đều sẽ nhận lại kết quả xứng đáng và công bằng.', rev: 'Cân bằng lại thời gian giữa học tập và nghỉ ngơi cho đỡ lệch cán cân.', tip: 'Chốt dứt điểm 1 việc nhỏ còn dang dở để nhẹ đầu.' },
+    { id: 12, num: 'XII', en: 'The Hanged Man', vi: 'Người Treo Ngược', sym: '🔮', up: 'Đổi góc nhìn một chút bạn sẽ thấy lối ra siêu bất ngờ.', rev: 'Đừng chần chừ mãi trong một suy nghĩ cũ, tháo nút thắt ra thôi.', tip: 'Tạm dừng 5 phút vươn vai khi thấy bí ý tưởng.' },
+    { id: 13, num: 'XIII', en: 'Death', vi: 'Sự Chuyển Hóa', sym: '🦋', up: 'Khép lại một thói quen cũ để lột xác sang phiên bản gọn gàng hơn.', rev: 'Đừng níu giữ cảm xúc mệt mỏi hôm qua sang tận hôm nay nữa.', tip: 'Dọn gọn bàn học hoặc xóa bớt task cũ không còn cần thiết.' },
+    { id: 14, num: 'XIV', en: 'Temperance', vi: 'Sự Điều Độ', sym: '🫖', up: 'Nhịp độ vừa vặn, bình tĩnh pha trộn mọi thứ sẽ ra thành quả rất đẹp.', rev: 'Đang hơi gấp gáp quá rồi, thả lỏng vai và thở sâu 3 nhịp nào.', tip: 'Uống một cốc nước ấm và làm việc theo nhịp chậm mà chắc.' },
+    { id: 15, num: 'XV', en: 'The Devil', vi: 'Ma Vương', sym: '⛓️', up: 'Coi chừng cám dỗ lướt điện thoại hay thức khuya kéo bạn đi xa mục tiêu!', rev: 'Bạn đang dần gỡ bỏ được thói quen trì hoãn — cố giữ đà nha!', tip: 'Úp màn hình điện thoại xuống trong 20 phút tới.' },
+    { id: 16, num: 'XVI', en: 'The Tower', vi: 'Tòa Tháp', sym: '🌩️', up: 'Một cú tỉnh thức bất ngờ giúp bạn dọn sạch thứ rườm rà và làm lại xịn hơn.', rev: 'Tránh né sự thay đổi chỉ làm mệt thêm; đối diện nhẹ nhàng là xong.', tip: 'Đừng hoảng nếu lịch đổi đột xuất, chia lại 2 việc cốt lõi thôi.' },
+    { id: 17, num: 'XVII', en: 'The Star', vi: 'Ngôi Sao', sym: '✨', up: 'Hy vọng, cảm hứng trong veo và năng lượng chữa lành đang bao quanh bạn.', rev: 'Ánh sao vẫn ở đó dù trời hơi nhiều mây — ngủ đủ giấc là sáng lại ngay.', tip: 'Viết ra 1 điều nhỏ bạn cảm thấy biết ơn hôm nay.' },
+    { id: 18, num: 'XVIII', en: 'The Moon', vi: 'Mặt Trăng', sym: '🌕', up: 'Trí tưởng tượng bay bổng, nhưng đừng để lo âu mơ hồ dọa mình nha.', rev: 'Sương mù sắp tan rồi, những chuyện lấn cấn sẽ sớm rõ ràng.', tip: 'Viết điều khiến bạn lo ra giấy để nhìn rõ nó nhỏ xíu à.' },
+    { id: 19, num: 'XIX', en: 'The Sun', vi: 'Mặt Trời', sym: '☀️', up: 'Rực rỡ, ấm áp và thành công rạng rỡ! Hôm nay cực hợp để tỏa sáng.', rev: 'Niềm vui vẫn ở ngay gần, chỉ cần bớt tự soi lỗi nhỏ của mình thôi.', tip: 'Tự hào khoe nhẹ thành quả hôm nay hoặc chụp 1 tấm ảnh đẹp.' },
+    { id: 20, num: 'XX', en: 'Judgement', vi: 'Phán Xét', sym: '🎺', up: 'Khoảnh khắc bừng tỉnh và nâng cấp bản thân lên một tầm mới.', rev: 'Bỏ qua chuyện tự trách móc quá khứ đi, phiên bản hiện tại mới quan trọng.', tip: 'Nhìn lại tuần qua và công nhận 1 điểm bạn đã tiến bộ.' },
+    { id: 21, num: 'XXI', en: 'The World', vi: 'Thế Giới', sym: '🌍', up: 'Trọn vẹn, viên mãn! Một chặng đường tuyệt đẹp sắp về đích rực rỡ.', rev: 'Chỉ còn thiếu một mảnh ghép cuối cùng nữa thôi, hoàn tất nốt nha!', tip: 'Chốt hạ 1 mục tiêu đang gần xong để ăn mừng lớn!' }
+  ];
+
+  // 5 Gói Tính Cách (2 gốc miễn phí + 3 gói mở khóa bằng xu)
+  const PERSONA_PACKS = [
+    { id: 'soft', name: 'Chữa lành', btnLabel: '🌸 Chữa lành', icon: '🌸', price: 0, desc: 'Nhẹ nhàng, cổ vũ từng bước nhỏ.' },
+    { id: 'spicy', name: 'Mỏ hỗn', btnLabel: '🌶️ Mỏ hỗn', icon: '🌶️', price: 0, desc: 'Cà khịa cực gắt cho tỉnh ngủ chạy deadline.' },
+    { id: 'royal', name: 'Quý Tộc Sang Chảnh', btnLabel: '👑 Quý tộc', icon: '👑', price: 150, desc: 'Phong thái tiểu thư/công tước kiêu kỳ, trà chiều.' },
+    { id: 'wuxia', name: 'Kiếm Hiệp Cổ Trang', btnLabel: '⚔️ Kiếm hiệp', icon: '⚔️', price: 180, desc: 'Thiếu hiệp bế quan tu luyện, chém bay ma đầu deadline.' },
+    { id: 'mystic', name: 'Tiên Tri Vũ Trụ', btnLabel: '🔮 Tiên tri', icon: '🔮', price: 200, desc: 'Tần số năng lượng, Tarot & tín hiệu từ các vì sao.' }
+  ];
+
+  const EXTRA_DIALOGUES = {
+    royal: {
+      greet: [
+        'Chào tiểu thư, hôm nay chúng ta sẽ xử lý lịch trình thật tao nhã chứ? 👑',
+        'Trà chiều đã sẵn sàng, mời người đặt bút khai mở danh sách việc hôm nay 🫖✨',
+        'Đẳng cấp quý tộc là vừa làm xong việc sớm vừa giữ khí chất sang chảnh đó!'
+      ],
+      done: [
+        'Tuyệt mỹ! Đúng là phong thái của bậc danh gia vọng tộc 👑✨',
+        'Một nét gạch quá thanh lịch, xứng đáng thưởng thêm bánh macaron!',
+        'Quá xuất sắc, cả vương quốc phải cúi chào tốc độ này của người!'
+      ],
+      bossDone: [
+        'CHẤN ĐỘNG HOÀNG GIA! Boss cuối đã quỳ gối trước khí chất của người!! 👑🎉'
+      ],
+      lowEnergyWarn: 'Khí sắc người hôm nay hơi mệt rồi, đừng ôm đồm thêm kẻo mất phong thái quý tộc nha 🫖',
+      forgive: 'Một bậc quý tộc luôn biết cách nghỉ ngơi đúng lúc. Ta đã dời mọi việc sang ngày mai rồi ☁️👑',
+      sulk: 'Hừm, có kèo đã dời 3 lần rồi đó... Xin người nể mặt vương miện mà xử lý giúp ta nha 😤👑',
+      poke: [
+        'Ồ kìa, chọt nhẹ thôi kẻo nhăn bộ váy lụa của ta đó nha 👑✨',
+        'Người có chuyện cần bẩm báo hay đang lấy ta ra giải khuây vậy? 💅',
+        'Xong sớm việc hôm nay đi, ta mời người dự tiệc trà hoàng gia 🫖'
+      ]
+    },
+    wuxia: {
+      greet: [
+        'Thiếu hiệp đã xuất quan! Hôm nay ta cùng chém bay đám ma đầu deadline nào ⚔️',
+        'Giang hồ hiểm ác, mau mở bí kíp lịch trình ra luyện công thôi!',
+        'Nội công của thiếu hiệp hôm nay rất vượng, hợp để bế quan tu luyện 🔥'
+      ],
+      done: [
+        'Một chiêu chí mạng! Công lực của thiếu hiệp lại tăng thêm một tầng ⚔️✨',
+        'Hảo công phu! Chém gọn một kèo sạch sẽ không tì vết!',
+        'Đa tạ thiếu hiệp đã ra tay tương trợ, giang hồ nể phục!'
+      ],
+      bossDone: [
+        'THIÊN HẠ ĐỆ NHẤT! Đại Ma Đầu Boss Cuối đã bị thiếu hiệp thu phục hoàn toàn!! ⚔️🏆'
+      ],
+      lowEnergyWarn: 'Nội lực thiếu hiệp chỉ còn 1 thành, cưỡng ép luyện thêm e rằng tẩu hỏa nhập ma đó! 🍵',
+      forgive: 'Quân tử báo thù mười năm chưa muộn! Tại hạ đã dời kèo sang ngày mai, mời thiếu hiệp điều tức dưỡng sức 🌙',
+      sulk: 'Thiếu hiệp ơi, tên tiểu yêu này hẹn đánh 3 lần rồi chưa hạ là sao vậy?! 😤⚔️',
+      poke: [
+        'Khoan đã thiếu hiệp! Đừng điểm huyệt tại hạ nữa, nhột muốn nội thương luôn! 😆',
+        'Cầm kiếm lên tick một việc đi rồi ta cùng đàm đạo tiếp ⚔️',
+        'Khí chất thiếu hiệp hôm nay sáng rực như ánh trăng trên đỉnh Hoa Sơn ✨'
+      ]
+    },
+    mystic: {
+      greet: [
+        'Tần số năng lượng hôm nay rất sáng — vũ trụ báo tin bạn sắp làm nên chuyện 🔮✨',
+        'Các vì sao đã xếp thẳng hàng rồi, mở sổ lên đón tín hiệu tốt lành nha 🌙',
+        'Sao Thủy hết nghịch hành rồi, hôm nay làm việc gì cũng hanh thông bất ngờ!'
+      ],
+      done: [
+        'Tín hiệu vũ trụ xác nhận: bạn vừa mở khóa thêm một tầng may mắn mới! 🔮✨',
+        'Hào quang năng suất tỏa sáng rực rỡ luôn rồi đó 🌟',
+        'Quả ngọt đến rất nhanh, vũ trụ đang vỗ tay rào rào cho bạn nè!'
+      ],
+      bossDone: [
+        'LÁ BÀI THE SUN RỰC RỠ!! Bạn vừa chinh phục Boss Cuối ngoạn mục ngoài tiên tri!! ☀️🔮'
+      ],
+      lowEnergyWarn: 'Từ trường hôm nay hơi trầm, vũ trụ khuyên bạn chỉ nên làm việc nhẹ nhàng thôi nha 🌙',
+      forgive: 'Mọi thứ đều có thời điểm hoàn hảo của nó. Các vì sao đã dời giúp bạn sang ngày mai rồi ✨',
+      sulk: 'Quả cầu pha lê báo có việc bị trì hoãn 3 vòng trăng rồi đó... Phá lời nguyền ngay mai hen 🔮🥺',
+      poke: [
+        'Chạm nhẹ vào linh thú để nạp thêm +100% tần số may mắn nè ✨🔮',
+        'Ta thấy trong tương lai 10 phút nữa bạn sẽ tick xong một việc cực gọn!',
+        'Đừng lo lắng gì hết, trực giác của bạn hôm nay chuẩn lắm đó 🌙'
+      ]
+    }
+  };
+
+  /* -------------------------------------------------
+     2. TRẠNG THÁI & LƯU TRỮ (TỰ ĐỒNG BỘ QUA CLOUD SYNC)
+     ------------------------------------------------- */
+  function getTodayStr() {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  }
+
+  function createDefaultPlaza() {
+    return {
+      bondPoints: 0,
+      snacksFed: 0,
+      shields: 0,
+      shieldShards: 0,
+      doubleCoinCharges: 0,
+      freeFertilizers: 1,
+      lastFreeTarotDate: '',
+      tarotUnlocked: [],
+      tarotCounts: {},
+      lastReading: null,
+      pots: [null, null, null],
+      harvested: {},
+      goldenHarvests: 0,
+      unlockedPersonas: ['soft', 'spicy']
+    };
+  }
+
+  function loadPlaza() {
+    try {
+      const raw = localStorage.getItem(PLAZA_KEY);
+      if (!raw) return createDefaultPlaza();
+      const parsed = JSON.parse(raw);
+      const def = createDefaultPlaza();
+      const merged = { ...def, ...(parsed && typeof parsed === 'object' ? parsed : {}) };
+      if (!Array.isArray(merged.pots) || merged.pots.length !== 3) merged.pots = [null, null, null];
+      if (!Array.isArray(merged.tarotUnlocked)) merged.tarotUnlocked = [];
+      if (!merged.tarotCounts || typeof merged.tarotCounts !== 'object') merged.tarotCounts = {};
+      if (!merged.harvested || typeof merged.harvested !== 'object') merged.harvested = {};
+      if (!Array.isArray(merged.unlockedPersonas)) merged.unlockedPersonas = ['soft', 'spicy'];
+      if (!merged.unlockedPersonas.includes('soft')) merged.unlockedPersonas.push('soft');
+      if (!merged.unlockedPersonas.includes('spicy')) merged.unlockedPersonas.push('spicy');
+      return merged;
+    } catch {
+      return createDefaultPlaza();
+    }
+  }
+
+  let plaza = loadPlaza();
+
+  function savePlaza() {
+    try {
+      localStorage.setItem(PLAZA_KEY, JSON.stringify(plaza));
+    } catch (e) {}
+    updatePlazaBadges();
+  }
+
+  /* -------------------------------------------------
+     3. TIỆN ÍCH CHUNG: VÍ XU CHUNG, ÂM THANH, ESCAPE
+     ------------------------------------------------- */
+  function esc(str) {
+    return String(str ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  function getCoins() {
+    if (typeof state !== 'undefined' && state && typeof state.coins === 'number') {
+      return Math.max(0, Math.round(state.coins));
+    }
+    return 0;
+  }
+
+  function addCoins(delta) {
+    if (typeof state === 'undefined' || !state) return;
+    state.coins = Math.max(0, Math.round((Number(state.coins) || 0) + Number(delta || 0)));
+    if (typeof saveState === 'function') saveState();
+    if (typeof window.renderStatsAndTheme === 'function') window.renderStatsAndTheme();
+    ['coinCount', 'shopCoins', 'kdCoinDisplay', 'id-gacha-coins', 'pzCoinTop'].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) el.textContent = id === 'id-gacha-coins' ? `${state.coins} xu` : String(state.coins);
+    });
+  }
+
+  function addXp(amount) {
+    if (typeof state === 'undefined' || !state) return;
+    state.xp = Math.max(0, Math.round((Number(state.xp) || 0) + Number(amount || 0)));
+    if (typeof saveState === 'function') saveState();
+    if (typeof window.renderStatsAndTheme === 'function') window.renderStatsAndTheme();
+  }
+
+  function getActiveMascotInfo() {
+    const m = (typeof state !== 'undefined' && state && state.activeMascot) || 'bunny';
+    if (m === 'swan') return { key: 'swan', name: 'Bé Thiên Nga', icon: '🦢' };
+    if (m === 'seal') return { key: 'seal', name: 'Bé Hải Cẩu', icon: '🦭' };
+    return { key: 'bunny', name: 'Bé Thỏ Múp', icon: '🐰' };
+  }
+
+  function getBondInfo() {
+    const pts = Number(plaza.bondPoints || 0);
+    const lv = Math.min(10, Math.floor(pts / 100) + 1);
+    const cur = lv >= 10 ? 100 : (pts % 100);
+    let title = BOND_TITLES[0].title;
+    for (const b of BOND_TITLES) {
+      if (lv >= b.lv) title = b.title;
+    }
+    return { lv, cur, pts, title };
+  }
+
+  function toast(msg) {
+    if (typeof showToast === 'function') showToast(msg);
+  }
+
+  let pzAudio = null;
+  function playPlazaSfx(kind) {
+    if (typeof state !== 'undefined' && state && state.sound === false) return;
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      if (!pzAudio) pzAudio = new AC();
+      if (pzAudio.state === 'suspended') pzAudio.resume();
+      const now = pzAudio.currentTime;
+
+      if (kind === 'tick') {
+        const o = pzAudio.createOscillator();
+        const g = pzAudio.createGain();
+        o.type = 'triangle';
+        o.frequency.setValueAtTime(760, now);
+        o.frequency.exponentialRampToValueAtTime(320, now + 0.03);
+        g.gain.setValueAtTime(0.08, now);
+        g.gain.exponentialRampToValueAtTime(0.001, now + 0.035);
+        o.connect(g); g.connect(pzAudio.destination);
+        o.start(now); o.stop(now + 0.04);
+      } else if (kind === 'munch') {
+        [0, 0.14, 0.28].forEach((delay, idx) => {
+          const o = pzAudio.createOscillator();
+          const g = pzAudio.createGain();
+          o.type = 'sine';
+          o.frequency.setValueAtTime(340 + idx * 70, now + delay);
+          o.frequency.exponentialRampToValueAtTime(520 + idx * 80, now + delay + 0.08);
+          g.gain.setValueAtTime(0.1, now + delay);
+          g.gain.exponentialRampToValueAtTime(0.001, now + delay + 0.1);
+          o.connect(g); g.connect(pzAudio.destination);
+          o.start(now + delay); o.stop(now + delay + 0.11);
+        });
+      } else if (kind === 'tarot') {
+        [523.25, 659.25, 783.99, 987.77, 1046.5].forEach((freq, idx) => {
+          const o = pzAudio.createOscillator();
+          const g = pzAudio.createGain();
+          o.type = 'sine';
+          o.frequency.setValueAtTime(freq, now + idx * 0.065);
+          g.gain.setValueAtTime(0.09, now + idx * 0.065);
+          g.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.065 + 0.35);
+          o.connect(g); g.connect(pzAudio.destination);
+          o.start(now + idx * 0.065); o.stop(now + idx * 0.065 + 0.36);
+        });
+      } else if (kind === 'water') {
+        const o = pzAudio.createOscillator();
+        const g = pzAudio.createGain();
+        o.type = 'sine';
+        o.frequency.setValueAtTime(420, now);
+        o.frequency.exponentialRampToValueAtTime(920, now + 0.16);
+        g.gain.setValueAtTime(0.1, now);
+        g.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+        o.connect(g); g.connect(pzAudio.destination);
+        o.start(now); o.stop(now + 0.19);
+      } else if (typeof playSound === 'function') {
+        playSound(kind === 'win' ? 'boss' : 'check');
+      }
+    } catch (e) {}
+  }
+
+  /* -------------------------------------------------
+     4. GẮN HOOK: TÍNH CÁCH MỚI, KHIÊN CỨU CHUỖI & BUFF x2 XU
+     ------------------------------------------------- */
+  function installPersonaSystem() {
+    if (typeof DIALOGUES !== 'undefined') {
+      Object.assign(DIALOGUES, EXTRA_DIALOGUES);
+    }
+
+    // Bọc renderStatsAndTheme để hiện đúng nhãn nút của cả 5 tính cách
+    if (typeof window.renderStatsAndTheme === 'function') {
+      const prevRenderStats = window.renderStatsAndTheme;
+      window.renderStatsAndTheme = function () {
+        prevRenderStats();
+        const pBtn = document.getElementById('btnPersona');
+        if (pBtn && typeof state !== 'undefined' && state) {
+          const pack = PERSONA_PACKS.find(p => p.id === state.persona) || PERSONA_PACKS[0];
+          pBtn.textContent = pack.btnLabel;
+        }
+        const topCoins = document.getElementById('pzCoinTop');
+        if (topCoins) topCoins.textContent = String(getCoins());
+      };
+    }
+
+    // Thay sự kiện bấm nút #btnPersona để xoay vòng qua tất cả tính cách đã mở khóa
+    const oldBtn = document.getElementById('btnPersona');
+    if (oldBtn && !oldBtn.dataset.plazaPersonaBound) {
+      const freshBtn = oldBtn.cloneNode(true);
+      freshBtn.dataset.plazaPersonaBound = '1';
+      oldBtn.parentNode.replaceChild(freshBtn, oldBtn);
+
+      freshBtn.addEventListener('click', () => {
+        if (typeof state === 'undefined' || !state) return;
+        const unlocked = PERSONA_PACKS.filter(p => plaza.unlockedPersonas.includes(p.id));
+        const curIdx = unlocked.findIndex(p => p.id === state.persona);
+        const nextPack = unlocked[(curIdx + 1) % unlocked.length] || PERSONA_PACKS[0];
+
+        state.persona = nextPack.id;
+        if (typeof playSound === 'function') playSound('tap');
+        if (typeof saveState === 'function') saveState();
+        if (typeof window.renderStatsAndTheme === 'function') window.renderStatsAndTheme();
+        if (typeof DIALOGUES !== 'undefined' && DIALOGUES[state.persona] && typeof setMascotSpeech === 'function') {
+          const list = DIALOGUES[state.persona].greet;
+          setMascotSpeech(list[Math.floor(Math.random() * list.length)]);
+        }
+      });
+    }
+
+    // Nếu đang dùng 1 trong 3 tính cách mới, Hải Cẩu và Thiên Nga khi bị chọt cũng nói đúng giọng mới
+    const stageEl = document.getElementById('bunnyStage');
+    if (stageEl && !stageEl.dataset.plazaPersonaPoke) {
+      stageEl.dataset.plazaPersonaPoke = '1';
+      stageEl.addEventListener('click', () => {
+        if (typeof state === 'undefined' || !state) return;
+        if (EXTRA_DIALOGUES[state.persona] && typeof setMascotSpeech === 'function') {
+          const list = EXTRA_DIALOGUES[state.persona].poke;
+          setMascotSpeech(list[Math.floor(Math.random() * list.length)]);
+        }
+      });
+    }
+
+    if (typeof window.renderStatsAndTheme === 'function') window.renderStatsAndTheme();
+  }
+
+  function installDoubleCoinHook() {
+    if (typeof window.toggleTaskDone !== 'function' || window.toggleTaskDone._plazaWrapped) return;
+    const origToggle = window.toggleTaskDone;
+    window.toggleTaskDone = function (id, cx, cy) {
+      const target = (typeof state !== 'undefined' && state && Array.isArray(state.tasks))
+        ? state.tasks.find(t => t.id === id)
+        : null;
+      const wasUndone = target && !target.done;
+      const coinsBefore = getCoins();
+
+      origToggle(id, cx, cy);
+
+      if (wasUndone && target && target.done && plaza.doubleCoinCharges > 0) {
+        const gained = Math.max(0, getCoins() - coinsBefore);
+        if (gained > 0) {
+          plaza.doubleCoinCharges -= 1;
+          addCoins(gained);
+          savePlaza();
+          playPlazaSfx('win');
+          if (typeof spawnDoodleBurst === 'function') {
+            spawnDoodleBurst(cx || window.innerWidth / 2, cy || window.innerHeight / 2, true);
+          }
+          toast(`⚡ BUFF x2 XU KÍCH HOẠT! Nhận thêm +${gained} xu (Tổng +${gained * 2} xu)!`);
+        }
+      }
+    };
+    window.toggleTaskDone._plazaWrapped = true;
+  }
+
+  function autoCheckStreakShield() {
+    if (typeof state === 'undefined' || !state || !Array.isArray(state.planLogDates)) return;
+    if (plaza.shields <= 0) return;
+
+    const now = new Date();
+    const yest = new Date(now); yest.setDate(now.getDate() - 1);
+    const twoAgo = new Date(now); twoAgo.setDate(now.getDate() - 2);
+    const fmt = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+
+    const yestKey = fmt(yest);
+    const twoAgoKey = fmt(twoAgo);
+
+    // Nếu hôm qua quên lên lịch nhưng hôm kia có -> Khiên tự vỡ đỡ đạn cứu chuỗi!
+    if (!state.planLogDates.includes(yestKey) && state.planLogDates.includes(twoAgoKey)) {
+      plaza.shields -= 1;
+      state.planLogDates.push(yestKey);
+      state.planLogDates.sort();
+      if (typeof saveState === 'function') saveState();
+      savePlaza();
+      if (typeof window.renderAll === 'function') window.renderAll();
+      setTimeout(() => {
+        playPlazaSfx('win');
+        toast(`🛡️ Khiên Giữ Chuỗi vừa tự kích hoạt cứu ngày hôm qua! (Còn ${plaza.shields} khiên)`);
+      }, 900);
+    }
+  }
+
+  /* -------------------------------------------------
+     5. CSS CHO PHỐ XU (NEO-DOODLE + BÀN TAROT ÉP KIM)
+     ------------------------------------------------- */
+  function injectStyles() {
+    if (document.getElementById('pz-styles')) return;
+    const style = document.createElement('style');
+    style.id = 'pz-styles';
+    style.textContent = `
+      .pz-backdrop {
+        position: fixed;
+        inset: 0;
+        background: rgba(24, 20, 34, 0.56);
+        backdrop-filter: blur(3px);
+        z-index: 10010;
+        display: none;
+        align-items: center;
+        justify-content: center;
+        padding: 12px;
+        color-scheme: light;
+      }
+      .pz-backdrop.open { display: flex; }
+
+      .pz-modal {
+        width: 100%;
+        max-width: 560px;
+        max-height: 89vh;
+        overflow-y: auto;
+        background: #FFFDF7;
+        background-image: radial-gradient(#DED7C8 1px, transparent 1px);
+        background-size: 16px 16px;
+        color: #2D2A32;
+        border: 3px solid #2D2A32;
+        border-radius: 24px;
+        box-shadow: 6px 6px 0px #2D2A32;
+        padding: 16px;
+        font-family: 'Quicksand', 'Be Vietnam Pro', sans-serif;
+        animation: pzPop 0.2s ease;
+      }
+      @keyframes pzPop {
+        from { opacity: 0; transform: scale(0.93) translateY(10px); }
+        to { opacity: 1; transform: scale(1) translateY(0); }
+      }
+
+      .pz-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        padding-bottom: 10px;
+        margin-bottom: 10px;
+        border-bottom: 2px dashed #2D2A32;
+      }
+      .pz-title {
+        margin: 0;
+        font-family: 'Mali', 'Quicksand', sans-serif;
+        font-size: 18px;
+        font-weight: 800;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+      }
+      .pz-coin-pill {
+        background: #FFF099;
+        border: 2px solid #2D2A32;
+        border-radius: 999px;
+        padding: 3px 10px;
+        font-family: 'Mali', sans-serif;
+        font-size: 13px;
+        font-weight: 800;
+        box-shadow: 2px 2px 0 #2D2A32;
+      }
+      .pz-close {
+        width: 32px; height: 32px;
+        border-radius: 10px;
+        border: 2px solid #2D2A32;
+        background: #FFB5C2;
+        color: #2D2A32;
+        font-weight: 900;
+        cursor: pointer;
+        box-shadow: 2px 2px 0 #2D2A32;
+      }
+
+      .pz-tabs {
+        display: grid;
+        grid-template-columns: repeat(5, 1fr);
+        gap: 5px;
+        margin-bottom: 12px;
+      }
+      .pz-tab {
+        font-family: 'Mali', 'Quicksand', sans-serif;
+        font-size: 11.5px;
+        font-weight: 700;
+        padding: 7px 3px;
+        border-radius: 12px;
+        border: 2px solid #2D2A32;
+        background: #FFF;
+        color: #2D2A32;
+        cursor: pointer;
+        white-space: nowrap;
+        transition: transform 0.12s;
+      }
+      .pz-tab.active {
+        background: #FF8EC0;
+        color: #FFF;
+        box-shadow: 2px 2px 0 #2D2A32;
+        transform: translateY(-1px);
+      }
+
+      .pz-btn {
+        font-family: 'Mali', 'Quicksand', sans-serif;
+        font-size: 12.5px;
+        font-weight: 700;
+        padding: 7px 12px;
+        border-radius: 12px;
+        border: 2px solid #2D2A32;
+        background: #FFF;
+        color: #2D2A32;
+        cursor: pointer;
+        box-shadow: 2px 2px 0 #2D2A32;
+        transition: transform 0.1s;
+      }
+      .pz-btn:active { transform: translate(1.5px, 1.5px); box-shadow: none; }
+      .pz-btn.pink { background: #FFD6E8; }
+      .pz-btn.hot { background: #EC2B7A; color: #FFF; }
+      .pz-btn.mint { background: #D8F3DC; }
+      .pz-btn.gold { background: #F5DF98; color: #1A1610; }
+      .pz-btn.blue { background: #D8EBFF; }
+      .pz-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+      .pz-card {
+        background: #FFF;
+        border: 2px solid #2D2A32;
+        border-radius: 16px;
+        padding: 10px;
+        box-shadow: 2.5px 2.5px 0 #2D2A32;
+      }
+      .pz-grid-2 {
+        display: grid;
+        grid-template-columns: repeat(2, 1fr);
+        gap: 9px;
+      }
+      .pz-grid-3 {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 8px;
+      }
+
+      /* Tab 1: Quán Ăn Vặt & Thân Mật */
+      .pz-bond-box {
+        background: linear-gradient(135deg, #FFF0F6, #FFFBE0);
+        border: 2.2px solid #2D2A32;
+        border-radius: 18px;
+        padding: 11px 12px;
+        margin-bottom: 11px;
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        position: relative;
+        overflow: hidden;
+      }
+      .pz-pet-avatar {
+        width: 66px; height: 66px;
+        border-radius: 18px;
+        background: #FFF;
+        border: 2px dashed #EC2B7A;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 36px;
+        flex-shrink: 0;
+        position: relative;
+      }
+      .pz-pet-avatar.munching {
+        animation: pzMunch 0.35s ease-in-out 4;
+      }
+      @keyframes pzMunch {
+        0%, 100% { transform: scale(1) rotate(0deg); }
+        50% { transform: scale(1.16, 0.88) rotate(-6deg); }
+      }
+      .pz-heart-pop {
+        position: absolute;
+        font-size: 16px;
+        pointer-events: none;
+        animation: pzHeartUp 0.9s ease-out forwards;
+      }
+      @keyframes pzHeartUp {
+        0% { opacity: 1; transform: translateY(0) scale(0.7); }
+        100% { opacity: 0; transform: translateY(-34px) scale(1.3); }
+      }
+      .pz-bar-track {
+        width: 100%;
+        height: 10px;
+        background: #FFF;
+        border: 1.8px solid #2D2A32;
+        border-radius: 99px;
+        overflow: hidden;
+        margin: 5px 0 3px;
+      }
+      .pz-bar-fill {
+        height: 100%;
+        background: linear-gradient(90deg, #FF77AD, #FFF099);
+        transition: width 0.35s ease;
+      }
+      .pz-fav-tag {
+        display: inline-block;
+        font-size: 10px;
+        font-weight: 800;
+        background: #FFF099;
+        border: 1.4px solid #2D2A32;
+        border-radius: 99px;
+        padding: 1px 6px;
+      }
+
+      /* Tab 2: Vòng Quay May Mắn */
+      .pz-wheel-stage {
+        position: relative;
+        width: 248px;
+        height: 248px;
+        margin: 6px auto 12px;
+      }
+      .pz-wheel-pin {
+        position: absolute;
+        top: -10px;
+        left: 50%;
+        transform: translateX(-50%);
+        width: 0; height: 0;
+        border-left: 12px solid transparent;
+        border-right: 12px solid transparent;
+        border-top: 24px solid #EC2B7A;
+        filter: drop-shadow(0 2px 0 #2D2A32);
+        z-index: 4;
+      }
+      .pz-wheel-rotator {
+        width: 100%;
+        height: 100%;
+        border-radius: 50%;
+        border: 3.5px solid #2D2A32;
+        box-shadow: 5px 5px 0 #2D2A32;
+        overflow: hidden;
+        transition: transform 4.2s cubic-bezier(0.15, 0.88, 0.22, 1);
+      }
+      .pz-wheel-center {
+        position: absolute;
+        top: 50%; left: 50%;
+        transform: translate(-50%, -50%);
+        width: 46px; height: 46px;
+        border-radius: 50%;
+        background: #FFFDF7;
+        border: 3px solid #2D2A32;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 20px;
+        z-index: 3;
+        box-shadow: 0 2px 0 #2D2A32;
+      }
+      .pz-buff-strip {
+        display: flex;
+        gap: 6px;
+        justify-content: center;
+        flex-wrap: wrap;
+        margin-bottom: 10px;
+      }
+      .pz-buff-pill {
+        font-size: 11.5px;
+        font-weight: 800;
+        padding: 3px 9px;
+        border-radius: 99px;
+        border: 1.8px solid #2D2A32;
+        background: #FFF099;
+      }
+
+      /* Tab 3: Quầy Tarot & Album 22 Lá Nhũ Vàng */
+      .pz-tarot-table {
+        background: radial-gradient(circle at 50% 18%, #1C2D50 0%, #0D1629 75%, #090F1D 100%);
+        color: #F6EFE0;
+        border: 2.5px solid #D8B460;
+        border-radius: 18px;
+        padding: 13px;
+        box-shadow: 4px 4px 0 rgba(216, 180, 96, 0.45);
+      }
+      .pz-tarot-subtabs {
+        display: flex;
+        gap: 6px;
+        margin-bottom: 12px;
+      }
+      .pz-tarot-subtabs button {
+        flex: 1;
+        font-family: 'Mali', sans-serif;
+        font-size: 12.5px;
+        font-weight: 700;
+        padding: 6px 8px;
+        border-radius: 11px;
+        border: 1.8px solid #D8B460;
+        background: rgba(255, 255, 255, 0.06);
+        color: #F6EFE0;
+        cursor: pointer;
+      }
+      .pz-tarot-subtabs button.active {
+        background: #E5C169;
+        color: #101829;
+      }
+      .pz-tarot-spread {
+        display: flex;
+        justify-content: center;
+        gap: 10px;
+        flex-wrap: wrap;
+        margin: 10px 0 12px;
+      }
+      .pz-tcard-wrap {
+        width: 114px;
+        height: 176px;
+        perspective: 800px;
+        cursor: pointer;
+      }
+      .pz-tcard-inner {
+        position: relative;
+        width: 100%;
+        height: 100%;
+        transition: transform 0.72s cubic-bezier(0.22, 1, 0.36, 1);
+        transform-style: preserve-3d;
+      }
+      .pz-tcard-wrap.flipped .pz-tcard-inner {
+        transform: rotateY(180deg);
+      }
+      .pz-tcard-face, .pz-tcard-back {
+        position: absolute;
+        inset: 0;
+        backface-visibility: hidden;
+        border-radius: 12px;
+        border: 2px solid #E5C169;
+        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        padding: 8px 6px;
+        text-align: center;
+        overflow: hidden;
+      }
+      .pz-tcard-back {
+        background: linear-gradient(145deg, #13213D, #0B1221);
+        color: #E5C169;
+      }
+      .pz-tcard-back::before {
+        content: "";
+        position: absolute;
+        inset: 5px;
+        border: 1px dashed rgba(229, 193, 105, 0.6);
+        border-radius: 8px;
+      }
+      .pz-tcard-face {
+        transform: rotateY(180deg);
+        background: linear-gradient(155deg, #1E3257 0%, #14223B 65%, #242E4C 100%);
+        color: #F6EFE0;
+      }
+      .pz-tcard-face::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+        background: linear-gradient(120deg, transparent 25%, rgba(255, 245, 196, 0.22) 50%, transparent 75%);
+        pointer-events: none;
+      }
+      .pz-tcard-sym {
+        font-size: 36px;
+        line-height: 1.1;
+        margin: 6px 0;
+        transition: transform 0.3s;
+      }
+      .pz-tcard-face.reversed .pz-tcard-sym {
+        transform: rotate(180deg);
+      }
+      .pz-album-grid {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 7px;
+      }
+      @media (max-width: 420px) {
+        .pz-album-grid { grid-template-columns: repeat(3, 1fr); }
+      }
+      .pz-album-slot {
+        border-radius: 10px;
+        border: 1.6px solid rgba(229, 193, 105, 0.65);
+        padding: 8px 4px;
+        text-align: center;
+        background: rgba(255, 255, 255, 0.05);
+        cursor: pointer;
+        transition: transform 0.14s, background 0.14s;
+      }
+      .pz-album-slot.unlocked {
+        background: linear-gradient(150deg, rgba(229, 193, 105, 0.22), rgba(143, 189, 179, 0.16));
+        border-color: #E5C169;
+      }
+      .pz-album-slot.unlocked:hover { transform: translateY(-2px); }
+
+      /* Tab 4: Vườn Thảo Mộc Mini */
+      .pz-pot-card {
+        background: linear-gradient(180deg, #F0FDF4 0%, #FFFBEB 100%);
+        border: 2px solid #2D2A32;
+        border-radius: 16px;
+        padding: 8px 6px;
+        text-align: center;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 4px;
+        box-shadow: 2.5px 2.5px 0 #2D2A32;
+      }
+      .pz-pot-card.ready {
+        background: linear-gradient(180deg, #FEF9C3 0%, #DCFCE7 100%);
+        border-color: #15803D;
+      }
+      .pz-plant-sway {
+        transform-box: fill-box;
+        transform-origin: bottom center;
+        animation: pzPlantSway 2.4s ease-in-out infinite;
+      }
+      @keyframes pzPlantSway {
+        0%, 100% { transform: rotate(-3deg); }
+        50% { transform: rotate(3.5deg); }
+      }
+
+      /* Huy hiệu Buff x2 nổi nhẹ trên thanh dock */
+      .pz-dock-badge {
+        background: #EC2B7A;
+        color: #FFF;
+        font-size: 10px;
+        font-weight: 800;
+        padding: 1px 5px;
+        border-radius: 99px;
+        margin-left: 2px;
+      }
+    `;
+    document.head.appendChild(style);
+  }
+
+  /* -------------------------------------------------
+     6. TẠO KHUNG MODAL & NÚT VÀO "🎪 PHỐ XU"
+     ------------------------------------------------- */
+  let activeTab = 'snacks';
+  let tarotSubTab = 'draw';
+  let inspectedArcanaId = null;
+  let wheelRotation = 0;
+  let isWheelSpinning = false;
+  let gardenTickId = null;
+
+  function ensureModalDom() {
+    if (document.getElementById('pzBackdrop')) return;
+
+    const wrap = document.createElement('div');
+    wrap.id = 'pzBackdrop';
+    wrap.className = 'pz-backdrop';
+    wrap.innerHTML = `
+      <div class="pz-modal" role="dialog" aria-label="Phố Xu InkDay">
+        <div class="pz-head">
+          <h3 class="pz-title">🎪 Phố Xu InkDay <span class="pz-coin-pill">✦ <span id="pzCoinTop">0</span> xu</span></h3>
+          <button type="button" class="pz-close" id="pzCloseBtn">✕</button>
+        </div>
+
+        <div class="pz-tabs" id="pzTabs">
+          <button type="button" class="pz-tab active" data-tab="snacks">🍡 Ăn & Khiên</button>
+          <button type="button" class="pz-tab" data-tab="wheel">🍀 Vòng Quay</button>
+          <button type="button" class="pz-tab" data-tab="tarot">🔮 Tarot</button>
+          <button type="button" class="pz-tab" data-tab="garden">🌱 Vườn Mini</button>
+          <button type="button" class="pz-tab" data-tab="persona">🗣️ Tính Cách</button>
+        </div>
+
+        <div id="pzBody"></div>
+      </div>
+    `;
+    document.body.appendChild(wrap);
+
+    wrap.addEventListener('click', (e) => {
+      if (e.target === wrap) closePlaza();
+    });
+    wrap.querySelector('#pzCloseBtn').addEventListener('click', closePlaza);
+
+    wrap.querySelectorAll('#pzTabs .pz-tab').forEach(btn => {
+      btn.addEventListener('click', () => {
+        if (isWheelSpinning) return;
+        activeTab = btn.dataset.tab;
+        playPlazaSfx('tap');
+        renderPlazaBody();
+      });
+    });
+  }
+
+  function openPlaza(tab = null) {
+    ensureModalDom();
+    if (tab) activeTab = tab;
+    document.getElementById('pzBackdrop').classList.add('open');
+    renderPlazaBody();
+    startGardenTimer();
+  }
+
+  function closePlaza() {
+    const el = document.getElementById('pzBackdrop');
+    if (el) el.classList.remove('open');
+    stopGardenTimer();
+  }
+
+  function updatePlazaBadges() {
+    const dockBtn = document.getElementById('pzDockBtn');
+    if (!dockBtn) return;
+    const hasReadyPlant = plaza.pots.some(p => p && Date.now() >= p.readyAt);
+    const hasFreeTarot = plaza.lastFreeTarotDate !== getTodayStr();
+    const x2 = plaza.doubleCoinCharges > 0 ? `<span class="pz-dock-badge">x2</span>` : '';
+    const dot = (hasReadyPlant || hasFreeTarot) && !x2 ? `<span class="pz-dock-badge">!</span>` : '';
+    dockBtn.innerHTML = `🎪 Phố Xu${x2}${dot}`;
+  }
+
+  function injectPlazaDockButton() {
+    if (document.getElementById('pzDockBtn')) return true;
+    const dock = document.getElementById('id-upgrade-dock');
+    if (!dock) return false;
+
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.id = 'pzDockBtn';
+    btn.className = 'id-dock-btn';
+    btn.style.background = '#FFF099';
+    btn.innerHTML = '🎪 Phố Xu';
+    btn.addEventListener('click', () => {
+      playPlazaSfx('tap');
+      openPlaza();
+    });
+    dock.prepend(btn);
+    updatePlazaBadges();
+    return true;
+  }
+
+  /* -------------------------------------------------
+     7. RENDER NỘI DUNG 5 GIAN HÀNG
+     ------------------------------------------------- */
+  function renderPlazaBody() {
+    const coinTop = document.getElementById('pzCoinTop');
+    if (coinTop) coinTop.textContent = String(getCoins());
+
+    document.querySelectorAll('#pzTabs .pz-tab').forEach(b => {
+      b.classList.toggle('active', b.dataset.tab === activeTab);
+    });
+
+    const body = document.getElementById('pzBody');
+    if (!body) return;
+
+    if (activeTab === 'snacks') renderSnacksTab(body);
+    else if (activeTab === 'wheel') renderWheelTab(body);
+    else if (activeTab === 'tarot') renderTarotTab(body);
+    else if (activeTab === 'garden') renderGardenTab(body);
+    else if (activeTab === 'persona') renderPersonaTab(body);
+  }
+
+  /* === TAB 1: QUÁN ĂN VẶT + CẤP THÂN MẬT + KHIÊN GIỮ CHUỖI === */
+  function renderSnacksTab(body) {
+    const pet = getActiveMascotInfo();
+    const bond = getBondInfo();
+
+    body.innerHTML = `
+      <div class="pz-bond-box">
+        <div class="pz-pet-avatar" id="pzPetAvatar">${pet.icon}</div>
+        <div style="flex:1;min-width:0;">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
+            <strong style="font-family:'Mali',sans-serif;font-size:14.5px;">${pet.name} • Thân mật Lv.${bond.lv}</strong>
+            <span class="pz-fav-tag">💕 ${bond.title}</span>
+          </div>
+          <div class="pz-bar-track"><div class="pz-bar-fill" style="width:${bond.cur}%"></div></div>
+          <div style="font-size:11.5px;color:#5E5568;display:flex;justify-content:space-between;">
+            <span>Đã đút ăn: <b>${plaza.snacksFed}</b> lần</span>
+            <span>${bond.lv >= 10 ? 'MAX 💖' : `${bond.cur}/100 tim`}</span>
+          </div>
+          <div id="pzPetReaction" style="font-size:12px;font-weight:700;color:#C2255C;margin-top:4px;">
+            Đút món khoái khẩu của ${pet.name} để nhận x1.5 tim thân mật nha!
+          </div>
+        </div>
+      </div>
+
+      <div style="font-family:'Mali',sans-serif;font-weight:800;font-size:14px;margin-bottom:7px;">
+        🍡 Quán Ăn Vặt Linh Vật (20 – 45 xu)
+      </div>
+      <div class="pz-grid-2" style="margin-bottom:13px;">
+        ${SNACKS.map(s => {
+          const isFav = s.fav === pet.key;
+          return `
+            <div class="pz-card" style="display:flex;flex-direction:column;justify-content:space-between;gap:5px;${isFav ? 'background:#FFF7FA;border-color:#EC2B7A;' : ''}">
+              <div>
+                <div style="display:flex;justify-content:space-between;align-items:center;">
+                  <span style="font-size:26px;">${s.icon}</span>
+                  ${isFav ? '<span class="pz-fav-tag">💖 Gu bé này x1.5</span>' : `<span style="font-size:11px;font-weight:700;color:#666;">+${s.bond} tim</span>`}
+                </div>
+                <div style="font-family:'Mali',sans-serif;font-weight:800;font-size:13px;margin-top:2px;">${s.name}</div>
+                <div style="font-size:11px;color:#666;line-height:1.3;">${s.desc}</div>
+              </div>
+              <button type="button" class="pz-btn ${isFav ? 'hot' : 'pink'}" data-feed="${s.id}" style="width:100%;margin-top:3px;">
+                Mua đút (${s.price} xu)
+              </button>
+            </div>
+          `;
+        }).join('')}
+      </div>
+
+      <div class="pz-card" style="background:linear-gradient(135deg,#EBF5FF,#F0FDF4);display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+        <div style="flex:1;min-width:190px;">
+          <div style="font-family:'Mali',sans-serif;font-weight:800;font-size:14px;">
+            🛡️ Khiên Giữ Chuỗi (Đang trữ: ${plaza.shields}/3)
+          </div>
+          <div style="font-size:11.5px;color:#475569;margin-top:2px;line-height:1.35;">
+            Tự động vỡ đỡ đạn nếu lỡ quên lên lịch 1 ngày, bảo vệ chuỗi 30 ngày khỏi reset!
+            ${plaza.shieldShards > 0 ? `<br><b>✨ Đang có ${plaza.shieldShards}/2 Mảnh Khiên</b> (quay thêm 1 mảnh là ghép miễn phí).` : ''}
+          </div>
+        </div>
+        <button type="button" class="pz-btn blue" id="pzBuyShieldBtn" ${plaza.shields >= 3 ? 'disabled' : ''}>
+          ${plaza.shields >= 3 ? '✓ Đã đầy 3/3' : 'Mua Khiên (120 xu)'}
+        </button>
+      </div>
+    `;
+
+    body.querySelectorAll('[data-feed]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const snack = SNACKS.find(x => x.id === btn.dataset.feed);
+        if (!snack) return;
+        if (getCoins() < snack.price) {
+          toast(`Còn thiếu ${snack.price - getCoins()} xu để mua ${snack.name} rồi!`);
+          return;
+        }
+        const prevLv = getBondInfo().lv;
+        const isFav = snack.fav === pet.key;
+        const gain = isFav ? Math.round(snack.bond * 1.5) : snack.bond;
+
+        addCoins(-snack.price);
+        plaza.bondPoints += gain;
+        plaza.snacksFed += 1;
+        addXp(8);
+        savePlaza();
+
+        playPlazaSfx('munch');
+        const newBond = getBondInfo();
+        renderSnacksTab(body);
+
+        const avatar = document.getElementById('pzPetAvatar');
+        const react = document.getElementById('pzPetReaction');
+        if (avatar) {
+          avatar.classList.add('munching');
+          ['💖', '✨', snack.icon].forEach((em, idx) => {
+            const h = document.createElement('span');
+            h.className = 'pz-heart-pop';
+            h.textContent = em;
+            h.style.left = `${14 + idx * 18}px`;
+            h.style.top = '14px';
+            avatar.appendChild(h);
+            setTimeout(() => h.remove(), 900);
+          });
+        }
+        if (react) {
+          react.textContent = isFav
+            ? `“Áaaa ${snack.name} đúng món tủ!! Ngon xỉu luôn (+${gain} tim 💖)”`
+            : `“Nham nham~ ${snack.name} ngon quá đi mất (+${gain} tim ✨)”`;
+        }
+        if (typeof setMascotSpeech === 'function') {
+          setMascotSpeech(`${pet.name} vừa măm ${snack.icon} ${snack.name} ngon lành (+${gain} tim thân mật)!`);
+        }
+        if (newBond.lv > prevLv) {
+          playPlazaSfx('win');
+          if (typeof spawnDoodleBurst === 'function') spawnDoodleBurst(window.innerWidth / 2, window.innerHeight / 3, true);
+          toast(`💖 THĂNG CẤP THÂN MẬT Lv.${newBond.lv}: ${newBond.title}!`);
+        }
+      });
+    });
+
+    const shieldBtn = body.querySelector('#pzBuyShieldBtn');
+    if (shieldBtn) {
+      shieldBtn.addEventListener('click', () => {
+        if (plaza.shields >= 3) return;
+        if (getCoins() < 120) {
+          toast(`Thiếu ${120 - getCoins()} xu để mua Khiên Giữ Chuỗi nha!`);
+          return;
+        }
+        addCoins(-120);
+        plaza.shields += 1;
+        savePlaza();
+        playPlazaSfx('win');
+        toast(`🛡️ Đã trang bị thêm 1 Khiên Giữ Chuỗi! (${plaza.shields}/3)`);
+        renderSnacksTab(body);
+      });
+    }
+  }
+
+  /* === TAB 2: VÒNG QUAY HÔM NAY (30 XU/LƯỢT) === */
+  function buildWheelSvg() {
+    const n = WHEEL_PRIZES.length;
+    const step = 360 / n;
+    let slices = '';
+    for (let i = 0; i < n; i++) {
+      const startDeg = i * step - 90;
+      const endDeg = startDeg + step;
+      const r = 120;
+      const x1 = 124 + r * Math.cos((startDeg * Math.PI) / 180);
+      const y1 = 124 + r * Math.sin((startDeg * Math.PI) / 180);
+      const x2 = 124 + r * Math.cos((endDeg * Math.PI) / 180);
+      const y2 = 124 + r * Math.sin((endDeg * Math.PI) / 180);
+      const midDeg = startDeg + step / 2;
+      const tx = 124 + 78 * Math.cos((midDeg * Math.PI) / 180);
+      const ty = 124 + 78 * Math.sin((midDeg * Math.PI) / 180);
+
+      slices += `
+        <path d="M124,124 L${x1.toFixed(1)},${y1.toFixed(1)} A${r},${r} 0 0,1 ${x2.toFixed(1)},${y2.toFixed(1)} Z"
+              fill="${WHEEL_PRIZES[i].color}" stroke="#2D2A32" stroke-width="2"/>
+        <text x="${tx.toFixed(1)}" y="${ty.toFixed(1)}" text-anchor="middle" dominant-baseline="middle"
+              transform="rotate(${(midDeg + 90).toFixed(1)} ${tx.toFixed(1)} ${ty.toFixed(1)})"
+              font-family="Mali, sans-serif" font-weight="800" font-size="11.5" fill="#2D2A32">
+          ${WHEEL_PRIZES[i].label}
+        </text>
+      `;
+    }
+    return `<svg viewBox="0 0 248 248" width="248" height="248">${slices}</svg>`;
+  }
+
+  function renderWheelTab(body) {
+    body.innerHTML = `
+      <div style="text-align:center;">
+        <div class="pz-buff-strip">
+          <span class="pz-buff-pill">⚡ Buff x2 Xu: ${plaza.doubleCoinCharges} kèo</span>
+          <span class="pz-buff-pill" style="background:#CBE4FF;">🛡️ Mảnh Khiên: ${plaza.shieldShards}/2</span>
+          <span class="pz-buff-pill" style="background:#E2D4FF;">✨ Phân Ánh Trăng: ${plaza.freeFertilizers}</span>
+        </div>
+
+        <div class="pz-wheel-stage">
+          <div class="pz-wheel-pin"></div>
+          <div class="pz-wheel-rotator" id="pzWheelRotor" style="transform:rotate(${wheelRotation}deg);">
+            ${buildWheelSvg()}
+          </div>
+          <div class="pz-wheel-center">🍀</div>
+        </div>
+
+        <button type="button" class="pz-btn hot" id="pzSpinBtn" style="font-size:15px;padding:9px 22px;">
+          🎰 Quay Thử Vận May (30 xu)
+        </button>
+
+        <div id="pzWheelResult" class="pz-card" style="margin-top:11px;min-height:46px;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:13px;background:#FFF9EB;">
+          Bấm quay để săn Buff x2 Xu, Nổ hũ +80 xu hoặc Mảnh Khiên giữ chuỗi nha!
+        </div>
+      </div>
+    `;
+
+    const spinBtn = body.querySelector('#pzSpinBtn');
+    const rotor = body.querySelector('#pzWheelRotor');
+    const resBox = body.querySelector('#pzWheelResult');
+
+    spinBtn.addEventListener('click', () => {
+      if (isWheelSpinning) return;
+      if (getCoins() < 30) {
+        toast('Còn thiếu xu rồi, chạy thêm plan rồi quay tiếp nha!');
+        return;
+      }
+
+      isWheelSpinning = true;
+      spinBtn.disabled = true;
+      addCoins(-30);
+      resBox.textContent = 'Đang quay vù vù... Chờ tín hiệu vũ trụ nha ✨';
+
+      const idx = Math.floor(Math.random() * WHEEL_PRIZES.length);
+      const step = 360 / WHEEL_PRIZES.length;
+      // Ô idx nằm giữa góc (idx * step + step/2) tính từ đỉnh 12h theo chiều kim đồng hồ
+      const targetCenter = idx * step + step / 2;
+      const desiredMod = (360 - targetCenter + (Math.random() - 0.5) * 18 + 360) % 360;
+      const currentMod = ((wheelRotation % 360) + 360) % 360;
+      const delta = (desiredMod - currentMod + 360) % 360;
+      wheelRotation += 360 * 5 + delta;
+
+      rotor.style.transform = `rotate(${wheelRotation}deg)`;
+
+      // Âm thanh tạch tạch chậm dần
+      let tickCount = 0;
+      const tickTimer = setInterval(() => {
+        tickCount++;
+        playPlazaSfx('tick');
+        if (tickCount >= 18) clearInterval(tickTimer);
+      }, 185);
+
+      setTimeout(() => {
+        clearInterval(tickTimer);
+        isWheelSpinning = false;
+        const prize = WHEEL_PRIZES[idx];
+        let extraMsg = '';
+
+        if (prize.id === 'x2') {
+          plaza.doubleCoinCharges += 1;
+        } else if (prize.id === 'jackpot') {
+          addCoins(80);
+        } else if (prize.id === 'snack') {
+          plaza.bondPoints += 18;
+          plaza.snacksFed += 1;
+        } else if (prize.id === 'shard') {
+          plaza.shieldShards += 1;
+          if (plaza.shieldShards >= 2) {
+            plaza.shieldShards -= 2;
+            if (plaza.shields < 3) {
+              plaza.shields += 1;
+              extraMsg = ' 🎉 Đủ 2 mảnh -> Tự ghép thành +1 Khiên Giữ Chuỗi!';
+            } else {
+              addCoins(60);
+              extraMsg = ' (Khiên đã đầy 3/3 nên quy đổi thành +60 xu!)';
+            }
+          }
+        } else if (prize.id === 'fert') {
+          plaza.freeFertilizers += 1;
+        } else if (prize.id === 'refund') {
+          addCoins(35);
+        } else if (prize.id === 'xp') {
+          addXp(40);
+        } else if (prize.id === 'prophecy') {
+          addCoins(15);
+          const line = SILLY_PROPHECIES[Math.floor(Math.random() * SILLY_PROPHECIES.length)];
+          extraMsg = `<div style="margin-top:5px;color:#C2255C;font-style:italic;">“${esc(line)}”</div>`;
+        }
+
+        savePlaza();
+        playPlazaSfx('win');
+        if (typeof spawnDoodleBurst === 'function') spawnDoodleBurst(window.innerWidth / 2, window.innerHeight / 3, prize.id === 'jackpot');
+
+        renderWheelTab(body);
+        const newRes = body.querySelector('#pzWheelResult');
+        if (newRes) newRes.innerHTML = `<div>🎉 ${prize.full}${extraMsg}</div>`;
+      }, 4300);
+    });
+  }
+
+  /* === TAB 3: QUẦY BÓI TAROT & ALBUM 22 LÁ ẨN CHÍNH === */
+  function drawTarotCards(count) {
+    const copy = [...MAJOR_ARCANA];
+    const picked = [];
+    const positions = count === 3 ? ['Quá khứ', 'Hiện tại', 'Lời khuyên'] : ['Thông điệp hôm nay'];
+
+    for (let i = 0; i < count; i++) {
+      const rIdx = Math.floor(Math.random() * copy.length);
+      const card = copy.splice(rIdx, 1)[0];
+      const reversed = Math.random() < 0.28;
+      const isNew = !plaza.tarotUnlocked.includes(card.id);
+      if (isNew) plaza.tarotUnlocked.push(card.id);
+      plaza.tarotCounts[card.id] = (plaza.tarotCounts[card.id] || 0) + 1;
+      picked.push({ id: card.id, reversed, isNew, pos: positions[i] });
+    }
+
+    plaza.lastReading = { date: getTodayStr(), count, cards: picked };
+    savePlaza();
+    return picked;
+  }
+
+  function renderTarotTab(body) {
+    const freeLeft = plaza.lastFreeTarotDate !== getTodayStr();
+    const unlockedCount = plaza.tarotUnlocked.length;
+
+    body.innerHTML = `
+      <div class="pz-tarot-table">
+        <div class="pz-tarot-subtabs">
+          <button type="button" class="${tarotSubTab === 'draw' ? 'active' : ''}" data-tsub="draw">🌙 Rút Quẻ Hôm Nay</button>
+          <button type="button" class="${tarotSubTab === 'album' ? 'active' : ''}" data-tsub="album">📖 Album 22 Lá (${unlockedCount}/22)</button>
+        </div>
+        <div id="pzTarotInner"></div>
+      </div>
+    `;
+
+    body.querySelectorAll('[data-tsub]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        tarotSubTab = btn.dataset.tsub;
+        inspectedArcanaId = null;
+        playPlazaSfx('tap');
+        renderTarotTab(body);
+      });
+    });
+
+    const inner = body.querySelector('#pzTarotInner');
+
+    if (tarotSubTab === 'draw') {
+      const reading = plaza.lastReading;
+      inner.innerHTML = `
+        <div style="text-align:center;">
+          <div style="font-size:12px;color:#C7D6E8;margin-bottom:10px;line-height:1.4;">
+            Hít sâu một hơi, nghĩ về điều bạn muốn hỏi hôm nay rồi chọn kiểu trải bài (tự lưu vào Album 22 Lá Ẩn Chính):
+          </div>
+          <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-bottom:10px;">
+            <button type="button" class="pz-btn gold" id="pzTarotDraw1">
+              ${freeLeft ? '✨ Rút 1 Lá (Miễn phí hôm nay)' : '🔮 Rút thêm 1 Lá (25 xu)'}
+            </button>
+            <button type="button" class="pz-btn" id="pzTarotDraw3" style="background:#1F3459;color:#F6EFE0;border-color:#E5C169;">
+              🌙 Trải 3 Lá Sâu (40 xu)
+            </button>
+          </div>
+          <div id="pzTarotSpreadArea"></div>
+        </div>
+      `;
+
+      const area = inner.querySelector('#pzTarotSpreadArea');
+
+      const renderSpread = (cards, animateFlip = false) => {
+        if (!cards || cards.length === 0) {
+          area.innerHTML = `
+            <div style="padding:20px 10px;border:1.5px dashed rgba(229,193,105,0.45);border-radius:14px;color:#B4C7DC;font-size:12.5px;">
+              ✦ Bàn trải bài đang chờ lá đầu tiên của bạn ✦
+            </div>`;
+          return;
+        }
+
+        area.innerHTML = `
+          <div class="pz-tarot-spread">
+            ${cards.map((entry, idx) => {
+              const card = MAJOR_ARCANA[entry.id];
+              return `
+                <div class="pz-tcard-wrap ${animateFlip ? '' : 'flipped'}" data-cidx="${idx}">
+                  <div class="pz-tcard-inner">
+                    <div class="pz-tcard-back">
+                      <div style="font-size:24px;">🌙</div>
+                      <div style="font-size:10px;letter-spacing:1.2px;margin-top:4px;">INKDAY TAROT</div>
+                    </div>
+                    <div class="pz-tcard-face ${entry.reversed ? 'reversed' : ''}">
+                      <div style="font-size:10px;color:#E5C169;font-weight:800;">${entry.pos}</div>
+                      <div style="font-size:11px;opacity:0.85;margin-top:1px;">${card.num}</div>
+                      <div class="pz-tcard-sym">${card.sym}</div>
+                      <div style="font-family:'Mali',sans-serif;font-size:11.5px;font-weight:800;line-height:1.2;">${card.vi}</div>
+                      <div style="font-size:9.5px;color:#A9BDD3;">${card.en}</div>
+                      <div style="font-size:9.5px;margin-top:3px;color:${entry.reversed ? '#FDA4AF' : '#86EFAC'};font-weight:700;">
+                        ${entry.reversed ? '↓ Ngược' : '↑ Xuôi'} ${entry.isNew ? '• MỚI!' : ''}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+
+          <div style="text-align:left;display:flex;flex-direction:column;gap:8px;">
+            ${cards.map(entry => {
+              const card = MAJOR_ARCANA[entry.id];
+              return `
+                <div style="background:rgba(255,255,255,0.06);border:1.5px solid rgba(229,193,105,0.5);border-radius:12px;padding:9px 11px;font-size:12.5px;line-height:1.45;">
+                  <div style="color:#F5E1A4;font-weight:800;margin-bottom:2px;">
+                    ${card.sym} ${entry.pos}: ${card.num}. ${card.vi} (${entry.reversed ? 'Lá Ngược' : 'Lá Xuôi'}) ${entry.isNew ? '✨ MỞ ALBUM' : ''}
+                  </div>
+                  <div>${entry.reversed ? card.rev : card.up}</div>
+                  <div style="color:#8FBDB3;font-size:11.5px;margin-top:3px;">💡 Gợi ý hôm nay: ${card.tip}</div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        `;
+
+        if (animateFlip) {
+          setTimeout(() => {
+            area.querySelectorAll('.pz-tcard-wrap').forEach((el, idx) => {
+              setTimeout(() => el.classList.add('flipped'), idx * 240);
+            });
+          }, 90);
+        }
+      };
+
+      renderSpread(reading ? reading.cards : null, false);
+
+      inner.querySelector('#pzTarotDraw1').addEventListener('click', () => {
+        const isFree = plaza.lastFreeTarotDate !== getTodayStr();
+        if (!isFree) {
+          if (getCoins() < 25) {
+            toast(`Cần 25 xu để rút thêm 1 lá (hiện có ${getCoins()} xu)!`);
+            return;
+          }
+          addCoins(-25);
+        } else {
+          plaza.lastFreeTarotDate = getTodayStr();
+        }
+        const drawn = drawTarotCards(1);
+        playPlazaSfx('tarot');
+        renderTarotTab(body);
+        const newArea = body.querySelector('#pzTarotSpreadArea');
+        if (newArea) {
+          newArea.querySelectorAll('.pz-tcard-wrap').forEach(el => el.classList.remove('flipped'));
+          setTimeout(() => newArea.querySelectorAll('.pz-tcard-wrap').forEach(el => el.classList.add('flipped')), 80);
+        }
+        if (drawn[0].isNew) toast(`🔮 Đã mở khóa lá mới: ${MAJOR_ARCANA[drawn[0].id].vi} vào Album!`);
+      });
+
+      inner.querySelector('#pzTarotDraw3').addEventListener('click', () => {
+        if (getCoins() < 40) {
+          toast(`Cần 40 xu để trải bài 3 lá sâu (còn thiếu ${40 - getCoins()} xu)!`);
+          return;
+        }
+        addCoins(-40);
+        const drawn = drawTarotCards(3);
+        playPlazaSfx('tarot');
+        renderTarotTab(body);
+        const newArea = body.querySelector('#pzTarotSpreadArea');
+        if (newArea) {
+          newArea.querySelectorAll('.pz-tcard-wrap').forEach(el => el.classList.remove('flipped'));
+          setTimeout(() => {
+            newArea.querySelectorAll('.pz-tcard-wrap').forEach((el, idx) => {
+              setTimeout(() => el.classList.add('flipped'), idx * 260);
+            });
+          }, 80);
+        }
+        const newCnt = drawn.filter(d => d.isNew).length;
+        if (newCnt > 0) toast(`✨ Trải 3 lá mở khóa thêm ${newCnt} lá mới vào Album!`);
+      });
+      return;
+    }
+
+    // SUB-TAB: ALBUM 22 LÁ ẨN CHÍNH
+    let detailHtml = '';
+    if (inspectedArcanaId !== null) {
+      const c = MAJOR_ARCANA[inspectedArcanaId];
+      const times = plaza.tarotCounts[c.id] || 1;
+      detailHtml = `
+        <div style="background:rgba(229,193,105,0.14);border:1.8px solid #E5C169;border-radius:14px;padding:10px 12px;margin-bottom:11px;font-size:12.5px;line-height:1.45;">
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <strong style="color:#F5E1A4;font-size:14px;">${c.sym} ${c.num}. ${c.vi} (${c.en})</strong>
+            <span style="font-size:11px;color:#8FBDB3;">Đã rút: ${times} lần</span>
+          </div>
+          <div style="margin-top:5px;"><b>↑ Xuôi:</b> ${c.up}</div>
+          <div style="margin-top:3px;"><b>↓ Ngược:</b> ${c.rev}</div>
+          <div style="margin-top:4px;color:#F5E1A4;">💡 ${c.tip}</div>
+        </div>
+      `;
+    }
+
+    inner.innerHTML = `
+      <div style="font-size:12px;color:#C7D6E8;margin-bottom:9px;text-align:center;">
+        Sưu tầm trọn bộ 22 Lá Ẩn Chính bằng cách rút bài mỗi ngày. Bấm vào lá đã mở để đọc lại ý nghĩa!
+      </div>
+      ${detailHtml}
+      <div class="pz-album-grid">
+        ${MAJOR_ARCANA.map(c => {
+          const unlocked = plaza.tarotUnlocked.includes(c.id);
+          return `
+            <div class="pz-album-slot ${unlocked ? 'unlocked' : ''}" data-aid="${c.id}">
+              <div style="font-size:10px;color:#E5C169;font-weight:800;">${c.num}</div>
+              <div style="font-size:22px;margin:2px 0;">${unlocked ? c.sym : '🔒'}</div>
+              <div style="font-size:10.5px;font-weight:700;line-height:1.2;color:${unlocked ? '#F6EFE0' : '#7B8FA8'};">
+                ${unlocked ? c.vi : 'Chưa mở'}
+              </div>
+            </div>
+          `;
+        }).join('')}
+      </div>
+    `;
+
+    inner.querySelectorAll('.pz-album-slot.unlocked').forEach(slot => {
+      slot.addEventListener('click', () => {
+        inspectedArcanaId = Number(slot.dataset.aid);
+        playPlazaSfx('tap');
+        renderTarotTab(body);
+      });
+    });
+  }
+
+  /* === TAB 4: VƯỜN THẢO MỘC MINI (3 CHẬU + 6 HẠT + TƯỚI/BÓN + KỆ HOA) === */
+  function buildPotSvg(pot) {
+    const basePot = `
+      <path d="M22 64 L68 64 L61 88 L29 88 Z" fill="#E09F7D" stroke="#2D2A32" stroke-width="2.4" stroke-linejoin="round"/>
+      <rect x="18" y="57" width="54" height="9" rx="3" fill="#EAAC8B" stroke="#2D2A32" stroke-width="2.4"/>
+      <ellipse cx="45" cy="57" rx="22" ry="4" fill="#6F4E37"/>`;
+
+    if (!pot) {
+      return `<svg viewBox="0 0 90 94" width="76" height="80">${basePot}<text x="45" y="42" text-anchor="middle" font-size="16" opacity="0.45">＋</text></svg>`;
+    }
+
+    const seed = SEEDS.find(s => s.id === pot.seedId) || SEEDS[0];
+    const totalMs = Math.max(1000, pot.readyAt - pot.plantedAt);
+    const pct = Math.min(1, Math.max(0, (Date.now() - pot.plantedAt) / totalMs));
+
+    let plant = '';
+    if (pct < 0.35) {
+      // Hạt mầm mới nhú
+      plant = `
+        <g class="pz-plant-sway">
+          <path d="M45 57 Q45 47 45 43" stroke="#15803D" stroke-width="2.6" stroke-linecap="round"/>
+          <ellipse cx="40" cy="44" rx="5" ry="3" transform="rotate(-25 40 44)" fill="#86EFAC" stroke="#2D2A32" stroke-width="1.6"/>
+          <ellipse cx="50" cy="44" rx="5" ry="3" transform="rotate(25 50 44)" fill="#4ADE80" stroke="#2D2A32" stroke-width="1.6"/>
+        </g>`;
+    } else if (pct < 1) {
+      // Thân cao & nụ hoa
+      plant = `
+        <g class="pz-plant-sway">
+          <path d="M45 57 Q43 42 45 27" stroke="#15803D" stroke-width="3" fill="none" stroke-linecap="round"/>
+          <ellipse cx="36" cy="44" rx="7" ry="4" transform="rotate(-25 36 44)" fill="#4ADE80" stroke="#2D2A32" stroke-width="1.7"/>
+          <ellipse cx="54" cy="41" rx="7" ry="4" transform="rotate(25 54 41)" fill="#4ADE80" stroke="#2D2A32" stroke-width="1.7"/>
+          <circle cx="45" cy="24" r="7" fill="${seed.color}" stroke="#2D2A32" stroke-width="2"/>
+        </g>`;
+    } else {
+      // Nở rộ rực rỡ + lấp lánh
+      plant = `
+        <g class="pz-plant-sway">
+          <path d="M45 57 Q42 40 45 23" stroke="#15803D" stroke-width="3.2" fill="none" stroke-linecap="round"/>
+          <ellipse cx="34" cy="45" rx="8" ry="4.5" transform="rotate(-28 34 45)" fill="#4ADE80" stroke="#2D2A32" stroke-width="1.8"/>
+          <ellipse cx="56" cy="42" rx="8" ry="4.5" transform="rotate(28 56 42)" fill="#4ADE80" stroke="#2D2A32" stroke-width="1.8"/>
+          <circle cx="45" cy="14" r="6.5" fill="${seed.petal}" stroke="#2D2A32" stroke-width="1.8"/>
+          <circle cx="53" cy="20" r="6.5" fill="${seed.petal}" stroke="#2D2A32" stroke-width="1.8"/>
+          <circle cx="50" cy="29" r="6.5" fill="${seed.petal}" stroke="#2D2A32" stroke-width="1.8"/>
+          <circle cx="40" cy="29" r="6.5" fill="${seed.petal}" stroke="#2D2A32" stroke-width="1.8"/>
+          <circle cx="37" cy="20" r="6.5" fill="${seed.petal}" stroke="#2D2A32" stroke-width="1.8"/>
+          <circle cx="45" cy="22" r="5.5" fill="#FEF08A" stroke="#2D2A32" stroke-width="1.8"/>
+          <text x="68" y="18" font-size="13">✨</text>
+          <text x="14" y="24" font-size="11">✨</text>
+        </g>`;
+    }
+
+    return `<svg viewBox="0 0 90 94" width="76" height="80">${plant}${basePot}</svg>`;
+  }
+
+  function formatRemain(ms) {
+    if (ms <= 0) return 'Nở rộ ✨';
+    const sec = Math.ceil(ms / 1000);
+    const m = Math.floor(sec / 60);
+    const s = sec % 60;
+    return m > 0 ? `${m}p ${String(s).padStart(2, '0')}s` : `${s}s`;
+  }
+
+  function renderGardenTab(body) {
+    const emptyIdx = plaza.pots.findIndex(p => p === null);
+    const totalHarvested = Object.values(plaza.harvested).reduce((a, b) => a + b, 0);
+
+    body.innerHTML = `
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;flex-wrap:wrap;gap:6px;">
+        <span style="font-family:'Mali',sans-serif;font-weight:800;font-size:14px;">🌱 3 Chậu Thảo Mộc Của Bạn</span>
+        <span class="pz-fav-tag" style="background:#E2D4FF;">✨ Phân miễn phí: ${plaza.freeFertilizers}</span>
+      </div>
+
+      <div class="pz-grid-3" style="margin-bottom:12px;">
+        ${plaza.pots.map((pot, idx) => {
+          if (!pot) {
+            return `
+              <div class="pz-pot-card">
+                ${buildPotSvg(null)}
+                <div style="font-size:11.5px;font-weight:700;color:#666;">Chậu ${idx + 1} trống</div>
+                <div style="font-size:10.5px;color:#888;">Chọn hạt bên dưới</div>
+              </div>`;
+          }
+          const seed = SEEDS.find(s => s.id === pot.seedId) || SEEDS[0];
+          const remain = pot.readyAt - Date.now();
+          const ready = remain <= 0;
+          return `
+            <div class="pz-pot-card ${ready ? 'ready' : ''}">
+              ${buildPotSvg(pot)}
+              <div style="font-family:'Mali',sans-serif;font-size:12px;font-weight:800;">${seed.icon} ${seed.name}</div>
+              <div style="font-size:11px;font-weight:700;color:${ready ? '#15803D' : '#666'};">${formatRemain(remain)}</div>
+              ${ready
+                ? `<button type="button" class="pz-btn hot" data-harvest="${idx}" style="width:100%;padding:5px 4px;font-size:11px;">✨ Thu hoạch</button>`
+                : `<div style="display:flex;gap:4px;width:100%;">
+                     <button type="button" class="pz-btn blue" data-water="${idx}" title="Tưới nước giảm 50% thời gian (10 xu)" style="flex:1;padding:4px 2px;font-size:10.5px;">💧10</button>
+                     <button type="button" class="pz-btn gold" data-fert="${idx}" title="Bón phân ánh trăng nở ngay!" style="flex:1;padding:4px 2px;font-size:10.5px;">${plaza.freeFertilizers > 0 ? '✨Free' : '✨25'}</button>
+                   </div>`
+              }
+            </div>`;
+        }).join('')}
+      </div>
+
+      <div style="font-family:'Mali',sans-serif;font-weight:800;font-size:13.5px;margin-bottom:7px;">
+        🛍️ Cửa Hàng Hạt Giống (${emptyIdx === -1 ? '3 chậu đang đầy' : `Sẽ gieo vào Chậu ${emptyIdx + 1}`})
+      </div>
+      <div class="pz-grid-3" style="margin-bottom:12px;">
+        ${SEEDS.map(s => `
+          <div class="pz-card" style="padding:8px 6px;text-align:center;">
+            <div style="font-size:24px;">${s.icon}</div>
+            <div style="font-family:'Mali',sans-serif;font-weight:800;font-size:11.5px;">${s.name}</div>
+            <div style="font-size:10px;color:#666;margin:2px 0 5px;">⏱️ ${s.mins}p • +${s.bond} tim</div>
+            <button type="button" class="pz-btn mint" data-plant="${s.id}" ${emptyIdx === -1 ? 'disabled' : ''} style="width:100%;padding:4px 4px;font-size:11px;">
+              Gieo (${s.price} xu)
+            </button>
+          </div>
+        `).join('')}
+      </div>
+
+      <div class="pz-card" style="background:#FFF9F0;font-size:12px;">
+        <div style="font-family:'Mali',sans-serif;font-weight:800;margin-bottom:4px;">
+          🧺 Kệ Hoa Đã Thu Hoạch (${totalHarvested} đóa${plaza.goldenHarvests > 0 ? ` • 🌟 ${plaza.goldenHarvests} Hoa Vàng đột biến` : ''})
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;color:#555;">
+          ${totalHarvested === 0
+            ? 'Chưa thu hoạch đóa nào — gieo hạt rồi chăm tưới nước nha!'
+            : SEEDS.filter(s => (plaza.harvested[s.id] || 0) > 0).map(s => `<span>${s.icon} ${s.name}: <b>×${plaza.harvested[s.id]}</b></span>`).join('')
+          }
+        </div>
+      </div>
+    `;
+
+    body.querySelectorAll('[data-plant]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const slot = plaza.pots.findIndex(p => p === null);
+        if (slot === -1) return;
+        const seed = SEEDS.find(s => s.id === btn.dataset.plant);
+        if (!seed) return;
+        if (getCoins() < seed.price) {
+          toast(`Còn thiếu ${seed.price - getCoins()} xu để mua hạt ${seed.name}!`);
+          return;
+        }
+        addCoins(-seed.price);
+        const now = Date.now();
+        plaza.pots[slot] = { seedId: seed.id, plantedAt: now, readyAt: now + seed.mins * 60 * 1000 };
+        savePlaza();
+        playPlazaSfx('water');
+        toast(`🌱 Đã gieo ${seed.icon} ${seed.name} vào Chậu ${slot + 1}!`);
+        renderGardenTab(body);
+      });
+    });
+
+    body.querySelectorAll('[data-water]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const idx = Number(btn.dataset.water);
+        const pot = plaza.pots[idx];
+        if (!pot) return;
+        if (getCoins() < 10) {
+          toast('Cần 10 xu để tưới nước mát nha!');
+          return;
+        }
+        addCoins(-10);
+        const remain = Math.max(0, pot.readyAt - Date.now());
+        pot.readyAt = Date.now() + Math.floor(remain * 0.5);
+        savePlaza();
+        playPlazaSfx('water');
+        toast('💧 Đã tưới nước mát — giảm ngay 50% thời gian chờ!');
+        renderGardenTab(body);
+      });
+    });
+
+    body.querySelectorAll('[data-fert]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const idx = Number(btn.dataset.fert);
+        const pot = plaza.pots[idx];
+        if (!pot) return;
+        if (plaza.freeFertilizers > 0) {
+          plaza.freeFertilizers -= 1;
+        } else {
+          if (getCoins() < 25) {
+            toast('Cần 25 xu cho Phân Ánh Trăng nở tức thì!');
+            return;
+          }
+          addCoins(-25);
+        }
+        pot.readyAt = Date.now();
+        savePlaza();
+        playPlazaSfx('tarot');
+        toast('✨ Phân Ánh Trăng phát sáng — Hoa nở rộ tức thì!');
+        renderGardenTab(body);
+      });
+    });
+
+    body.querySelectorAll('[data-harvest]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const idx = Number(btn.dataset.harvest);
+        const pot = plaza.pots[idx];
+        if (!pot) return;
+        const seed = SEEDS.find(s => s.id === pot.seedId) || SEEDS[0];
+        const isGolden = Math.random() < 0.18;
+
+        plaza.pots[idx] = null;
+        plaza.harvested[seed.id] = (plaza.harvested[seed.id] || 0) + 1;
+        plaza.bondPoints += seed.bond;
+        addXp(seed.xp);
+
+        if (isGolden) {
+          plaza.goldenHarvests += 1;
+          addCoins(40);
+          toast(`🌟 ĐỘT BIẾN HOA VÀNG ${seed.icon}! +40 xu, +${seed.bond} tim & +${seed.xp} XP!`);
+        } else {
+          toast(`🧺 Thu hoạch ${seed.icon} ${seed.name} (+${seed.bond} tim, +${seed.xp} XP)!`);
+        }
+
+        savePlaza();
+        playPlazaSfx('win');
+        if (typeof spawnDoodleBurst === 'function') spawnDoodleBurst(window.innerWidth / 2, window.innerHeight / 3, isGolden);
+        renderGardenTab(body);
+      });
+    });
+  }
+
+  function startGardenTimer() {
+    stopGardenTimer();
+    gardenTickId = setInterval(() => {
+      if (activeTab === 'garden' && document.getElementById('pzBackdrop')?.classList.contains('open')) {
+        const body = document.getElementById('pzBody');
+        if (body && plaza.pots.some(p => p && p.readyAt > Date.now() - 1500)) {
+          renderGardenTab(body);
+        }
+      }
+      updatePlazaBadges();
+    }, 1000);
+  }
+
+  function stopGardenTimer() {
+    if (gardenTickId) {
+      clearInterval(gardenTickId);
+      gardenTickId = null;
+    }
+  }
+
+  /* === TAB 5: MỞ KHÓA GÓI TÍNH CÁCH LINH VẬT === */
+  function renderPersonaTab(body) {
+    const curPersona = (typeof state !== 'undefined' && state && state.persona) || 'soft';
+
+    body.innerHTML = `
+      <div style="font-size:12.5px;color:#555;margin-bottom:10px;line-height:1.45;">
+        Mở khóa thêm tính cách mới để đổi gió mỗi ngày! Sau khi mua, bạn có thể bấm nút <b>Tính cách</b> ngay cạnh Bé Thỏ ở màn hình chính để xoay vòng nhanh.
+      </div>
+      <div style="display:flex;flex-direction:column;gap:9px;">
+        ${PERSONA_PACKS.map(p => {
+          const owned = plaza.unlockedPersonas.includes(p.id);
+          const active = curPersona === p.id;
+          const sample = (typeof DIALOGUES !== 'undefined' && DIALOGUES[p.id]?.greet?.[0]) || '';
+          return `
+            <div class="pz-card" style="display:flex;align-items:center;justify-content:space-between;gap:10px;${active ? 'background:#FFF4D6;border-color:#EC2B7A;' : ''}">
+              <div style="flex:1;min-width:0;">
+                <div style="font-family:'Mali',sans-serif;font-weight:800;font-size:14px;">
+                  ${p.icon} ${p.name} ${active ? '<span class="pz-fav-tag" style="background:#D8F3DC;">✓ Đang bật</span>' : ''}
+                </div>
+                <div style="font-size:11.5px;color:#555;margin-top:2px;">${p.desc}</div>
+                ${sample ? `<div style="font-size:11px;color:#8E44AD;font-style:italic;margin-top:3px;">“${esc(sample)}”</div>` : ''}
+              </div>
+              <button type="button" class="pz-btn ${active ? 'mint' : (owned ? 'pink' : 'hot')}" data-persona="${p.id}" style="white-space:nowrap;">
+                ${active ? 'Đang dùng' : (owned ? 'Bật ngay' : `Mở (${p.price} xu)`)}
+              </button>
+            </div>
+          `;
+        }).join('')}
+      </div>
+    `;
+
+    body.querySelectorAll('[data-persona]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const pack = PERSONA_PACKS.find(p => p.id === btn.dataset.persona);
+        if (!pack || typeof state === 'undefined') return;
+        const owned = plaza.unlockedPersonas.includes(pack.id);
+
+        if (!owned) {
+          if (getCoins() < pack.price) {
+            toast(`Còn thiếu ${pack.price - getCoins()} xu để mở gói ${pack.name}!`);
+            return;
+          }
+          addCoins(-pack.price);
+          plaza.unlockedPersonas.push(pack.id);
+          savePlaza();
+          playPlazaSfx('win');
+          if (typeof spawnDoodleBurst === 'function') spawnDoodleBurst(window.innerWidth / 2, window.innerHeight / 3, true);
+          toast(`🎉 Đã mở khóa tính cách ${pack.icon} ${pack.name}!`);
+        } else {
+          playPlazaSfx('tap');
+        }
+
+        state.persona = pack.id;
+        if (typeof saveState === 'function') saveState();
+        if (typeof window.renderStatsAndTheme === 'function') window.renderStatsAndTheme();
+        if (typeof DIALOGUES !== 'undefined' && DIALOGUES[pack.id] && typeof setMascotSpeech === 'function') {
+          const list = DIALOGUES[pack.id].greet;
+          setMascotSpeech(list[Math.floor(Math.random() * list.length)]);
+        }
+        renderPersonaTab(body);
+      });
+    });
+  }
+
+  /* -------------------------------------------------
+     8. KHỞI CHẠY TOÀN BỘ PHỐ XU
+     ------------------------------------------------- */
+  function bootPlaza() {
+    injectStyles();
+    installPersonaSystem();
+    installDoubleCoinHook();
+    autoCheckStreakShield();
+
+    // Đợi #id-upgrade-dock sẵn sàng (do inkday-upgrade.js tạo) rồi gắn nút 🎪 Phố Xu vào đầu thanh
+    if (!injectPlazaDockButton()) {
+      let tries = 0;
+      const waitDock = setInterval(() => {
+        tries++;
+        if (injectPlazaDockButton() || tries > 20) clearInterval(waitDock);
+      }, 200);
+    }
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', bootPlaza);
+  } else {
+    bootPlaza();
+  }
+})();
