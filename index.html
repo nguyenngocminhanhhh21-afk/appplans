@@ -3366,13 +3366,22 @@
     setMascotSpeech(pickRandom((DIALOGUES[state.persona] || DIALOGUES.soft).greet), false);
   </script>
 
-<script src="mascots-addon.js?v=4"></script>
+<!-- 1. Linh vật, Tủ Đồ & Kho Nền -->
+  <script src="mascots-addon.js?v=4"></script>
+  <script src="kho-do.js?v=3"></script>
+
+  <!-- 2. Bố cục Desktop & hiệu ứng lấp lánh -->
   <script src="desktop-sparkle-addon.js"></script>
+
+  <!-- 3. Các tính năng chính & Phố Xu (tạo dàn nút nổi) -->
   <script src="inkday-upgrade.js?v=6"></script>
   <script src="inkday-fun-addon.js"></script>
   <script src="inkday-plaza-addon.js?v=6"></script>
-  <script src="kho-do.js?v=3"></script>
+
+  <!-- 4. Gom gọn khay tiện ích & Thanh đếm ngược -->
+  <script src="ui-tidy-addon.js?v=5"></script>
+
+  <!-- 5. Đồng bộ Cloud (module tự động chạy sau cùng) -->
   <script type="module" src="inkday-sync-addon.js?v=2"></script>
-  <script src="ui-tidy-addon.js?v=4"></script>
 </body>
 </html>
