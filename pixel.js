@@ -1,5 +1,5 @@
 /* ============================================================================
-   INKDAY PIXEL ENGINE v1.1 (pixel.js — Đủ 12 Hoa Nhà Kính)
+   INKDAY PIXEL ENGINE v1.2 (pixel.js — Đủ 12 Hoa + Fix Chuẩn Lịch & UI Mobile)
    Chuyển đổi mượt mà giữa 3 chế độ hiển thị:
      1. ✏️ Nét vẽ gốc (sketch)      — Giữ nguyên 100% giao diện vẽ tay InkDay
      2. 👾 Pixel 100% Tủ Đồ (auto)  — Hướng 1: Ép pixel toàn bộ SVG (100% đồ mặc + hoa)
@@ -647,6 +647,102 @@
         background: #FFF0F6;
         border: 1.8px dashed #221A26;
         padding: 7px 9px;
+      }
+
+      /* ==============================================================
+         FIX CHUẨN LỊCH TRÊN ĐIỆN THOẠI (KHỚP THẲNG CỘT THỨ & NGÀY Ở MỌI CHẾ ĐỘ)
+         ============================================================== */
+      .calendar-card {
+        overflow-x: hidden !important;
+        box-sizing: border-box !important;
+      }
+      .px-cal-weekdays-fixed,
+      .px-cal-days-fixed {
+        display: grid !important;
+        grid-template-columns: repeat(7, minmax(0, 1fr)) !important;
+        width: 100% !important;
+        max-width: 100% !important;
+        box-sizing: border-box !important;
+        padding-left: 0 !important;
+        padding-right: 0 !important;
+        margin-left: 0 !important;
+        margin-right: 0 !important;
+        column-gap: 3px !important;
+        justify-items: stretch !important;
+        align-items: stretch !important;
+      }
+      .px-cal-weekdays-fixed > *,
+      .px-cal-days-fixed > * {
+        min-width: 0 !important;
+        width: 100% !important;
+        max-width: 100% !important;
+        box-sizing: border-box !important;
+        margin-left: 0 !important;
+        margin-right: 0 !important;
+        text-align: center !important;
+        overflow: hidden !important;
+      }
+      html.px-mode .px-cal-days-fixed > * {
+        border-radius: 0 !important;
+      }
+
+      @media (max-width: 540px) {
+        .calendar-card {
+          padding-left: 10px !important;
+          padding-right: 10px !important;
+        }
+        .px-cal-weekdays-fixed,
+        .px-cal-days-fixed {
+          column-gap: 2px !important;
+          row-gap: 4px !important;
+        }
+        .px-cal-weekdays-fixed > * {
+          padding-left: 0 !important;
+          padding-right: 0 !important;
+          font-size: 12px !important;
+        }
+        .px-cal-days-fixed > * {
+          padding-left: 1px !important;
+          padding-right: 1px !important;
+          min-height: 44px !important;
+        }
+
+        /* Chỉnh lại cỡ chữ Pixel trên màn hình điện thoại cho gọn & không bị tràn nút */
+        html.px-mode .px-cal-weekdays-fixed > * {
+          font-size: 14px !important;
+        }
+        html.px-mode .px-cal-days-fixed > * {
+          font-size: 14px !important;
+        }
+        html.px-mode .pz-tabs {
+          gap: 4px !important;
+        }
+        html.px-mode .pz-tab {
+          font-size: 12.5px !important;
+          padding: 5px 2px !important;
+          line-height: 1.08 !important;
+          letter-spacing: 0 !important;
+        }
+        html.px-mode .pz-btn {
+          font-size: 14px !important;
+          padding: 6px 7px !important;
+        }
+        html.px-mode .bottom-dock .sketch-btn {
+          font-size: 14.5px !important;
+          padding: 7px 6px !important;
+          white-space: nowrap !important;
+        }
+        html.px-mode #inkdayUtilityTray.collapsed {
+          bottom: calc(84px + env(safe-area-inset-bottom)) !important;
+        }
+        html.px-mode #inkdayCountdownBox .cd-head {
+          flex-wrap: wrap !important;
+          gap: 6px !important;
+        }
+        html.px-mode #inkdayCountdownBox .cd-title {
+          font-size: 15px !important;
+          white-space: nowrap !important;
+        }
       }
     `;
     document.head.appendChild(style);
@@ -2015,6 +2111,39 @@
     }
   }
 
+  function fixMobileCalendarGrid() {
+    const card = document.querySelector('.calendar-card');
+    if (!card) return;
+
+    const containers = Array.from(card.querySelectorAll('div, ul, section'));
+    containers.forEach(el => {
+      const kids = Array.from(el.children);
+      if (kids.length === 7) {
+        const joined = kids.map(k => (k.textContent || '').trim()).join('|');
+        if (/T2.*T3.*T4.*T5.*T6.*T7.*CN/i.test(joined) || /CN.*T2.*T3/i.test(joined)) {
+          el.classList.add('px-cal-weekdays-fixed');
+        }
+      } else if (kids.length >= 28 && kids.length <= 42) {
+        const numericCount = kids.filter(k => /^\d{1,2}/.test((k.textContent || '').trim())).length;
+        if (numericCount >= 28) {
+          el.classList.add('px-cal-days-fixed');
+        }
+      }
+    });
+  }
+
+  function installCalendarFixHook() {
+    fixMobileCalendarGrid();
+    if (typeof window.renderAll === 'function' && !window.renderAll._pxCalWrapped) {
+      const origRenderAll = window.renderAll;
+      window.renderAll = function () {
+        origRenderAll.apply(this, arguments);
+        fixMobileCalendarGrid();
+      };
+      window.renderAll._pxCalWrapped = true;
+    }
+  }
+
   function bootPixelEngine() {
     injectPixelFonts();
     injectPixelStyles();
@@ -2023,13 +2152,15 @@
     installClickSparks();
     mountModeButton();
     installMascotHooks();
+    installCalendarFixHook();
     applyPixelClasses();
     refreshMascotVisual();
 
-    // Đảm bảo bắt kịp nếu bình hoa hoặc đồ siêu phẩm load sau vài trăm ms
+    // Đảm bảo bắt kịp nếu bình hoa, lịch hoặc đồ siêu phẩm load sau vài trăm ms
     setTimeout(() => {
       install8BitSoundHook();
       installMascotHooks();
+      installCalendarFixHook();
       mountModeButton();
       if (isPixelActive()) refreshMascotVisual();
     }, 500);
