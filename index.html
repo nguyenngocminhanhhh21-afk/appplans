@@ -3119,7 +3119,7 @@
       playSound('tap');
       saveState();
       renderStatsAndTheme();
-      setMascotSpeech(pickRandom(DIALOGUES[state.persona].greet));
+     setMascotSpeech(pickRandom((DIALOGUES[state.persona] || DIALOGUES.soft).greet), false);
     });
 
     // Bật tắt tiếng
