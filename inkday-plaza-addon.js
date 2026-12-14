@@ -1,18 +1,19 @@
 /* ============================================================================
-   INKDAY PLAZA ADD-ON v1.0 ("PHỐ XU" — TIÊU XU VÔ HẠN & TĂNG ĐỘ CUỐN)
+   INKDAY PLAZA ADD-ON v1.2 ("PHỐ XU" — BẢN SẠCH, MƯỢT & TÍCH HỢP NHÀ KÍNH)
    - Quán Ăn Vặt (20-45 xu) + Cấp Thân Mật + Khiên Giữ Chuỗi (tự cứu chuỗi)
    - Vòng Quay Hôm Nay (30 xu/lượt) + Buff x2 Xu tự nhân khi tick task
    - Quầy Tarot (1 lá Free/ngày, 3 lá 40 xu) + Album đủ 22 Lá Ẩn Chính (3D flip)
-   - Vườn Thảo Mộc Mini (3 chậu, 6 hạt giống, tưới nước/phân bón, kệ hoa)
-   - 3 Gói Tính Cách mới (Quý Tộc, Kiếm Hiệp, Tiên Tri Vũ Trụ) gắn thẳng nút chính
+   - Vườn Thảo Mộc Mini + Nhà Kính SVG + Bình Hoa cạnh linh vật (fix giật 1s)
+   - 3 Gói Tính Cách mới (Quý Tộc, Kiếm Hiệp, Tiên Tri Vũ Trụ)
    ============================================================================ */
 (function () {
   'use strict';
 
   const PLAZA_KEY = 'inkday_plaza_v1';
+  const DISPLAY_FLOWER_KEY = 'inkday_display_flower_v1';
 
   /* -------------------------------------------------
-     1. DỮ LIỆU 5 GIAN HÀNG
+     1. DỮ LIỆU 5 GIAN HÀNG & NHÀ KÍNH
      ------------------------------------------------- */
   const SNACKS = [
     { id: 'carrot', name: 'Cà Rốt Mật Ong', icon: '🥕', price: 20, bond: 12, fav: 'bunny', desc: 'Giòn rụm ngọt thanh, ăn lấy sức chạy kèo.' },
@@ -60,7 +61,120 @@
     { id: 'moonflower', name: 'Hoa Ánh Trăng', icon: '🌙', price: 80, mins: 15, color: '#E5C169', petal: '#FDE68A', bond: 35, xp: 45 }
   ];
 
-  // Đủ trọn bộ 22 Lá Ẩn Chính (Major Arcana)
+  const BOTANICAL_DB = {
+    clover: {
+      id: 'clover',
+      name: 'Cỏ Bốn Lá Pha Lê',
+      latin: 'Trifolium Felix',
+      meaning: 'May mắn nhỏ bé luôn len lỏi vào những ngày bạn kiên trì nhất.',
+      bg: 'linear-gradient(160deg, #DCFCE7, #ECFDF5)',
+      svg: `
+        <path d="M50 78 Q49 58 50 44" stroke="#15803D" stroke-width="3.4" fill="none" stroke-linecap="round"/>
+        <path d="M50 44 C36 28 24 38 34 48 C24 58 36 68 50 52" fill="#4ADE80" stroke="#221A26" stroke-width="2.2" stroke-linejoin="round"/>
+        <path d="M50 44 C64 28 76 38 66 48 C76 58 64 68 50 52" fill="#22C55E" stroke="#221A26" stroke-width="2.2" stroke-linejoin="round"/>
+        <path d="M50 44 C40 24 60 24 50 44 Z" fill="#86EFAC" stroke="#221A26" stroke-width="2.1"/>
+        <circle cx="50" cy="46" r="4" fill="#FEF08A" stroke="#221A26" stroke-width="1.8"/>`
+    },
+    strawberry: {
+      id: 'strawberry',
+      name: 'Dâu Tây Ngọt Mọng',
+      latin: 'Fragaria Dulcis',
+      meaning: 'Ngọt ngào, rực rỡ và nhắc bạn tự thưởng cho công sức của mình.',
+      bg: 'linear-gradient(160deg, #FFE4E6, #FFF1F2)',
+      svg: `
+        <path d="M50 78 Q46 56 38 42 M50 78 Q56 58 65 44" stroke="#15803D" stroke-width="3" fill="none" stroke-linecap="round"/>
+        <path d="M29 45 C29 33 47 33 47 45 C47 57 38 64 38 64 C38 64 29 57 29 45 Z" fill="#FF3B6B" stroke="#221A26" stroke-width="2.2"/>
+        <circle cx="35" cy="44" r="1.2" fill="#FEF08A"/><circle cx="41" cy="46" r="1.2" fill="#FEF08A"/><circle cx="38" cy="53" r="1.2" fill="#FEF08A"/>
+        <path d="M32 36 L38 40 L44 36 L40 31 L38 35 L36 31 Z" fill="#4ADE80" stroke="#221A26" stroke-width="1.6"/>
+        <path d="M57 49 C57 40 71 40 71 49 C71 58 64 64 64 64 C64 64 57 58 57 49 Z" fill="#FB7185" stroke="#221A26" stroke-width="2.1"/>
+        <circle cx="62" cy="49" r="1.1" fill="#FEF08A"/><circle cx="66" cy="53" r="1.1" fill="#FEF08A"/>
+        <g transform="translate(54, 29)">
+          <circle cx="0" cy="-5" r="4" fill="#FFFFFF" stroke="#221A26" stroke-width="1.5"/>
+          <circle cx="5" cy="0" r="4" fill="#FFFFFF" stroke="#221A26" stroke-width="1.5"/>
+          <circle cx="0" cy="5" r="4" fill="#FFFFFF" stroke="#221A26" stroke-width="1.5"/>
+          <circle cx="-5" cy="0" r="4" fill="#FFFFFF" stroke="#221A26" stroke-width="1.5"/>
+          <circle cx="0" cy="0" r="3" fill="#FACC15" stroke="#221A26" stroke-width="1.4"/>
+        </g>`
+    },
+    hydrangea: {
+      id: 'hydrangea',
+      name: 'Cẩm Tú Cầu Mây Trời',
+      latin: 'Hydrangea Coelestis',
+      meaning: 'Sự dịu dàng, lòng biết ơn và những cảm xúc thật lòng.',
+      bg: 'linear-gradient(160deg, #E0F2FE, #EDE9FE)',
+      svg: `
+        <path d="M50 78 Q50 60 50 48" stroke="#15803D" stroke-width="3.6" fill="none" stroke-linecap="round"/>
+        <ellipse cx="34" cy="61" rx="12" ry="6" transform="rotate(-24 34 61)" fill="#4ADE80" stroke="#221A26" stroke-width="2"/>
+        <ellipse cx="66" cy="61" rx="12" ry="6" transform="rotate(24 66 61)" fill="#4ADE80" stroke="#221A26" stroke-width="2"/>
+        <circle cx="38" cy="42" r="9" fill="#93C5FD" stroke="#221A26" stroke-width="1.9"/>
+        <circle cx="62" cy="42" r="9" fill="#C4B5FD" stroke="#221A26" stroke-width="1.9"/>
+        <circle cx="43" cy="29" r="9.5" fill="#A5B4FC" stroke="#221A26" stroke-width="1.9"/>
+        <circle cx="58" cy="29" r="9.5" fill="#F9A8D4" stroke="#221A26" stroke-width="1.9"/>
+        <circle cx="50" cy="44" r="10" fill="#BAE6FD" stroke="#221A26" stroke-width="1.9"/>
+        <circle cx="50" cy="34" r="9" fill="#DDD6FE" stroke="#221A26" stroke-width="1.9"/>
+        <circle cx="50" cy="34" r="2.4" fill="#FEF08A"/>`
+    },
+    sakura: {
+      id: 'sakura',
+      name: 'Cành Hoa Anh Đào',
+      latin: 'Prunus Serrulata',
+      meaning: 'Trân trọng khoảnh khắc hiện tại — mỗi ngày trôi qua đều đáng quý.',
+      bg: 'linear-gradient(160deg, #FCE7F3, #FFF1F2)',
+      svg: `
+        <path d="M46 78 Q48 56 32 34 M47 60 Q62 48 72 34" stroke="#78350F" stroke-width="3.6" fill="none" stroke-linecap="round"/>
+        <g transform="translate(34, 34)">
+          <circle cx="0" cy="-7" r="6" fill="#FBCFE8" stroke="#221A26" stroke-width="1.6"/>
+          <circle cx="7" cy="-2" r="6" fill="#FBCFE8" stroke="#221A26" stroke-width="1.6"/>
+          <circle cx="4" cy="6" r="6" fill="#FBCFE8" stroke="#221A26" stroke-width="1.6"/>
+          <circle cx="-4" cy="6" r="6" fill="#FBCFE8" stroke="#221A26" stroke-width="1.6"/>
+          <circle cx="-7" cy="-2" r="6" fill="#FBCFE8" stroke="#221A26" stroke-width="1.6"/>
+          <circle cx="0" cy="0" r="3.6" fill="#F43F5E"/>
+        </g>
+        <g transform="translate(65, 39) scale(0.88)">
+          <circle cx="0" cy="-7" r="6" fill="#F9A8D4" stroke="#221A26" stroke-width="1.6"/>
+          <circle cx="7" cy="-2" r="6" fill="#F9A8D4" stroke="#221A26" stroke-width="1.6"/>
+          <circle cx="4" cy="6" r="6" fill="#F9A8D4" stroke="#221A26" stroke-width="1.6"/>
+          <circle cx="-4" cy="6" r="6" fill="#F9A8D4" stroke="#221A26" stroke-width="1.6"/>
+          <circle cx="-7" cy="-2" r="6" fill="#F9A8D4" stroke="#221A26" stroke-width="1.6"/>
+          <circle cx="0" cy="0" r="3.6" fill="#FEF08A"/>
+        </g>`
+    },
+    mushroom: {
+      id: 'mushroom',
+      name: 'Nấm Đom Đóm Rừng Đêm',
+      latin: 'Mycena Lumina',
+      meaning: 'Ánh sáng nhỏ dẫn lối êm ru qua những đêm tập trung học bài.',
+      bg: 'linear-gradient(160deg, #1E1B4B, #312E81)',
+      svg: `
+        <path d="M41 78 L44 50 H56 L59 78 Z" fill="#FEF3C7" stroke="#221A26" stroke-width="2.2"/>
+        <path d="M23 52 C23 26 77 26 77 52 Q50 58 23 52 Z" fill="#FB7185" stroke="#221A26" stroke-width="2.3"/>
+        <circle cx="38" cy="40" r="4.2" fill="#FEF08A"/>
+        <circle cx="54" cy="34" r="5" fill="#FEF08A"/>
+        <circle cx="65" cy="44" r="3.4" fill="#FEF08A"/>
+        <path d="M62 78 L64 64 H72 L74 78 Z" fill="#FEF3C7" stroke="#221A26" stroke-width="1.8"/>
+        <path d="M56 66 C56 54 80 54 80 66 Z" fill="#F472B6" stroke="#221A26" stroke-width="1.9"/>`
+    },
+    moonflower: {
+      id: 'moonflower',
+      name: 'Hoa Ánh Trăng Nhũ Vàng',
+      latin: 'Ipomoea Selene',
+      meaning: 'Trực giác sáng rõ và vẻ đẹp nở rộ trong những khoảng lặng sâu.',
+      bg: 'linear-gradient(160deg, #0D172E, #1D2D50)',
+      svg: `
+        <path d="M50 78 Q48 60 50 47" stroke="#8FBDB3" stroke-width="3.2" fill="none" stroke-linecap="round"/>
+        <ellipse cx="36" cy="64" rx="10" ry="4.8" transform="rotate(-24 36 64)" fill="#8FBDB3" stroke="#E5C169" stroke-width="1.6"/>
+        <ellipse cx="64" cy="64" rx="10" ry="4.8" transform="rotate(24 64 64)" fill="#8FBDB3" stroke="#E5C169" stroke-width="1.6"/>
+        <g transform="translate(50, 38)">
+          <ellipse cx="0" cy="-12" rx="7" ry="13" fill="#FFFBEB" stroke="#E5C169" stroke-width="2"/>
+          <ellipse cx="12" cy="-3" rx="7" ry="13" transform="rotate(72 12 -3)" fill="#FEF3C7" stroke="#E5C169" stroke-width="2"/>
+          <ellipse cx="8" cy="11" rx="7" ry="13" transform="rotate(144 8 11)" fill="#FFFBEB" stroke="#E5C169" stroke-width="2"/>
+          <ellipse cx="-8" cy="11" rx="7" ry="13" transform="rotate(-144 -8 11)" fill="#FEF3C7" stroke="#E5C169" stroke-width="2"/>
+          <ellipse cx="-12" cy="-3" rx="7" ry="13" transform="rotate(-72 -12 -3)" fill="#FFFBEB" stroke="#E5C169" stroke-width="2"/>
+          <path d="M-4 -4 A6 6 0 1 0 5 4 A4.5 4.5 0 1 1 -4 -4 Z" fill="#FACC15" stroke="#221A26" stroke-width="1.2"/>
+        </g>`
+    }
+  };
+
   const MAJOR_ARCANA = [
     { id: 0, num: '0', en: 'The Fool', vi: 'Chàng Khờ', sym: '🌅', up: 'Khởi đầu mới mẻ, cứ mạnh dạn bước tới đừng sợ sai.', rev: 'Chậm lại một nhịp để xem kỹ đường đi, tránh vội vàng.', tip: 'Thử bắt đầu việc bạn ngại nhất chỉ trong 5 phút.' },
     { id: 1, num: 'I', en: 'The Magician', vi: 'Ảo Thuật Gia', sym: '🪄', up: 'Bạn đang có đủ công cụ và sự sắc bén để biến ý tưởng thành thật.', rev: 'Năng lượng đang hơi phân tán, đừng ôm quá nhiều việc cùng lúc.', tip: 'Chọn đúng 1 mục tiêu quan trọng nhất hôm nay để dồn lực.' },
@@ -86,7 +200,6 @@
     { id: 21, num: 'XXI', en: 'The World', vi: 'Thế Giới', sym: '🌍', up: 'Trọn vẹn, viên mãn! Một chặng đường tuyệt đẹp sắp về đích rực rỡ.', rev: 'Chỉ còn thiếu một mảnh ghép cuối cùng nữa thôi, hoàn tất nốt nha!', tip: 'Chốt hạ 1 mục tiêu đang gần xong để ăn mừng lớn!' }
   ];
 
-  // 5 Gói Tính Cách (2 gốc miễn phí + 3 gói mở khóa bằng xu)
   const PERSONA_PACKS = [
     { id: 'soft', name: 'Chữa lành', btnLabel: '🌸 Chữa lành', icon: '🌸', price: 0, desc: 'Nhẹ nhàng, cổ vũ từng bước nhỏ.' },
     { id: 'spicy', name: 'Mỏ hỗn', btnLabel: '🌶️ Mỏ hỗn', icon: '🌶️', price: 0, desc: 'Cà khịa cực gắt cho tỉnh ngủ chạy deadline.' },
@@ -168,7 +281,7 @@
   };
 
   /* -------------------------------------------------
-     2. TRẠNG THÁI & LƯU TRỮ (TỰ ĐỒNG BỘ QUA CLOUD SYNC)
+     2. TRẠNG THÁI & LƯU TRỮ
      ------------------------------------------------- */
   function getTodayStr() {
     const d = new Date();
@@ -224,7 +337,7 @@
   }
 
   /* -------------------------------------------------
-     3. TIỆN ÍCH CHUNG: VÍ XU CHUNG, ÂM THANH, ESCAPE
+     3. TIỆN ÍCH CHUNG: VÍ XU, ÂM THANH, ESCAPE
      ------------------------------------------------- */
   function esc(str) {
     return String(str ?? '')
@@ -347,13 +460,13 @@
     if (typeof DIALOGUES !== 'undefined') {
       Object.assign(DIALOGUES, EXTRA_DIALOGUES);
     }
-     if (typeof state !== 'undefined' && state && EXTRA_DIALOGUES[state.persona] && typeof setMascotSpeech === 'function') {
-  const list = EXTRA_DIALOGUES[state.persona].greet;
-  setMascotSpeech(list[Math.floor(Math.random() * list.length)], false);
-}
 
-    // Bọc renderStatsAndTheme để hiện đúng nhãn nút của cả 5 tính cách
-    if (typeof window.renderStatsAndTheme === 'function') {
+    if (typeof state !== 'undefined' && state && EXTRA_DIALOGUES[state.persona] && typeof setMascotSpeech === 'function') {
+      const list = EXTRA_DIALOGUES[state.persona].greet;
+      setMascotSpeech(list[Math.floor(Math.random() * list.length)], false);
+    }
+
+    if (typeof window.renderStatsAndTheme === 'function' && !window.renderStatsAndTheme._pzWrapped) {
       const prevRenderStats = window.renderStatsAndTheme;
       window.renderStatsAndTheme = function () {
         prevRenderStats();
@@ -365,9 +478,9 @@
         const topCoins = document.getElementById('pzCoinTop');
         if (topCoins) topCoins.textContent = String(getCoins());
       };
+      window.renderStatsAndTheme._pzWrapped = true;
     }
 
-    // Thay sự kiện bấm nút #btnPersona để xoay vòng qua tất cả tính cách đã mở khóa
     const oldBtn = document.getElementById('btnPersona');
     if (oldBtn && !oldBtn.dataset.plazaPersonaBound) {
       const freshBtn = oldBtn.cloneNode(true);
@@ -391,7 +504,6 @@
       });
     }
 
-    // Nếu đang dùng 1 trong 3 tính cách mới, Hải Cẩu và Thiên Nga khi bị chọt cũng nói đúng giọng mới
     const stageEl = document.getElementById('bunnyStage');
     if (stageEl && !stageEl.dataset.plazaPersonaPoke) {
       stageEl.dataset.plazaPersonaPoke = '1';
@@ -448,7 +560,6 @@
     const yestKey = fmt(yest);
     const twoAgoKey = fmt(twoAgo);
 
-    // Nếu hôm qua quên lên lịch nhưng hôm kia có -> Khiên tự vỡ đỡ đạn cứu chuỗi!
     if (!state.planLogDates.includes(yestKey) && state.planLogDates.includes(twoAgoKey)) {
       plaza.shields -= 1;
       state.planLogDates.push(yestKey);
@@ -464,7 +575,7 @@
   }
 
   /* -------------------------------------------------
-     5. CSS CHO PHỐ XU (NEO-DOODLE + BÀN TAROT ÉP KIM)
+     5. CSS CHO PHỐ XU, BÀN TAROT & NHÀ KÍNH
      ------------------------------------------------- */
   function injectStyles() {
     if (document.getElementById('pz-styles')) return;
@@ -599,18 +710,9 @@
         padding: 10px;
         box-shadow: 2.5px 2.5px 0 #2D2A32;
       }
-      .pz-grid-2 {
-        display: grid;
-        grid-template-columns: repeat(2, 1fr);
-        gap: 9px;
-      }
-      .pz-grid-3 {
-        display: grid;
-        grid-template-columns: repeat(3, 1fr);
-        gap: 8px;
-      }
+      .pz-grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 9px; }
+      .pz-grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 
-      /* Tab 1: Quán Ăn Vặt & Thân Mật */
       .pz-bond-box {
         background: linear-gradient(135deg, #FFF0F6, #FFFBE0);
         border: 2.2px solid #2D2A32;
@@ -635,9 +737,7 @@
         flex-shrink: 0;
         position: relative;
       }
-      .pz-pet-avatar.munching {
-        animation: pzMunch 0.35s ease-in-out 4;
-      }
+      .pz-pet-avatar.munching { animation: pzMunch 0.35s ease-in-out 4; }
       @keyframes pzMunch {
         0%, 100% { transform: scale(1) rotate(0deg); }
         50% { transform: scale(1.16, 0.88) rotate(-6deg); }
@@ -676,13 +776,7 @@
         padding: 1px 6px;
       }
 
-      /* Tab 2: Vòng Quay May Mắn */
-      .pz-wheel-stage {
-        position: relative;
-        width: 248px;
-        height: 248px;
-        margin: 6px auto 12px;
-      }
+      .pz-wheel-stage { position: relative; width: 248px; height: 248px; margin: 6px auto 12px; }
       .pz-wheel-pin {
         position: absolute;
         top: -10px;
@@ -719,13 +813,7 @@
         z-index: 3;
         box-shadow: 0 2px 0 #2D2A32;
       }
-      .pz-buff-strip {
-        display: flex;
-        gap: 6px;
-        justify-content: center;
-        flex-wrap: wrap;
-        margin-bottom: 10px;
-      }
+      .pz-buff-strip { display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; margin-bottom: 10px; }
       .pz-buff-pill {
         font-size: 11.5px;
         font-weight: 800;
@@ -735,7 +823,6 @@
         background: #FFF099;
       }
 
-      /* Tab 3: Quầy Tarot & Album 22 Lá Nhũ Vàng */
       .pz-tarot-table {
         background: radial-gradient(circle at 50% 18%, #1C2D50 0%, #0D1629 75%, #090F1D 100%);
         color: #F6EFE0;
@@ -744,11 +831,7 @@
         padding: 13px;
         box-shadow: 4px 4px 0 rgba(216, 180, 96, 0.45);
       }
-      .pz-tarot-subtabs {
-        display: flex;
-        gap: 6px;
-        margin-bottom: 12px;
-      }
+      .pz-tarot-subtabs { display: flex; gap: 6px; margin-bottom: 12px; }
       .pz-tarot-subtabs button {
         flex: 1;
         font-family: 'Mali', sans-serif;
@@ -761,23 +844,9 @@
         color: #F6EFE0;
         cursor: pointer;
       }
-      .pz-tarot-subtabs button.active {
-        background: #E5C169;
-        color: #101829;
-      }
-      .pz-tarot-spread {
-        display: flex;
-        justify-content: center;
-        gap: 10px;
-        flex-wrap: wrap;
-        margin: 10px 0 12px;
-      }
-      .pz-tcard-wrap {
-        width: 114px;
-        height: 176px;
-        perspective: 800px;
-        cursor: pointer;
-      }
+      .pz-tarot-subtabs button.active { background: #E5C169; color: #101829; }
+      .pz-tarot-spread { display: flex; justify-content: center; gap: 10px; flex-wrap: wrap; margin: 10px 0 12px; }
+      .pz-tcard-wrap { width: 114px; height: 176px; perspective: 800px; cursor: pointer; }
       .pz-tcard-inner {
         position: relative;
         width: 100%;
@@ -785,9 +854,7 @@
         transition: transform 0.72s cubic-bezier(0.22, 1, 0.36, 1);
         transform-style: preserve-3d;
       }
-      .pz-tcard-wrap.flipped .pz-tcard-inner {
-        transform: rotateY(180deg);
-      }
+      .pz-tcard-wrap.flipped .pz-tcard-inner { transform: rotateY(180deg); }
       .pz-tcard-face, .pz-tcard-back {
         position: absolute;
         inset: 0;
@@ -803,10 +870,7 @@
         text-align: center;
         overflow: hidden;
       }
-      .pz-tcard-back {
-        background: linear-gradient(145deg, #13213D, #0B1221);
-        color: #E5C169;
-      }
+      .pz-tcard-back { background: linear-gradient(145deg, #13213D, #0B1221); color: #E5C169; }
       .pz-tcard-back::before {
         content: "";
         position: absolute;
@@ -826,23 +890,10 @@
         background: linear-gradient(120deg, transparent 25%, rgba(255, 245, 196, 0.22) 50%, transparent 75%);
         pointer-events: none;
       }
-      .pz-tcard-sym {
-        font-size: 36px;
-        line-height: 1.1;
-        margin: 6px 0;
-        transition: transform 0.3s;
-      }
-      .pz-tcard-face.reversed .pz-tcard-sym {
-        transform: rotate(180deg);
-      }
-      .pz-album-grid {
-        display: grid;
-        grid-template-columns: repeat(4, 1fr);
-        gap: 7px;
-      }
-      @media (max-width: 420px) {
-        .pz-album-grid { grid-template-columns: repeat(3, 1fr); }
-      }
+      .pz-tcard-sym { font-size: 36px; line-height: 1.1; margin: 6px 0; transition: transform 0.3s; }
+      .pz-tcard-face.reversed .pz-tcard-sym { transform: rotate(180deg); }
+      .pz-album-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 7px; }
+      @media (max-width: 420px) { .pz-album-grid { grid-template-columns: repeat(3, 1fr); } }
       .pz-album-slot {
         border-radius: 10px;
         border: 1.6px solid rgba(229, 193, 105, 0.65);
@@ -858,7 +909,6 @@
       }
       .pz-album-slot.unlocked:hover { transform: translateY(-2px); }
 
-      /* Tab 4: Vườn Thảo Mộc Mini */
       .pz-pot-card {
         background: linear-gradient(180deg, #F0FDF4 0%, #FFFBEB 100%);
         border: 2px solid #2D2A32;
@@ -875,17 +925,16 @@
         background: linear-gradient(180deg, #FEF9C3 0%, #DCFCE7 100%);
         border-color: #15803D;
       }
-      .pz-plant-sway {
+      .pz-plant-sway, .gh-sway {
         transform-box: fill-box;
         transform-origin: bottom center;
-        animation: pzPlantSway 2.4s ease-in-out infinite;
+        animation: pzPlantSway 2.5s ease-in-out infinite;
       }
       @keyframes pzPlantSway {
-        0%, 100% { transform: rotate(-3deg); }
-        50% { transform: rotate(3.5deg); }
+        0%, 100% { transform: rotate(-2.8deg); }
+        50% { transform: rotate(3deg); }
       }
 
-      /* Huy hiệu Buff x2 nổi nhẹ trên thanh dock */
       .pz-dock-badge {
         background: #EC2B7A;
         color: #FFF;
@@ -895,12 +944,130 @@
         border-radius: 99px;
         margin-left: 2px;
       }
+
+      /* Nhà Kính & Bình Hoa */
+      .gh-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 8px; }
+      .gh-jar { border: 2px solid #2D2A32; border-radius: 15px; padding: 8px 6px; text-align: center; background: #F5F3EE; cursor: pointer; position: relative; transition: transform 0.14s ease; }
+      .gh-jar.unlocked { background: #FFFFFF; box-shadow: 2.5px 2.5px 0 #2D2A32; }
+      .gh-jar.unlocked:hover { transform: translateY(-2px); }
+      .gh-jar.displayed { border-color: #EC2B7A; box-shadow: 2.5px 2.5px 0 #EC2B7A; }
+      .gh-jar-art { width: 66px; height: 70px; margin: 0 auto 3px; border-radius: 12px; display: flex; align-items: center; justify-content: center; }
+      .gh-count { position: absolute; top: 5px; right: 5px; background: #FFF099; color: #2D2A32; border: 1.5px solid #2D2A32; border-radius: 99px; font-size: 10px; font-weight: 800; padding: 0 5px; }
+      .gh-modal-bg { position: fixed; inset: 0; background: rgba(20, 16, 30, 0.62); backdrop-filter: blur(3px); z-index: 10030; display: none; align-items: center; justify-content: center; padding: 16px; color-scheme: light; }
+      .gh-modal-bg.open { display: flex; }
+      .gh-sheet { width: 100%; max-width: 340px; background: #FFFDF7; color: #2D2A32; border: 3px solid #2D2A32; border-radius: 24px; box-shadow: 6px 6px 0 #2D2A32; padding: 18px 16px; text-align: center; font-family: 'Quicksand', 'Be Vietnam Pro', sans-serif; }
+      .gh-stage { width: 158px; height: 168px; margin: 8px auto 10px; border-radius: 22px; border: 2.4px solid #2D2A32; box-shadow: 3px 3px 0 #2D2A32; padding: 10px; }
+      #ghMascotVase { position: absolute; right: -13px; bottom: -7px; width: 44px; height: 48px; z-index: 6; cursor: pointer; filter: drop-shadow(1.5px 2px 0 rgba(34, 26, 38, 0.35)); transition: transform 0.16s ease; }
+      #ghMascotVase:hover { transform: scale(1.14) rotate(4deg); }
     `;
     document.head.appendChild(style);
   }
 
   /* -------------------------------------------------
-     6. TẠO KHUNG MODAL & NÚT VÀO "🎪 PHỐ XU"
+     6. NHÀ KÍNH SVG & BÌNH HOA ĐẶT CẠNH LINH VẬT
+     ------------------------------------------------- */
+  function getVaseSvg(flowerId, isGolden = false) {
+    const f = BOTANICAL_DB[flowerId] || BOTANICAL_DB.clover;
+    return `
+      <svg viewBox="0 0 100 108" fill="none" style="width:100%;height:100%;overflow:visible;">
+        ${isGolden ? `<circle cx="50" cy="48" r="36" fill="#FEF08A" opacity="0.28"/>` : ''}
+        <g class="gh-sway">${f.svg}</g>
+        <path d="M35 72 H65 L69 96 Q50 103 31 96 Z" fill="${isGolden ? 'rgba(254, 240, 138, 0.78)' : 'rgba(224, 242, 254, 0.82)'}" stroke="#221A26" stroke-width="2.4" stroke-linejoin="round"/>
+        <path d="M37 80 H63 L66 94 Q50 99 34 94 Z" fill="rgba(147, 197, 253, 0.45)"/>
+        <rect x="33" y="68" width="34" height="6" rx="3" fill="#FFFFFF" stroke="#221A26" stroke-width="2.2"/>
+        <line x1="39" y1="77" x2="37" y2="91" stroke="#FFFFFF" stroke-width="2.4" stroke-linecap="round" opacity="0.85"/>
+      </svg>`;
+  }
+
+  function getDisplayedFlower() {
+    try { return localStorage.getItem(DISPLAY_FLOWER_KEY) || ''; } catch { return ''; }
+  }
+
+  function setDisplayedFlower(id) {
+    try {
+      if (id) localStorage.setItem(DISPLAY_FLOWER_KEY, id);
+      else localStorage.removeItem(DISPLAY_FLOWER_KEY);
+    } catch {}
+    renderMascotFlowerVase();
+    if (activeTab === 'garden' && document.getElementById('pzBackdrop')?.classList.contains('open')) {
+      const body = document.getElementById('pzBody');
+      if (body) renderGardenTab(body);
+    }
+  }
+
+  function renderMascotFlowerVase() {
+    const stage = document.getElementById('bunnyStage');
+    if (!stage) return;
+    let vase = document.getElementById('ghMascotVase');
+    const fid = getDisplayedFlower();
+    if (!fid || !BOTANICAL_DB[fid]) {
+      if (vase) vase.remove();
+      return;
+    }
+    if (!vase) {
+      vase = document.createElement('div');
+      vase.id = 'ghMascotVase';
+      vase.addEventListener('click', (e) => {
+        e.stopPropagation();
+        openFlowerViewer(getDisplayedFlower());
+      });
+      stage.appendChild(vase);
+    }
+    vase.title = `Bình ${BOTANICAL_DB[fid].name} (Bấm để ngắm)`;
+    vase.innerHTML = getVaseSvg(fid, (plaza.goldenHarvests || 0) > 0);
+  }
+
+  function openFlowerViewer(flowerId) {
+    const f = BOTANICAL_DB[flowerId];
+    if (!f) return;
+    const count = (plaza.harvested && plaza.harvested[flowerId]) || 0;
+    const isDisplayed = getDisplayedFlower() === flowerId;
+
+    let modal = document.getElementById('ghFlowerModal');
+    if (!modal) {
+      modal = document.createElement('div');
+      modal.id = 'ghFlowerModal';
+      modal.className = 'gh-modal-bg';
+      modal.addEventListener('click', (e) => { if (e.target === modal) modal.classList.remove('open'); });
+      document.body.appendChild(modal);
+    }
+
+    modal.innerHTML = `
+      <div class="gh-sheet">
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <span style="font-size:11.5px;font-weight:800;color:#7C3AED;">🏡 NHÀ KÍNH INKDAY</span>
+          <button type="button" id="ghCloseBtn" style="width:28px;height:28px;border-radius:9px;border:2px solid #2D2A32;background:#FFB5C2;font-weight:900;cursor:pointer;">✕</button>
+        </div>
+        <div class="gh-stage" style="background:${f.bg};">${getVaseSvg(flowerId, (plaza.goldenHarvests || 0) > 0)}</div>
+        <h3 style="margin:0;font-family:'Mali',sans-serif;font-size:18px;font-weight:800;">${f.name}</h3>
+        <div style="font-size:11.5px;font-style:italic;color:#6B7280;margin:2px 0 8px;">${f.latin} • Đã thu hoạch ×${count} đóa</div>
+        <p style="font-size:13px;line-height:1.45;background:#FFF7ED;border:1.8px dashed #2D2A32;border-radius:12px;padding:8px 10px;margin:0 0 12px;">
+          “${f.meaning}”
+        </p>
+        <button type="button" id="ghDisplayBtn" class="pz-btn ${isDisplayed ? 'mint' : 'hot'}" style="width:100%;font-size:13.5px;padding:9px;">
+          ${isDisplayed ? '✓ Đang trưng bày cạnh Linh Vật (Bấm để cất)' : '🪴 Đặt bình hoa này cạnh Linh Vật'}
+        </button>
+      </div>
+    `;
+
+    modal.querySelector('#ghCloseBtn').addEventListener('click', () => modal.classList.remove('open'));
+    modal.querySelector('#ghDisplayBtn').addEventListener('click', () => {
+      if (isDisplayed) {
+        setDisplayedFlower('');
+        toast('Đã cất bình hoa về lại Nhà Kính!');
+      } else {
+        setDisplayedFlower(flowerId);
+        playPlazaSfx('tap');
+        toast(`🪴 Đã đặt bình ${f.name} cạnh linh vật trên màn hình chính!`);
+      }
+      openFlowerViewer(flowerId);
+    });
+
+    modal.classList.add('open');
+  }
+
+  /* -------------------------------------------------
+     7. KHUNG MODAL & THANH NỔI 6 NÚT TIỆN ÍCH
      ------------------------------------------------- */
   let activeTab = 'snacks';
   let tarotSubTab = 'draw';
@@ -974,42 +1141,54 @@
     dockBtn.innerHTML = `🎪 Phố Xu${x2}${dot}`;
   }
 
- function injectPlazaDockButton() {
+  function injectPlazaDockButton() {
     const dock = document.getElementById('id-upgrade-dock');
-    const focusBtn = document.getElementById('id-dock-focus-btn');
     if (!dock) return false;
 
-    let btn = document.getElementById('pzDockBtn');
-    if (!btn) {
-      btn = document.createElement('button');
-      btn.type = 'button';
-      btn.id = 'pzDockBtn';
-      btn.className = 'id-dock-btn';
-      btn.style.background = '#FFF099';
-      btn.innerHTML = '🎪 Phố Xu';
-      btn.addEventListener('click', () => {
+    dock.style.setProperty('display', 'flex', 'important');
+    dock.style.setProperty('visibility', 'visible', 'important');
+    dock.style.setProperty('opacity', '1', 'important');
+
+    let pzBtn = document.getElementById('pzDockBtn');
+    if (!pzBtn) {
+      pzBtn = document.createElement('button');
+      pzBtn.type = 'button';
+      pzBtn.id = 'pzDockBtn';
+      pzBtn.className = 'id-dock-btn';
+      pzBtn.style.background = '#FFF099';
+      pzBtn.innerHTML = '🎪 Phố Xu';
+      pzBtn.addEventListener('click', () => {
         playPlazaSfx('tap');
         openPlaza();
       });
     }
-
-    if (focusBtn && focusBtn.parentElement && focusBtn.parentElement !== dock) {
-      if (btn.parentElement !== focusBtn.parentElement) {
-        focusBtn.parentElement.prepend(btn);
-      }
-      if (dock.children.length === 0) {
-        dock.style.display = 'none';
-      }
-    } else if (!btn.parentElement) {
-      dock.prepend(btn);
+    if (pzBtn.parentElement !== dock) {
+      dock.prepend(pzBtn);
     }
+
+    const modalIds = ['modal-gacha', 'modal-boss', 'modal-focus', 'modal-recap', 'modal-sync'];
+    modalIds.forEach(mid => {
+      const btn = document.querySelector(`[data-open="${mid}"]`);
+      if (btn) {
+        const oldBox = btn.parentElement;
+        btn.style.removeProperty('display');
+        if (btn.parentElement !== dock) {
+          dock.appendChild(btn);
+        }
+        if (oldBox && oldBox !== dock && oldBox.children.length === 0) {
+          oldBox.style.display = 'none';
+          const prev = oldBox.previousElementSibling;
+          if (prev && prev.tagName === 'BUTTON') prev.style.display = 'none';
+        }
+      }
+    });
 
     updatePlazaBadges();
     return true;
   }
 
   /* -------------------------------------------------
-     7. RENDER NỘI DUNG 5 GIAN HÀNG
+     8. RENDER NỘI DUNG 5 GIAN HÀNG
      ------------------------------------------------- */
   function renderPlazaBody() {
     const coinTop = document.getElementById('pzCoinTop');
@@ -1238,7 +1417,6 @@
 
       const idx = Math.floor(Math.random() * WHEEL_PRIZES.length);
       const step = 360 / WHEEL_PRIZES.length;
-      // Ô idx nằm giữa góc (idx * step + step/2) tính từ đỉnh 12h theo chiều kim đồng hồ
       const targetCenter = idx * step + step / 2;
       const desiredMod = (360 - targetCenter + (Math.random() - 0.5) * 18 + 360) % 360;
       const currentMod = ((wheelRotation % 360) + 360) % 360;
@@ -1247,7 +1425,6 @@
 
       rotor.style.transform = `rotate(${wheelRotation}deg)`;
 
-      // Âm thanh tạch tạch chậm dần
       let tickCount = 0;
       const tickTimer = setInterval(() => {
         tickCount++;
@@ -1370,7 +1547,7 @@
 
       const area = inner.querySelector('#pzTarotSpreadArea');
 
-      const renderSpread = (cards, animateFlip = false) => {
+      const renderSpread = (cards) => {
         if (!cards || cards.length === 0) {
           area.innerHTML = `
             <div style="padding:20px 10px;border:1.5px dashed rgba(229,193,105,0.45);border-radius:14px;color:#B4C7DC;font-size:12.5px;">
@@ -1384,7 +1561,7 @@
             ${cards.map((entry, idx) => {
               const card = MAJOR_ARCANA[entry.id];
               return `
-                <div class="pz-tcard-wrap ${animateFlip ? '' : 'flipped'}" data-cidx="${idx}">
+                <div class="pz-tcard-wrap flipped" data-cidx="${idx}">
                   <div class="pz-tcard-inner">
                     <div class="pz-tcard-back">
                       <div style="font-size:24px;">🌙</div>
@@ -1421,17 +1598,9 @@
             }).join('')}
           </div>
         `;
-
-        if (animateFlip) {
-          setTimeout(() => {
-            area.querySelectorAll('.pz-tcard-wrap').forEach((el, idx) => {
-              setTimeout(() => el.classList.add('flipped'), idx * 240);
-            });
-          }, 90);
-        }
       };
 
-      renderSpread(reading ? reading.cards : null, false);
+      renderSpread(reading ? reading.cards : null);
 
       inner.querySelector('#pzTarotDraw1').addEventListener('click', () => {
         const isFree = plaza.lastFreeTarotDate !== getTodayStr();
@@ -1479,7 +1648,6 @@
       return;
     }
 
-    // SUB-TAB: ALBUM 22 LÁ ẨN CHÍNH
     let detailHtml = '';
     if (inspectedArcanaId !== null) {
       const c = MAJOR_ARCANA[inspectedArcanaId];
@@ -1527,7 +1695,16 @@
     });
   }
 
-  /* === TAB 4: VƯỜN THẢO MỘC MINI (3 CHẬU + 6 HẠT + TƯỚI/BÓN + KỆ HOA) === */
+  /* === TAB 4: VƯỜN THẢO MỘC MINI + NHÀ KÍNH SVG TRỰC TIẾP === */
+  function getPotStage(pot) {
+    if (!pot) return -1;
+    const remain = pot.readyAt - Date.now();
+    if (remain <= 0) return 2;
+    const totalMs = Math.max(1000, pot.readyAt - pot.plantedAt);
+    const pct = Math.min(1, Math.max(0, (Date.now() - pot.plantedAt) / totalMs));
+    return pct < 0.35 ? 0 : 1;
+  }
+
   function buildPotSvg(pot) {
     const basePot = `
       <path d="M22 64 L68 64 L61 88 L29 88 Z" fill="#E09F7D" stroke="#2D2A32" stroke-width="2.4" stroke-linejoin="round"/>
@@ -1539,20 +1716,17 @@
     }
 
     const seed = SEEDS.find(s => s.id === pot.seedId) || SEEDS[0];
-    const totalMs = Math.max(1000, pot.readyAt - pot.plantedAt);
-    const pct = Math.min(1, Math.max(0, (Date.now() - pot.plantedAt) / totalMs));
-
+    const stage = getPotStage(pot);
     let plant = '';
-    if (pct < 0.35) {
-      // Hạt mầm mới nhú
+
+    if (stage === 0) {
       plant = `
         <g class="pz-plant-sway">
           <path d="M45 57 Q45 47 45 43" stroke="#15803D" stroke-width="2.6" stroke-linecap="round"/>
           <ellipse cx="40" cy="44" rx="5" ry="3" transform="rotate(-25 40 44)" fill="#86EFAC" stroke="#2D2A32" stroke-width="1.6"/>
           <ellipse cx="50" cy="44" rx="5" ry="3" transform="rotate(25 50 44)" fill="#4ADE80" stroke="#2D2A32" stroke-width="1.6"/>
         </g>`;
-    } else if (pct < 1) {
-      // Thân cao & nụ hoa
+    } else if (stage === 1) {
       plant = `
         <g class="pz-plant-sway">
           <path d="M45 57 Q43 42 45 27" stroke="#15803D" stroke-width="3" fill="none" stroke-linecap="round"/>
@@ -1561,7 +1735,6 @@
           <circle cx="45" cy="24" r="7" fill="${seed.color}" stroke="#2D2A32" stroke-width="2"/>
         </g>`;
     } else {
-      // Nở rộ rực rỡ + lấp lánh
       plant = `
         <g class="pz-plant-sway">
           <path d="M45 57 Q42 40 45 23" stroke="#15803D" stroke-width="3.2" fill="none" stroke-linecap="round"/>
@@ -1591,7 +1764,9 @@
 
   function renderGardenTab(body) {
     const emptyIdx = plaza.pots.findIndex(p => p === null);
-    const totalHarvested = Object.values(plaza.harvested).reduce((a, b) => a + b, 0);
+    const harvested = plaza.harvested || {};
+    const totalHarvested = Object.values(harvested).reduce((a, b) => a + b, 0);
+    const curDisp = getDisplayedFlower();
 
     body.innerHTML = `
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;flex-wrap:wrap;gap:6px;">
@@ -1611,12 +1786,13 @@
           }
           const seed = SEEDS.find(s => s.id === pot.seedId) || SEEDS[0];
           const remain = pot.readyAt - Date.now();
-          const ready = remain <= 0;
+          const stage = getPotStage(pot);
+          const ready = stage === 2;
           return `
             <div class="pz-pot-card ${ready ? 'ready' : ''}">
               ${buildPotSvg(pot)}
               <div style="font-family:'Mali',sans-serif;font-size:12px;font-weight:800;">${seed.icon} ${seed.name}</div>
-              <div style="font-size:11px;font-weight:700;color:${ready ? '#15803D' : '#666'};">${formatRemain(remain)}</div>
+              <div data-pot-timer="${idx}" data-stage="${stage}" style="font-size:11px;font-weight:700;color:${ready ? '#15803D' : '#666'};">${formatRemain(remain)}</div>
               ${ready
                 ? `<button type="button" class="pz-btn hot" data-harvest="${idx}" style="width:100%;padding:5px 4px;font-size:11px;">✨ Thu hoạch</button>`
                 : `<div style="display:flex;gap:4px;width:100%;">
@@ -1644,15 +1820,31 @@
         `).join('')}
       </div>
 
-      <div class="pz-card" style="background:#FFF9F0;font-size:12px;">
-        <div style="font-family:'Mali',sans-serif;font-weight:800;margin-bottom:4px;">
-          🧺 Kệ Hoa Đã Thu Hoạch (${totalHarvested} đóa${plaza.goldenHarvests > 0 ? ` • 🌟 ${plaza.goldenHarvests} Hoa Vàng đột biến` : ''})
+      <div class="pz-card" style="background:linear-gradient(180deg, #FFFDF7, #F0FDF4);font-size:12px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
+          <strong style="font-family:'Mali',sans-serif;font-size:13.5px;">
+            🏡 Nhà Kính & Kệ Hoa (${totalHarvested} đóa${plaza.goldenHarvests > 0 ? ` • 🌟 ${plaza.goldenHarvests} Đột biến` : ''})
+          </strong>
+          <span style="font-size:11px;color:#15803D;font-weight:700;">Bấm vào hoa để ngắm & đặt cạnh linh vật!</span>
         </div>
-        <div style="display:flex;gap:8px;flex-wrap:wrap;color:#555;">
-          ${totalHarvested === 0
-            ? 'Chưa thu hoạch đóa nào — gieo hạt rồi chăm tưới nước nha!'
-            : SEEDS.filter(s => (plaza.harvested[s.id] || 0) > 0).map(s => `<span>${s.icon} ${s.name}: <b>×${plaza.harvested[s.id]}</b></span>`).join('')
-          }
+        <div class="gh-grid">
+          ${Object.values(BOTANICAL_DB).map(f => {
+            const cnt = harvested[f.id] || 0;
+            const unlocked = cnt > 0;
+            const isDisp = curDisp === f.id;
+            return `
+              <div class="gh-jar ${unlocked ? 'unlocked' : ''} ${isDisp ? 'displayed' : ''}" data-gh-id="${f.id}">
+                ${unlocked ? `<span class="gh-count">×${cnt}</span>` : ''}
+                <div class="gh-jar-art" style="background:${unlocked ? f.bg : '#E5E7EB'};">
+                  ${unlocked ? getVaseSvg(f.id, false) : '<span style="font-size:24px;opacity:0.45;">🔒</span>'}
+                </div>
+                <div style="font-family:'Mali',sans-serif;font-size:11px;font-weight:800;line-height:1.2;color:${unlocked ? '#2D2A32' : '#777'};">
+                  ${unlocked ? f.name : 'Chưa trồng'}
+                </div>
+                ${isDisp ? '<div style="font-size:9.5px;color:#EC2B7A;font-weight:800;margin-top:2px;">🪴 Đang trưng</div>' : ''}
+              </div>
+            `;
+          }).join('')}
         </div>
       </div>
     `;
@@ -1745,6 +1937,18 @@
         renderGardenTab(body);
       });
     });
+
+    body.querySelectorAll('[data-gh-id]').forEach(el => {
+      el.addEventListener('click', () => {
+        const fid = el.dataset.ghId;
+        if (!harvested[fid]) {
+          toast('Gieo hạt và thu hoạch loài này để mở khóa trong Nhà Kính nha!');
+          return;
+        }
+        playPlazaSfx('tap');
+        openFlowerViewer(fid);
+      });
+    });
   }
 
   function startGardenTimer() {
@@ -1752,8 +1956,20 @@
     gardenTickId = setInterval(() => {
       if (activeTab === 'garden' && document.getElementById('pzBackdrop')?.classList.contains('open')) {
         const body = document.getElementById('pzBody');
-        if (body && plaza.pots.some(p => p && p.readyAt > Date.now() - 1500)) {
-          renderGardenTab(body);
+        if (body) {
+          let needFullRender = false;
+          plaza.pots.forEach((pot, idx) => {
+            if (!pot) return;
+            const remain = pot.readyAt - Date.now();
+            const stage = getPotStage(pot);
+            const timerEl = body.querySelector(`[data-pot-timer="${idx}"]`);
+            if (!timerEl || Number(timerEl.dataset.stage) !== stage) {
+              needFullRender = true;
+            } else if (remain > 0) {
+              timerEl.textContent = formatRemain(remain);
+            }
+          });
+          if (needFullRender) renderGardenTab(body);
         }
       }
       updatePlazaBadges();
@@ -1832,17 +2048,23 @@
   }
 
   /* -------------------------------------------------
-     8. KHỞI CHẠY TOÀN BỘ PHỐ XU
+     9. KHỞI CHẠY TOÀN BỘ PHỐ XU
      ------------------------------------------------- */
- function bootPlaza() {
+  function bootPlaza() {
     injectStyles();
     installPersonaSystem();
     installDoubleCoinHook();
     autoCheckStreakShield();
+    renderMascotFlowerVase();
+    setTimeout(renderMascotFlowerVase, 400);
 
     injectPlazaDockButton();
-    setTimeout(injectPlazaDockButton, 200);
-    window.addEventListener('load', injectPlazaDockButton);
+    let syncTries = 0;
+    const syncTimer = setInterval(() => {
+      injectPlazaDockButton();
+      syncTries++;
+      if (syncTries >= 15) clearInterval(syncTimer);
+    }, 300);
   }
 
   if (document.readyState === 'loading') {
@@ -1850,355 +2072,4 @@
   } else {
     bootPlaza();
   }
-   /* --- TỰ ĐỘNG GOM ĐỦ 6 NÚT TIỆN ÍCH LÊN THANH NỔI DƯỚI MÀN HÌNH --- */
-  function injectPlazaDockButton() {
-    const dock = document.getElementById('id-upgrade-dock');
-    if (!dock) return false;
-
-    dock.style.setProperty('display', 'flex', 'important');
-    dock.style.setProperty('visibility', 'visible', 'important');
-    dock.style.setProperty('opacity', '1', 'important');
-
-    let pzBtn = document.getElementById('pzDockBtn');
-    if (!pzBtn) {
-      pzBtn = document.createElement('button');
-      pzBtn.type = 'button';
-      pzBtn.id = 'pzDockBtn';
-      pzBtn.className = 'id-dock-btn';
-      pzBtn.style.background = '#FFF099';
-      pzBtn.innerHTML = '🎪 Phố Xu';
-      pzBtn.addEventListener('click', () => {
-        playPlazaSfx('tap');
-        openPlaza();
-      });
-    }
-    if (pzBtn.parentElement !== dock) {
-      dock.prepend(pzBtn);
-    }
-
-    const modalIds = ['modal-gacha', 'modal-boss', 'modal-focus', 'modal-recap', 'modal-sync'];
-    modalIds.forEach(mid => {
-      const btn = document.querySelector(`[data-open="${mid}"]`);
-      if (btn) {
-        const oldBox = btn.parentElement;
-        btn.style.removeProperty('display');
-        if (btn.parentElement !== dock) {
-          dock.appendChild(btn);
-        }
-        if (oldBox && oldBox !== dock && oldBox.children.length === 0) {
-          oldBox.style.display = 'none';
-          const prev = oldBox.previousElementSibling;
-          if (prev && prev.tagName === 'BUTTON') prev.style.display = 'none';
-        }
-      }
-    });
-
-    updatePlazaBadges();
-    return true;
-  }
-
-  let _pzSyncCount = 0;
-  const _pzSyncTimer = setInterval(() => {
-    injectPlazaDockButton();
-    _pzSyncCount++;
-    if (_pzSyncCount >= 15) clearInterval(_pzSyncTimer);
-  }, 300);
-   /* -------------------------------------------------
-     9. NHÀ KÍNH NGẮM HOA SVG & BÌNH HOA ĐẶT CẠNH LINH VẬT
-     ------------------------------------------------- */
-  const DISPLAY_FLOWER_KEY = 'inkday_display_flower_v1';
-
-  const BOTANICAL_DB = {
-    clover: {
-      id: 'clover',
-      name: 'Cỏ Bốn Lá Pha Lê',
-      latin: 'Trifolium Felix',
-      meaning: 'May mắn nhỏ bé luôn len lỏi vào những ngày bạn kiên trì nhất.',
-      bg: 'linear-gradient(160deg, #DCFCE7, #ECFDF5)',
-      svg: `
-        <path d="M50 78 Q49 58 50 44" stroke="#15803D" stroke-width="3.4" fill="none" stroke-linecap="round"/>
-        <path d="M50 44 C36 28 24 38 34 48 C24 58 36 68 50 52" fill="#4ADE80" stroke="#221A26" stroke-width="2.2" stroke-linejoin="round"/>
-        <path d="M50 44 C64 28 76 38 66 48 C76 58 64 68 50 52" fill="#22C55E" stroke="#221A26" stroke-width="2.2" stroke-linejoin="round"/>
-        <path d="M50 44 C40 24 60 24 50 44 Z" fill="#86EFAC" stroke="#221A26" stroke-width="2.1"/>
-        <circle cx="50" cy="46" r="4" fill="#FEF08A" stroke="#221A26" stroke-width="1.8"/>`
-    },
-    strawberry: {
-      id: 'strawberry',
-      name: 'Dâu Tây Ngọt Mọng',
-      latin: 'Fragaria Dulcis',
-      meaning: 'Ngọt ngào, rực rỡ và nhắc bạn tự thưởng cho công sức của mình.',
-      bg: 'linear-gradient(160deg, #FFE4E6, #FFF1F2)',
-      svg: `
-        <path d="M50 78 Q46 56 38 42 M50 78 Q56 58 65 44" stroke="#15803D" stroke-width="3" fill="none" stroke-linecap="round"/>
-        <path d="M29 45 C29 33 47 33 47 45 C47 57 38 64 38 64 C38 64 29 57 29 45 Z" fill="#FF3B6B" stroke="#221A26" stroke-width="2.2"/>
-        <circle cx="35" cy="44" r="1.2" fill="#FEF08A"/><circle cx="41" cy="46" r="1.2" fill="#FEF08A"/><circle cx="38" cy="53" r="1.2" fill="#FEF08A"/>
-        <path d="M32 36 L38 40 L44 36 L40 31 L38 35 L36 31 Z" fill="#4ADE80" stroke="#221A26" stroke-width="1.6"/>
-        <path d="M57 49 C57 40 71 40 71 49 C71 58 64 64 64 64 C64 64 57 58 57 49 Z" fill="#FB7185" stroke="#221A26" stroke-width="2.1"/>
-        <circle cx="62" cy="49" r="1.1" fill="#FEF08A"/><circle cx="66" cy="53" r="1.1" fill="#FEF08A"/>
-        <g transform="translate(54, 29)">
-          <circle cx="0" cy="-5" r="4" fill="#FFFFFF" stroke="#221A26" stroke-width="1.5"/>
-          <circle cx="5" cy="0" r="4" fill="#FFFFFF" stroke="#221A26" stroke-width="1.5"/>
-          <circle cx="0" cy="5" r="4" fill="#FFFFFF" stroke="#221A26" stroke-width="1.5"/>
-          <circle cx="-5" cy="0" r="4" fill="#FFFFFF" stroke="#221A26" stroke-width="1.5"/>
-          <circle cx="0" cy="0" r="3" fill="#FACC15" stroke="#221A26" stroke-width="1.4"/>
-        </g>`
-    },
-    hydrangea: {
-      id: 'hydrangea',
-      name: 'Cẩm Tú Cầu Mây Trời',
-      latin: 'Hydrangea Coelestis',
-      meaning: 'Sự dịu dàng, lòng biết ơn và những cảm xúc thật lòng.',
-      bg: 'linear-gradient(160deg, #E0F2FE, #EDE9FE)',
-      svg: `
-        <path d="M50 78 Q50 60 50 48" stroke="#15803D" stroke-width="3.6" fill="none" stroke-linecap="round"/>
-        <ellipse cx="34" cy="61" rx="12" ry="6" transform="rotate(-24 34 61)" fill="#4ADE80" stroke="#221A26" stroke-width="2"/>
-        <ellipse cx="66" cy="61" rx="12" ry="6" transform="rotate(24 66 61)" fill="#4ADE80" stroke="#221A26" stroke-width="2"/>
-        <circle cx="38" cy="42" r="9" fill="#93C5FD" stroke="#221A26" stroke-width="1.9"/>
-        <circle cx="62" cy="42" r="9" fill="#C4B5FD" stroke="#221A26" stroke-width="1.9"/>
-        <circle cx="43" cy="29" r="9.5" fill="#A5B4FC" stroke="#221A26" stroke-width="1.9"/>
-        <circle cx="58" cy="29" r="9.5" fill="#F9A8D4" stroke="#221A26" stroke-width="1.9"/>
-        <circle cx="50" cy="44" r="10" fill="#BAE6FD" stroke="#221A26" stroke-width="1.9"/>
-        <circle cx="50" cy="34" r="9" fill="#DDD6FE" stroke="#221A26" stroke-width="1.9"/>
-        <circle cx="50" cy="34" r="2.4" fill="#FEF08A"/>`
-    },
-    sakura: {
-      id: 'sakura',
-      name: 'Cành Hoa Anh Đào',
-      latin: 'Prunus Serrulata',
-      meaning: 'Trân trọng khoảnh khắc hiện tại — mỗi ngày trôi qua đều đáng quý.',
-      bg: 'linear-gradient(160deg, #FCE7F3, #FFF1F2)',
-      svg: `
-        <path d="M46 78 Q48 56 32 34 M47 60 Q62 48 72 34" stroke="#78350F" stroke-width="3.6" fill="none" stroke-linecap="round"/>
-        <g transform="translate(34, 34)">
-          <circle cx="0" cy="-7" r="6" fill="#FBCFE8" stroke="#221A26" stroke-width="1.6"/>
-          <circle cx="7" cy="-2" r="6" fill="#FBCFE8" stroke="#221A26" stroke-width="1.6"/>
-          <circle cx="4" cy="6" r="6" fill="#FBCFE8" stroke="#221A26" stroke-width="1.6"/>
-          <circle cx="-4" cy="6" r="6" fill="#FBCFE8" stroke="#221A26" stroke-width="1.6"/>
-          <circle cx="-7" cy="-2" r="6" fill="#FBCFE8" stroke="#221A26" stroke-width="1.6"/>
-          <circle cx="0" cy="0" r="3.6" fill="#F43F5E"/>
-        </g>
-        <g transform="translate(65, 39) scale(0.88)">
-          <circle cx="0" cy="-7" r="6" fill="#F9A8D4" stroke="#221A26" stroke-width="1.6"/>
-          <circle cx="7" cy="-2" r="6" fill="#F9A8D4" stroke="#221A26" stroke-width="1.6"/>
-          <circle cx="4" cy="6" r="6" fill="#F9A8D4" stroke="#221A26" stroke-width="1.6"/>
-          <circle cx="-4" cy="6" r="6" fill="#F9A8D4" stroke="#221A26" stroke-width="1.6"/>
-          <circle cx="-7" cy="-2" r="6" fill="#F9A8D4" stroke="#221A26" stroke-width="1.6"/>
-          <circle cx="0" cy="0" r="3.6" fill="#FEF08A"/>
-        </g>`
-    },
-    mushroom: {
-      id: 'mushroom',
-      name: 'Nấm Đom Đóm Rừng Đêm',
-      latin: 'Mycena Lumina',
-      meaning: 'Ánh sáng nhỏ dẫn lối êm ru qua những đêm tập trung học bài.',
-      bg: 'linear-gradient(160deg, #1E1B4B, #312E81)',
-      svg: `
-        <path d="M41 78 L44 50 H56 L59 78 Z" fill="#FEF3C7" stroke="#221A26" stroke-width="2.2"/>
-        <path d="M23 52 C23 26 77 26 77 52 Q50 58 23 52 Z" fill="#FB7185" stroke="#221A26" stroke-width="2.3"/>
-        <circle cx="38" cy="40" r="4.2" fill="#FEF08A"/>
-        <circle cx="54" cy="34" r="5" fill="#FEF08A"/>
-        <circle cx="65" cy="44" r="3.4" fill="#FEF08A"/>
-        <path d="M62 78 L64 64 H72 L74 78 Z" fill="#FEF3C7" stroke="#221A26" stroke-width="1.8"/>
-        <path d="M56 66 C56 54 80 54 80 66 Z" fill="#F472B6" stroke="#221A26" stroke-width="1.9"/>`
-    },
-    moonflower: {
-      id: 'moonflower',
-      name: 'Hoa Ánh Trăng Nhũ Vàng',
-      latin: 'Ipomoea Selene',
-      meaning: 'Trực giác sáng rõ và vẻ đẹp nở rộ trong những khoảng lặng sâu.',
-      bg: 'linear-gradient(160deg, #0D172E, #1D2D50)',
-      svg: `
-        <path d="M50 78 Q48 60 50 47" stroke="#8FBDB3" stroke-width="3.2" fill="none" stroke-linecap="round"/>
-        <ellipse cx="36" cy="64" rx="10" ry="4.8" transform="rotate(-24 36 64)" fill="#8FBDB3" stroke="#E5C169" stroke-width="1.6"/>
-        <ellipse cx="64" cy="64" rx="10" ry="4.8" transform="rotate(24 64 64)" fill="#8FBDB3" stroke="#E5C169" stroke-width="1.6"/>
-        <g transform="translate(50, 38)">
-          <ellipse cx="0" cy="-12" rx="7" ry="13" fill="#FFFBEB" stroke="#E5C169" stroke-width="2"/>
-          <ellipse cx="12" cy="-3" rx="7" ry="13" transform="rotate(72 12 -3)" fill="#FEF3C7" stroke="#E5C169" stroke-width="2"/>
-          <ellipse cx="8" cy="11" rx="7" ry="13" transform="rotate(144 8 11)" fill="#FFFBEB" stroke="#E5C169" stroke-width="2"/>
-          <ellipse cx="-8" cy="11" rx="7" ry="13" transform="rotate(-144 -8 11)" fill="#FEF3C7" stroke="#E5C169" stroke-width="2"/>
-          <ellipse cx="-12" cy="-3" rx="7" ry="13" transform="rotate(-72 -12 -3)" fill="#FFFBEB" stroke="#E5C169" stroke-width="2"/>
-          <path d="M-4 -4 A6 6 0 1 0 5 4 A4.5 4.5 0 1 1 -4 -4 Z" fill="#FACC15" stroke="#221A26" stroke-width="1.2"/>
-        </g>`
-    }
-  };
-
-  const ghStyle = document.createElement('style');
-  ghStyle.textContent = `
-    .gh-sway { transform-box: fill-box; transform-origin: bottom center; animation: ghSway 2.8s ease-in-out infinite; }
-    @keyframes ghSway { 0%,100%{ transform: rotate(-2.5deg); } 50%{ transform: rotate(2.5deg); } }
-    .gh-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 8px; }
-    .gh-jar { border: 2px solid #2D2A32; border-radius: 15px; padding: 8px 6px; text-align: center; background: #F5F3EE; cursor: pointer; position: relative; transition: transform 0.14s ease; }
-    .gh-jar.unlocked { background: #FFFFFF; box-shadow: 2.5px 2.5px 0 #2D2A32; }
-    .gh-jar.unlocked:hover { transform: translateY(-2px); }
-    .gh-jar.displayed { border-color: #EC2B7A; box-shadow: 2.5px 2.5px 0 #EC2B7A; }
-    .gh-jar-art { width: 66px; height: 70px; margin: 0 auto 3px; border-radius: 12px; display: flex; align-items: center; justify-content: center; }
-    .gh-count { position: absolute; top: 5px; right: 5px; background: #FFF099; color: #2D2A32; border: 1.5px solid #2D2A32; border-radius: 99px; font-size: 10px; font-weight: 800; padding: 0 5px; }
-    .gh-modal-bg { position: fixed; inset: 0; background: rgba(20, 16, 30, 0.62); backdrop-filter: blur(3px); z-index: 10030; display: none; align-items: center; justify-content: center; padding: 16px; color-scheme: light; }
-    .gh-modal-bg.open { display: flex; }
-    .gh-sheet { width: 100%; max-width: 340px; background: #FFFDF7; color: #2D2A32; border: 3px solid #2D2A32; border-radius: 24px; box-shadow: 6px 6px 0 #2D2A32; padding: 18px 16px; text-align: center; font-family: 'Quicksand', 'Be Vietnam Pro', sans-serif; }
-    .gh-stage { width: 158px; height: 168px; margin: 8px auto 10px; border-radius: 22px; border: 2.4px solid #2D2A32; box-shadow: 3px 3px 0 #2D2A32; padding: 10px; }
-    #ghMascotVase { position: absolute; right: -13px; bottom: -7px; width: 44px; height: 48px; z-index: 6; cursor: pointer; filter: drop-shadow(1.5px 2px 0 rgba(34, 26, 38, 0.35)); transition: transform 0.16s ease; }
-    #ghMascotVase:hover { transform: scale(1.14) rotate(4deg); }
-  `;
-  document.head.appendChild(ghStyle);
-
-  function getVaseSvg(flowerId, isGolden = false) {
-    const f = BOTANICAL_DB[flowerId] || BOTANICAL_DB.clover;
-    return `
-      <svg viewBox="0 0 100 108" fill="none" style="width:100%;height:100%;overflow:visible;">
-        ${isGolden ? `<circle cx="50" cy="48" r="36" fill="#FEF08A" opacity="0.28"/>` : ''}
-        <g class="gh-sway">${f.svg}</g>
-        <path d="M35 72 H65 L69 96 Q50 103 31 96 Z" fill="${isGolden ? 'rgba(254, 240, 138, 0.78)' : 'rgba(224, 242, 254, 0.82)'}" stroke="#221A26" stroke-width="2.4" stroke-linejoin="round"/>
-        <path d="M37 80 H63 L66 94 Q50 99 34 94 Z" fill="rgba(147, 197, 253, 0.45)"/>
-        <rect x="33" y="68" width="34" height="6" rx="3" fill="#FFFFFF" stroke="#221A26" stroke-width="2.2"/>
-        <line x1="39" y1="77" x2="37" y2="91" stroke="#FFFFFF" stroke-width="2.4" stroke-linecap="round" opacity="0.85"/>
-      </svg>`;
-  }
-
-  function getDisplayedFlower() {
-    try { return localStorage.getItem(DISPLAY_FLOWER_KEY) || ''; } catch { return ''; }
-  }
-
-  function setDisplayedFlower(id) {
-    try {
-      if (id) localStorage.setItem(DISPLAY_FLOWER_KEY, id);
-      else localStorage.removeItem(DISPLAY_FLOWER_KEY);
-    } catch {}
-    renderMascotFlowerVase();
-    upgradeGardenShelf(true);
-  }
-
-  function renderMascotFlowerVase() {
-    const stage = document.getElementById('bunnyStage');
-    if (!stage) return;
-    let vase = document.getElementById('ghMascotVase');
-    const fid = getDisplayedFlower();
-    if (!fid || !BOTANICAL_DB[fid]) {
-      if (vase) vase.remove();
-      return;
-    }
-    if (!vase) {
-      vase = document.createElement('div');
-      vase.id = 'ghMascotVase';
-      vase.addEventListener('click', (e) => {
-        e.stopPropagation();
-        openFlowerViewer(getDisplayedFlower());
-      });
-      stage.appendChild(vase);
-    }
-    vase.title = `Bình ${BOTANICAL_DB[fid].name} (Bấm để ngắm)`;
-    vase.innerHTML = getVaseSvg(fid, (plaza.goldenHarvests || 0) > 0);
-  }
-
-  function openFlowerViewer(flowerId) {
-    const f = BOTANICAL_DB[flowerId];
-    if (!f) return;
-    const count = (plaza.harvested && plaza.harvested[flowerId]) || 0;
-    const isDisplayed = getDisplayedFlower() === flowerId;
-
-    let modal = document.getElementById('ghFlowerModal');
-    if (!modal) {
-      modal = document.createElement('div');
-      modal.id = 'ghFlowerModal';
-      modal.className = 'gh-modal-bg';
-      modal.addEventListener('click', (e) => { if (e.target === modal) modal.classList.remove('open'); });
-      document.body.appendChild(modal);
-    }
-
-    modal.innerHTML = `
-      <div class="gh-sheet">
-        <div style="display:flex;justify-content:space-between;align-items:center;">
-          <span style="font-size:11.5px;font-weight:800;color:#7C3AED;">🏡 NHÀ KÍNH INKDAY</span>
-          <button type="button" id="ghCloseBtn" style="width:28px;height:28px;border-radius:9px;border:2px solid #2D2A32;background:#FFB5C2;font-weight:900;cursor:pointer;">✕</button>
-        </div>
-        <div class="gh-stage" style="background:${f.bg};">${getVaseSvg(flowerId, (plaza.goldenHarvests || 0) > 0)}</div>
-        <h3 style="margin:0;font-family:'Mali',sans-serif;font-size:18px;font-weight:800;">${f.name}</h3>
-        <div style="font-size:11.5px;font-style:italic;color:#6B7280;margin:2px 0 8px;">${f.latin} • Đã thu hoạch ×${count} đóa</div>
-        <p style="font-size:13px;line-height:1.45;background:#FFF7ED;border:1.8px dashed #2D2A32;border-radius:12px;padding:8px 10px;margin:0 0 12px;">
-          “${f.meaning}”
-        </p>
-        <button type="button" id="ghDisplayBtn" class="pz-btn ${isDisplayed ? 'mint' : 'hot'}" style="width:100%;font-size:13.5px;padding:9px;">
-          ${isDisplayed ? '✓ Đang trưng bày cạnh Linh Vật (Bấm để cất)' : '🪴 Đặt bình hoa này cạnh Linh Vật'}
-        </button>
-      </div>
-    `;
-
-    modal.querySelector('#ghCloseBtn').addEventListener('click', () => modal.classList.remove('open'));
-    modal.querySelector('#ghDisplayBtn').addEventListener('click', () => {
-      if (isDisplayed) {
-        setDisplayedFlower('');
-        toast('Đã cất bình hoa về lại Nhà Kính!');
-      } else {
-        setDisplayedFlower(flowerId);
-        playPlazaSfx('tap');
-        toast(`🪴 Đã đặt bình ${f.name} cạnh linh vật trên màn hình chính!`);
-      }
-      openFlowerViewer(flowerId);
-    });
-
-    modal.classList.add('open');
-  }
-
-  function upgradeGardenShelf(force = false) {
-    const activeGarden = document.querySelector('#pzTabs .pz-tab.active[data-tab="garden"]');
-    const body = document.getElementById('pzBody');
-    if (!activeGarden || !body) return;
-
-    const shelf = Array.from(body.querySelectorAll('.pz-card')).find(c =>
-      c.textContent.includes('Kệ Hoa Đã Thu Hoạch') || c.dataset.ghShelf === '1'
-    );
-    if (!shelf) return;
-    if (!force && shelf.dataset.ghShelf === '1') return;
-
-    shelf.dataset.ghShelf = '1';
-    const harvested = plaza.harvested || {};
-    const total = Object.values(harvested).reduce((a, b) => a + b, 0);
-    const curDisp = getDisplayedFlower();
-
-    shelf.style.background = 'linear-gradient(180deg, #FFFDF7, #F0FDF4)';
-    shelf.innerHTML = `
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
-        <strong style="font-family:'Mali',sans-serif;font-size:13.5px;">
-          🏡 Nhà Kính & Kệ Hoa (${total} đóa${plaza.goldenHarvests > 0 ? ` • 🌟 ${plaza.goldenHarvests} Đột biến` : ''})
-        </strong>
-        <span style="font-size:11px;color:#15803D;font-weight:700;">Bấm vào hoa để ngắm & đặt cạnh linh vật!</span>
-      </div>
-      <div class="gh-grid">
-        ${Object.values(BOTANICAL_DB).map(f => {
-          const cnt = harvested[f.id] || 0;
-          const unlocked = cnt > 0;
-          const isDisp = curDisp === f.id;
-          return `
-            <div class="gh-jar ${unlocked ? 'unlocked' : ''} ${isDisp ? 'displayed' : ''}" data-gh-id="${f.id}">
-              ${unlocked ? `<span class="gh-count">×${cnt}</span>` : ''}
-              <div class="gh-jar-art" style="background:${unlocked ? f.bg : '#E5E7EB'};">
-                ${unlocked ? getVaseSvg(f.id, false) : '<span style="font-size:24px;opacity:0.45;">🔒</span>'}
-              </div>
-              <div style="font-family:'Mali',sans-serif;font-size:11px;font-weight:800;line-height:1.2;color:${unlocked ? '#2D2A32' : '#777'};">
-                ${unlocked ? f.name : 'Chưa trồng'}
-              </div>
-              ${isDisp ? '<div style="font-size:9.5px;color:#EC2B7A;font-weight:800;margin-top:2px;">🪴 Đang trưng</div>' : ''}
-            </div>
-          `;
-        }).join('')}
-      </div>
-    `;
-
-    shelf.querySelectorAll('[data-gh-id]').forEach(el => {
-      el.addEventListener('click', () => {
-        const fid = el.dataset.ghId;
-        if (!harvested[fid]) {
-          toast('Gieo hạt và thu hoạch loài này để mở khóa trong Nhà Kính nha!');
-          return;
-        }
-        playPlazaSfx('tap');
-        openFlowerViewer(fid);
-      });
-    });
-  }
-
-  const _ghObs = new MutationObserver(() => upgradeGardenShelf(false));
-  _ghObs.observe(document.body, { childList: true, subtree: true });
-  renderMascotFlowerVase();
-  setTimeout(renderMascotFlowerVase, 400);
 })();
