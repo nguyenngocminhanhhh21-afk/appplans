@@ -1,7 +1,8 @@
 /* =====================================================================
-   INKDAY UI TIDY + COUNTDOWN ADD-ON (V4):
-   1. Gom gọn các nút nổi vào 1 khung duy nhất có nút Thu gọn / Mở tiện ích
-   2. Tích hợp Thanh Đếm Ngược (Countdown) cho Ngày Đại Sự ngay trên đầu cột kế hoạch
+   INKDAY UI TIDY + COUNTDOWN ADD-ON (V5):
+   1. Gom gọn đủ nút nổi (gồm cả Phố Xu) vào 1 khung duy nhất có Thu gọn / Mở
+   2. Tự ẩn triệt để khung dock cũ rỗng để không đè lên lịch hay khay tiện ích
+   3. Thanh Đếm Ngược (Countdown) cho Ngày Đại Sự ngay trên đầu cột kế hoạch
    ===================================================================== */
 (function () {
   const COLLAPSE_KEY = 'inkday_utility_tray_collapsed';
@@ -27,7 +28,7 @@
       transform: translateX(-50%);
       width: calc(100% - 28px);
       max-width: 452px;
-      max-height: 145px;
+      max-height: 155px;
       overflow-y: auto;
       background: var(--nav-bg, rgba(255, 253, 248, 0.96));
       backdrop-filter: blur(10px);
@@ -35,14 +36,14 @@
       border-radius: 22px 18px 20px 18px;
       box-shadow: 3.5px 3.5px 0px var(--shadow-color, #221A26);
       padding: 7px 10px 9px;
-      z-index: 42;
+      z-index: 48;
       transition: width 0.2s ease, padding 0.2s ease, border-radius 0.2s ease;
     }
 
     @media (min-width: 860px) {
       #inkdayUtilityTray {
         bottom: 84px;
-        max-width: 500px;
+        max-width: 520px;
       }
     }
 
@@ -165,6 +166,11 @@
       cursor: pointer !important;
     }
 
+    #inkdayUtilityTray #pzDockBtn {
+      background: #FFF099 !important;
+      color: #2D2A32 !important;
+    }
+
     #inkdayUtilityTray .tidy-adopted-btn:active {
       transform: translate(1.5px, 1.5px) !important;
       box-shadow: 0.5px 0.5px 0px var(--shadow-color, #221A26) !important;
@@ -175,6 +181,7 @@
       box-shadow: 2px 2px 0px rgba(0, 255, 255, 0.5) !important;
     }
 
+    .tidy-order-0 { order: 0 !important; }
     .tidy-order-1 { order: 1 !important; }
     .tidy-order-2 { order: 2 !important; }
     .tidy-order-3 { order: 3 !important; }
@@ -183,7 +190,8 @@
     .tidy-order-6 { order: 6 !important; }
 
     .tidy-hidden-redundant,
-    .tidy-hidden-shell {
+    .tidy-hidden-shell,
+    #id-upgrade-dock.tidy-hidden-shell {
       display: none !important;
       visibility: hidden !important;
       pointer-events: none !important;
@@ -362,7 +370,7 @@
   document.head.appendChild(style);
 
   /* -------------------------------------------------
-     2. PHẦN A: KHUNG TIỆN ÍCH GOM GỌN (V3 ĐÃ FIX LỖI)
+     2. PHẦN A: KHUNG TIỆN ÍCH GOM GỌN (V5 — ĐÃ GỘP PHỐ XU)
      ------------------------------------------------- */
   const tray = document.createElement('section');
   tray.id = 'inkdayUtilityTray';
@@ -396,7 +404,7 @@
     if (!el || el.nodeType !== 1) return true;
     if (['SCRIPT', 'STYLE', 'LINK', 'CANVAS'].includes(el.tagName)) return true;
     return Boolean(
-      el.matches('#inkdayUtilityTray, #inkdayCountdownBox, #countdownModal, .bottom-dock, .modal-backdrop, #toast, #doodleCanvas, #blinkLayer, .app-shell')
+      el.matches('#inkdayUtilityTray, #inkdayCountdownBox, #countdownModal, .bottom-dock, .modal-backdrop, .pz-backdrop, .gh-modal-bg, #toast, #doodleCanvas, #blinkLayer, .app-shell')
     );
   }
 
@@ -419,6 +427,7 @@
     if (!txt || txt.length > 28) return null;
 
     if (txt.includes('cày cùng thỏ')) return { action: 'hide' };
+    if (txt.includes('phố xu')) return { action: 'adopt', order: 'tidy-order-0', isSync: false };
     if (txt.includes('túi mù')) return { action: 'adopt', order: 'tidy-order-1', isSync: false };
     if (txt.includes('boss')) return { action: 'adopt', order: 'tidy-order-2', isSync: false };
     if (txt.includes('vào trận')) return { action: 'adopt', order: 'tidy-order-3', isSync: false };
@@ -452,12 +461,25 @@
     syncBtns.forEach(b => b.classList.toggle('tidy-hidden-redundant', b !== keeper));
   }
 
+  function hideEmptyShell(container) {
+    container.classList.add('tidy-hidden-shell');
+    if (container.style.display !== 'none') {
+      container.style.setProperty('display', 'none', 'important');
+    }
+  }
+
   function processFixedContainer(container) {
     if (isProtectedRoot(container)) return;
-    if (container.classList.contains('tidy-hidden-shell') || container.classList.contains('tidy-hidden-redundant')) return;
+    const isUpgradeDock = container.id === 'id-upgrade-dock';
+    if (!isUpgradeDock && (container.classList.contains('tidy-hidden-shell') || container.classList.contains('tidy-hidden-redundant'))) return;
     if (isModalOrTooBig(container)) return;
 
     const selfButtons = Array.from(container.querySelectorAll('button, [role="button"], a'));
+    if (isUpgradeDock && selfButtons.length === 0) {
+      hideEmptyShell(container);
+      return;
+    }
+
     if (selfButtons.length === 0) {
       const selfInfo = classifyFloatingText(container.textContent);
       if (selfInfo) {
@@ -489,7 +511,7 @@
         const left = Array.from(container.children).filter(
           c => !c.classList.contains('tidy-hidden-redundant') && window.getComputedStyle(c).display !== 'none'
         );
-        if (left.length === 0) container.classList.add('tidy-hidden-shell');
+        if (left.length === 0) hideEmptyShell(container);
       }
       return;
     }
@@ -509,11 +531,11 @@
       }
     });
 
-    if (adoptedAny) {
+    if (adoptedAny || isUpgradeDock) {
       const leftVisible = Array.from(container.querySelectorAll('button, [role="button"], a')).filter(
         b => !b.classList.contains('tidy-hidden-redundant') && window.getComputedStyle(b).display !== 'none'
       );
-      if (leftVisible.length === 0) container.classList.add('tidy-hidden-shell');
+      if (leftVisible.length === 0) hideEmptyShell(container);
     }
   }
 
@@ -521,6 +543,9 @@
     if (isOrganizing) return;
     isOrganizing = true;
     try {
+      const oldDock = document.getElementById('id-upgrade-dock');
+      if (oldDock) processFixedContainer(oldDock);
+
       Array.from(document.body.children).forEach(processFixedContainer);
 
       const appShell = document.querySelector('.app-shell');
@@ -759,7 +784,6 @@
         <div class="cd-date-sub">📅 ${formatVnDate(item.date)}</div>
       `;
 
-      // Bấm vào thẻ -> nhảy lịch thẳng tới ngày đại sự đó
       card.addEventListener('click', (e) => {
         if (e.target.closest('.cd-del-btn')) return;
         if (typeof parseDateKey === 'function' && typeof renderAll === 'function') {
@@ -773,7 +797,6 @@
         }
       });
 
-      // Xóa thẻ đếm ngược
       card.querySelector('.cd-del-btn').addEventListener('click', (e) => {
         e.stopPropagation();
         state.countdowns = state.countdowns.filter(c => c.id !== item.id);
@@ -786,7 +809,6 @@
     });
   }
 
-  // Tự động cập nhật lại Countdown mỗi khi renderAll() chạy (sau khi đổi dữ liệu, đồng bộ Cloud, nhập JSON)
   if (typeof window.renderAll === 'function') {
     const prevRenderAllForCd = window.renderAll;
     window.renderAll = function () {
@@ -803,7 +825,7 @@
     if (isOrganizing) return;
     const needScan = mutations.some(m => {
       const t = m.target;
-      return t && t.nodeType === 1 && !t.closest('#blinkLayer, #doodleCanvas, .modal-backdrop, #inkdayCountdownBox');
+      return t && t.nodeType === 1 && !t.closest('#blinkLayer, #doodleCanvas, .modal-backdrop, .pz-backdrop, .gh-modal-bg, #inkdayCountdownBox');
     });
     if (!needScan) return;
     clearTimeout(debounceTimer);
@@ -816,5 +838,6 @@
   organizeFloatingUI();
   setTimeout(() => { renderCountdowns(); organizeFloatingUI(); }, 300);
   setTimeout(organizeFloatingUI, 1000);
-  setTimeout(organizeFloatingUI, 2200);
+  setTimeout(organizeFloatingUI, 2500);
+  setTimeout(organizeFloatingUI, 5000);
 })();
