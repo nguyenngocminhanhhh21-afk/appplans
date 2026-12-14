@@ -1,5 +1,5 @@
 /* ============================================================================
-   INKDAY PIXEL ENGINE v1.0 (pixel.js)
+   INKDAY PIXEL ENGINE v1.1 (pixel.js — Đủ 12 Hoa Nhà Kính)
    Chuyển đổi mượt mà giữa 3 chế độ hiển thị:
      1. ✏️ Nét vẽ gốc (sketch)      — Giữ nguyên 100% giao diện vẽ tay InkDay
      2. 👾 Pixel 100% Tủ Đồ (auto)  — Hướng 1: Ép pixel toàn bộ SVG (100% đồ mặc + hoa)
@@ -10,7 +10,7 @@
      PHẦN 2: Nạp Font Pixel tiếng Việt (VT323 + Chakra Petch) & CSS toàn app
      PHẦN 3: Âm thanh Chiptune 8-bit (bọc playSound an toàn, tắt được)
      PHẦN 4: HƯỚNG 1 — Bộ ép Pixel tự động qua Offscreen Canvas (100% tủ đồ)
-     PHẦN 5: HƯỚNG 2 — Kho Sprite Pixel Art vẽ tay (3 bé + 10 phụ kiện + 6 hoa)
+     PHẦN 5: HƯỚNG 2 — Kho Sprite Pixel Art vẽ tay (3 bé + 10 phụ kiện + 12 hoa)
      PHẦN 6: Hiệu ứng màn hình CRT cổ điển & bụi vuông 8-bit khi chạm
      PHẦN 7: Nút chuyển chế độ trên Top Bar & bảng điều khiển Pixel Studio
      PHẦN 8: Khởi chạy, đồng bộ tự động & API điều khiển (window.InkDayPixel)
@@ -1333,6 +1333,126 @@
         "...KAWCCCCACK...",
         "....KCCCCCCK....",
         ".....KKKKKK....."
+    ],
+    "sunflower": [
+        "................",
+        ".....GGGGGG.....",
+        "...GGOYYYYOGG...",
+        "..GOYKKKKKKYOG..",
+        "..GYKKHKKHKKYG..",
+        "..GOYKKKKKKYOG..",
+        "...GGOYYYYOGG...",
+        ".....GGFFGG.....",
+        "....KLLFFLLK....",
+        ".......FF.......",
+        "....KKKKKKKK....",
+        "....KWWWWWWK....",
+        "....KAAFFAAK....",
+        "...KAAAFFAAAK...",
+        "...KAWAAAAACK...",
+        "...KAWCCCCACK...",
+        "....KCCCCCCK....",
+        ".....KKKKKK....."
+    ],
+    "tulip": [
+        "................",
+        "....KK.KK.KK....",
+        "...KPPKPPKPPK...",
+        "...KPRRRRRPPK...",
+        "...KPPPRRPPPK...",
+        "....KPPPPPPK....",
+        ".....KKFFKK.....",
+        "....KLLFFLLK....",
+        ".....KKFFKK.....",
+        ".......FF.......",
+        "....KKKKKKKK....",
+        "....KWWWWWWK....",
+        "....KAAFFAAK....",
+        "...KAAAFFAAAK...",
+        "...KAWAAAAACK...",
+        "...KAWCCCCACK...",
+        "....KCCCCCCK....",
+        ".....KKKKKK....."
+    ],
+    "lavender": [
+        "................",
+        ".......VV.......",
+        "......UVVU......",
+        ".....UVVVVU.....",
+        "....KVVUUVVK....",
+        ".....UVVVVU.....",
+        "....KVVUUVVK....",
+        ".....KTTTTK.....",
+        "......KTTK......",
+        ".......TT.......",
+        "....KKKKKKKK....",
+        "....KWWWWWWK....",
+        "....KAATTAAK....",
+        "...KAAATTAAAK...",
+        "...KAWAAAAACK...",
+        "...KAWCCCCACK...",
+        "....KCCCCCCK....",
+        ".....KKKKKK....."
+    ],
+    "lotus": [
+        "................",
+        ".......KK.......",
+        "......KPPK......",
+        "...KKKPRRPKKK...",
+        "..KPPPRYYRPPPK..",
+        "..KWWPPPPPWWWK..",
+        "...KKPPPPPPKK...",
+        "..KKLLFFFFLLKK..",
+        "....KKKKKKKK....",
+        ".......FF.......",
+        "....KKKKKKKK....",
+        "....KWWWWWWK....",
+        "....KAAFFAAK....",
+        "...KAAAFFAAAK...",
+        "...KAWAAAAACK...",
+        "...KAWCCCCACK...",
+        "....KCCCCCCK....",
+        ".....KKKKKK....."
+    ],
+    "velvetrose": [
+        "................",
+        ".....KKKKKK.....",
+        "...KKEEEEEEKK...",
+        "..KEENEEEEKEEK..",
+        "..KEEEEKKEEEEK..",
+        "...KKEEEEEEKK...",
+        "....GKKFFKKG....",
+        ".....KFFFFK.....",
+        "....Y..FF..Y....",
+        ".......FF.......",
+        "....KKKKKKKK....",
+        "....KWWWWWWK....",
+        "....KAAFFAAK....",
+        "...KAAAFFAAAK...",
+        "...KAWAAAAACK...",
+        "...KAWCCCCACK...",
+        "....KCCCCCCK....",
+        ".....KKKKKK....."
+    ],
+    "crystalspider": [
+        "....C......C....",
+        "..C..C.WW.C..C..",
+        "...CWCCWWCCWC...",
+        "..CCWWAAAAWWCC..",
+        "...CWWCCCCWWC...",
+        "....CCAAAAAC....",
+        ".....CCTTTC.....",
+        "....Y..TT..Y....",
+        ".......TT.......",
+        ".......TT.......",
+        "....KKKKKKKK....",
+        "....KWWWWWWK....",
+        "....KAATTAAK....",
+        "...KAAATTAAAK...",
+        "...KAWAAAAACK...",
+        "...KAWCCCCACK...",
+        "....KCCCCCCK....",
+        ".....KKKKKK....."
     ]
 };
 
@@ -1512,7 +1632,7 @@
           vase.appendChild(ov);
         }
         ov.innerHTML = `<svg class="px-flower-svg" viewBox="0 0 16 18" shape-rendering="crispEdges">${gridToRects(FLOWER_SPRITES[fid])}</svg>`;
-      } else if (cfg.mode === 'auto' && origSvg) {
+      } else if (origSvg) {
         origSvg.style.display = 'none';
         let ov = existingPx;
         if (!ov) {
