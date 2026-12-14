@@ -1,5 +1,5 @@
 /* ============================================================================
-   INKDAY PIXEL ENGINE v1.2 (pixel.js — Đủ 12 Hoa + Fix Chuẩn Lịch & UI Mobile)
+   INKDAY PIXEL ENGINE v1.3 (pixel.js — Fix Khít 100% Cột Lịch Thứ/Ngày Mobile + 12 Hoa)
    Chuyển đổi mượt mà giữa 3 chế độ hiển thị:
      1. ✏️ Nét vẽ gốc (sketch)      — Giữ nguyên 100% giao diện vẽ tay InkDay
      2. 👾 Pixel 100% Tủ Đồ (auto)  — Hướng 1: Ép pixel toàn bộ SVG (100% đồ mặc + hoa)
@@ -679,8 +679,18 @@
         box-sizing: border-box !important;
         margin-left: 0 !important;
         margin-right: 0 !important;
+        padding-left: 1px !important;
+        padding-right: 1px !important;
         text-align: center !important;
+        display: flex !important;
+        flex-direction: column !important;
+        align-items: center !important;
+        justify-content: flex-start !important;
         overflow: hidden !important;
+      }
+      .px-cal-days-fixed > * > * {
+        max-width: 100% !important;
+        box-sizing: border-box !important;
       }
       html.px-mode .px-cal-days-fixed > * {
         border-radius: 0 !important;
@@ -697,17 +707,41 @@
           row-gap: 4px !important;
         }
         .px-cal-weekdays-fixed > * {
-          padding-left: 0 !important;
-          padding-right: 0 !important;
           font-size: 12px !important;
+          padding-top: 2px !important;
+          padding-bottom: 4px !important;
         }
         .px-cal-days-fixed > * {
-          padding-left: 1px !important;
-          padding-right: 1px !important;
-          min-height: 44px !important;
+          min-height: 46px !important;
+          padding-top: 4px !important;
+          padding-bottom: 4px !important;
+          gap: 1px !important;
         }
 
-        /* Chỉnh lại cỡ chữ Pixel trên màn hình điện thoại cho gọn & không bị tràn nút */
+        /* Gọn chữ tiêu đề Thanh Đếm Ngược không bị rớt chữ xấu */
+        #inkdayCountdownBox .cd-head {
+          flex-wrap: nowrap !important;
+          gap: 6px !important;
+        }
+        #inkdayCountdownBox .cd-title {
+          font-size: 12.5px !important;
+          white-space: nowrap !important;
+          overflow: hidden !important;
+          text-overflow: ellipsis !important;
+          min-width: 0 !important;
+          flex: 1 1 auto !important;
+        }
+        #inkdayCountdownBox .cd-head-actions {
+          flex-shrink: 0 !important;
+          gap: 4px !important;
+        }
+        #inkdayCountdownBox .cd-mini-btn {
+          white-space: nowrap !important;
+          padding: 3px 7px !important;
+          font-size: 11px !important;
+        }
+
+        /* Chỉnh cỡ chữ Pixel trên điện thoại cho gọn & không bị tràn nút */
         html.px-mode .px-cal-weekdays-fixed > * {
           font-size: 14px !important;
         }
@@ -735,13 +769,8 @@
         html.px-mode #inkdayUtilityTray.collapsed {
           bottom: calc(84px + env(safe-area-inset-bottom)) !important;
         }
-        html.px-mode #inkdayCountdownBox .cd-head {
-          flex-wrap: wrap !important;
-          gap: 6px !important;
-        }
         html.px-mode #inkdayCountdownBox .cd-title {
           font-size: 15px !important;
-          white-space: nowrap !important;
         }
       }
     `;
@@ -2112,20 +2141,31 @@
   }
 
   function fixMobileCalendarGrid() {
-    const card = document.querySelector('.calendar-card');
-    if (!card) return;
+    const card = document.querySelector('.calendar-card') || document.body;
+    const containers = Array.from(card.querySelectorAll('div, ul, section, ol'));
 
-    const containers = Array.from(card.querySelectorAll('div, ul, section'));
     containers.forEach(el => {
       const kids = Array.from(el.children);
+
+      // 1. Nhận diện đúng hàng 7 thứ (T2..CN)
       if (kids.length === 7) {
-        const joined = kids.map(k => (k.textContent || '').trim()).join('|');
-        if (/T2.*T3.*T4.*T5.*T6.*T7.*CN/i.test(joined) || /CN.*T2.*T3/i.test(joined)) {
+        const texts = kids.map(k => (k.textContent || '').trim().toUpperCase());
+        const weekdayHits = texts.filter(t => /^(T[2-7]|CN|MON|TUE|WED|THU|FRI|SAT|SUN)$/.test(t)).length;
+        if (weekdayHits >= 6) {
           el.classList.add('px-cal-weekdays-fixed');
+          return;
         }
-      } else if (kids.length >= 28 && kids.length <= 42) {
-        const numericCount = kids.filter(k => /^\d{1,2}/.test((k.textContent || '').trim())).length;
-        if (numericCount >= 28) {
+      }
+
+      // 2. Nhận diện đúng lưới 28–42 ô ngày trong tháng (dùng parseInt, không lỗi regex)
+      if (kids.length >= 28 && kids.length <= 42) {
+        let dayHits = 0;
+        for (let i = 0; i < kids.length; i++) {
+          const raw = (kids[i].textContent || '').trim();
+          const num = parseInt(raw, 10);
+          if (!isNaN(num) && num >= 1 && num <= 31) dayHits++;
+        }
+        if (dayHits >= 25) {
           el.classList.add('px-cal-days-fixed');
         }
       }
@@ -2134,6 +2174,7 @@
 
   function installCalendarFixHook() {
     fixMobileCalendarGrid();
+
     if (typeof window.renderAll === 'function' && !window.renderAll._pxCalWrapped) {
       const origRenderAll = window.renderAll;
       window.renderAll = function () {
@@ -2141,6 +2182,22 @@
         fixMobileCalendarGrid();
       };
       window.renderAll._pxCalWrapped = true;
+    }
+
+    if (typeof window.renderCalendar === 'function' && !window.renderCalendar._pxCalWrapped) {
+      const origRenderCal = window.renderCalendar;
+      window.renderCalendar = function () {
+        origRenderCal.apply(this, arguments);
+        fixMobileCalendarGrid();
+      };
+      window.renderCalendar._pxCalWrapped = true;
+    }
+
+    const card = document.querySelector('.calendar-card');
+    if (card && !card.dataset.pxCalObserved) {
+      card.dataset.pxCalObserved = '1';
+      const calObs = new MutationObserver(() => fixMobileCalendarGrid());
+      calObs.observe(card, { childList: true, subtree: true });
     }
   }
 
