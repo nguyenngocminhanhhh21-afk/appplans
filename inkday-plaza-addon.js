@@ -1141,13 +1141,14 @@
     dockBtn.innerHTML = `🎪 Phố Xu${x2}${dot}`;
   }
 
-  function injectPlazaDockButton() {
+ function injectPlazaDockButton() {
     const dock = document.getElementById('id-upgrade-dock');
     if (!dock) return false;
 
     dock.style.setProperty('display', 'flex', 'important');
     dock.style.setProperty('visibility', 'visible', 'important');
     dock.style.setProperty('opacity', '1', 'important');
+    dock.style.setProperty('overflow-x', 'auto', 'important');
 
     let pzBtn = document.getElementById('pzDockBtn');
     if (!pzBtn) {
@@ -1166,19 +1167,29 @@
       dock.prepend(pzBtn);
     }
 
-    const modalIds = ['modal-gacha', 'modal-boss', 'modal-focus', 'modal-recap', 'modal-sync'];
-    modalIds.forEach(mid => {
-      const btn = document.querySelector(`[data-open="${mid}"]`);
-      if (btn) {
-        const oldBox = btn.parentElement;
-        btn.style.removeProperty('display');
-        if (btn.parentElement !== dock) {
-          dock.appendChild(btn);
+    const keywords = ['Túi Mù', 'Boss', 'Vào Trận', 'Tổng Kết', 'Sync'];
+    document.querySelectorAll('button, .id-dock-btn').forEach(el => {
+      if (el.id === 'pzDockBtn') return;
+      if (el.closest('.modal, [role="dialog"], .pz-backdrop, #bunnyCard, .mascot-box')) return;
+      const txt = (el.textContent || '').trim();
+      if (!txt || txt.length > 28 || txt.includes(':')) return;
+
+      const isDockClass = el.classList.contains('id-dock-btn');
+      const isKeywordBtn = el.tagName === 'BUTTON' && keywords.some(k => txt.includes(k));
+      if (isDockClass || isKeywordBtn) {
+        const oldBox = el.parentElement;
+        el.style.setProperty('display', 'inline-flex', 'important');
+        el.style.setProperty('visibility', 'visible', 'important');
+        el.style.setProperty('opacity', '1', 'important');
+        if (el.parentElement !== dock) {
+          dock.appendChild(el);
         }
         if (oldBox && oldBox !== dock && oldBox.children.length === 0) {
           oldBox.style.display = 'none';
           const prev = oldBox.previousElementSibling;
-          if (prev && prev.tagName === 'BUTTON') prev.style.display = 'none';
+          if (prev && prev.tagName === 'BUTTON' && /tiện ích/i.test(prev.textContent || '')) {
+            prev.style.display = 'none';
+          }
         }
       }
     });
@@ -1186,7 +1197,6 @@
     updatePlazaBadges();
     return true;
   }
-
   /* -------------------------------------------------
      8. RENDER NỘI DUNG 5 GIAN HÀNG
      ------------------------------------------------- */
