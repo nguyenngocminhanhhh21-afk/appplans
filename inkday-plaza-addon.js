@@ -1,9 +1,9 @@
 /* ============================================================================
-   INKDAY PLAZA ADD-ON v1.2 ("PHỐ XU" — BẢN SẠCH, MƯỢT & TÍCH HỢP NHÀ KÍNH)
+   INKDAY PLAZA ADD-ON v1.3 ("PHỐ XU" — BẢN SẠCH, HỢP TÁC MƯỢT VỚI UI-TIDY V5)
    - Quán Ăn Vặt (20-45 xu) + Cấp Thân Mật + Khiên Giữ Chuỗi (tự cứu chuỗi)
    - Vòng Quay Hôm Nay (30 xu/lượt) + Buff x2 Xu tự nhân khi tick task
    - Quầy Tarot (1 lá Free/ngày, 3 lá 40 xu) + Album đủ 22 Lá Ẩn Chính (3D flip)
-   - Vườn Thảo Mộc Mini + Nhà Kính SVG + Bình Hoa cạnh linh vật (fix giật 1s)
+   - Vườn Thảo Mộc Mini + Nhà Kính SVG + Bình Hoa cạnh linh vật (không giật 1s)
    - 3 Gói Tính Cách mới (Quý Tộc, Kiếm Hiệp, Tiên Tri Vũ Trụ)
    ============================================================================ */
 (function () {
@@ -45,7 +45,7 @@
 
   const SILLY_PROPHECIES = [
     'Hôm nay uống một ngụm nước lạnh sẽ đột ngột thông minh hơn 17%!',
-    'Coi chừng lướt điện thoại "5 phút thôi" rồi thấy trời sáng nha ní.',
+    'Coi chừng lướt điện thoại "5 phút thôi" rồi thấy trời sáng nha.',
     'Vũ trụ nhắn: cái việc bạn định dời sang mai làm 10 phút là xong đó!',
     'Tối nay ăn ngon một bữa đi, năng lượng đang kêu gào cần nạp đồ ăn vặt.',
     'Một món đồ dễ thương sắp xuất hiện trong tầm mắt bạn trong 24 giờ tới ✨',
@@ -1067,7 +1067,7 @@
   }
 
   /* -------------------------------------------------
-     7. KHUNG MODAL & THANH NỔI 6 NÚT TIỆN ÍCH
+     7. KHUNG MODAL & GẮN NÚT PHỐ XU SẠCH SẼ (KHÔNG XUNG ĐỘT UI-TIDY)
      ------------------------------------------------- */
   let activeTab = 'snacks';
   let tarotSubTab = 'draw';
@@ -1141,62 +1141,44 @@
     dockBtn.innerHTML = `🎪 Phố Xu${x2}${dot}`;
   }
 
- function injectPlazaDockButton() {
-    const dock = document.getElementById('id-upgrade-dock');
-    if (!dock) return false;
-
-    dock.style.setProperty('display', 'flex', 'important');
-    dock.style.setProperty('visibility', 'visible', 'important');
-    dock.style.setProperty('opacity', '1', 'important');
-    dock.style.setProperty('overflow-x', 'auto', 'important');
-
+  function injectPlazaDockButton() {
     let pzBtn = document.getElementById('pzDockBtn');
+    if (pzBtn && pzBtn.isConnected) {
+      updatePlazaBadges();
+      return true;
+    }
+
+    const tidyItems = document.getElementById('tidyItems');
+    const dock = document.getElementById('id-upgrade-dock');
+    if (!tidyItems && !dock) return false;
+
     if (!pzBtn) {
       pzBtn = document.createElement('button');
       pzBtn.type = 'button';
       pzBtn.id = 'pzDockBtn';
       pzBtn.className = 'id-dock-btn';
       pzBtn.style.background = '#FFF099';
+      pzBtn.style.color = '#2D2A32';
       pzBtn.innerHTML = '🎪 Phố Xu';
       pzBtn.addEventListener('click', () => {
         playPlazaSfx('tap');
         openPlaza();
       });
     }
-    if (pzBtn.parentElement !== dock) {
+
+    if (tidyItems) {
+      pzBtn.classList.add('tidy-adopted-btn', 'tidy-order-0');
+      tidyItems.prepend(pzBtn);
+      const tray = document.getElementById('inkdayUtilityTray');
+      if (tray) tray.classList.remove('tidy-empty');
+    } else if (dock) {
       dock.prepend(pzBtn);
     }
-
-    const keywords = ['Túi Mù', 'Boss', 'Vào Trận', 'Tổng Kết', 'Sync'];
-    document.querySelectorAll('button, .id-dock-btn').forEach(el => {
-      if (el.id === 'pzDockBtn') return;
-      if (el.closest('.modal, [role="dialog"], .pz-backdrop, #bunnyCard, .mascot-box')) return;
-      const txt = (el.textContent || '').trim();
-      if (!txt || txt.length > 28 || txt.includes(':')) return;
-
-      const isDockClass = el.classList.contains('id-dock-btn');
-      const isKeywordBtn = el.tagName === 'BUTTON' && keywords.some(k => txt.includes(k));
-      if (isDockClass || isKeywordBtn) {
-        const oldBox = el.parentElement;
-        el.style.setProperty('display', 'inline-flex', 'important');
-        el.style.setProperty('visibility', 'visible', 'important');
-        el.style.setProperty('opacity', '1', 'important');
-        if (el.parentElement !== dock) {
-          dock.appendChild(el);
-        }
-        if (oldBox && oldBox !== dock && oldBox.children.length === 0) {
-          oldBox.style.display = 'none';
-          const prev = oldBox.previousElementSibling;
-          if (prev && prev.tagName === 'BUTTON' && /tiện ích/i.test(prev.textContent || '')) {
-            prev.style.display = 'none';
-          }
-        }
-      }
-    });
 
     updatePlazaBadges();
     return true;
   }
+
   /* -------------------------------------------------
      8. RENDER NỘI DUNG 5 GIAN HÀNG
      ------------------------------------------------- */
@@ -2066,15 +2048,23 @@
     installDoubleCoinHook();
     autoCheckStreakShield();
     renderMascotFlowerVase();
-    setTimeout(renderMascotFlowerVase, 400);
 
-    injectPlazaDockButton();
-    let syncTries = 0;
-    const syncTimer = setInterval(() => {
-      injectPlazaDockButton();
-      syncTries++;
-      if (syncTries >= 15) clearInterval(syncTimer);
-    }, 300);
+    if (typeof window.renderBunnyMascot === 'function' && !window.renderBunnyMascot._pzVaseWrapped) {
+      const prevMascot = window.renderBunnyMascot;
+      window.renderBunnyMascot = function (forcedMood = null) {
+        prevMascot(forcedMood);
+        renderMascotFlowerVase();
+      };
+      window.renderBunnyMascot._pzVaseWrapped = true;
+    }
+
+    if (!injectPlazaDockButton()) {
+      let tries = 0;
+      const waitDock = setInterval(() => {
+        tries++;
+        if (injectPlazaDockButton() || tries >= 15) clearInterval(waitDock);
+      }, 250);
+    }
   }
 
   if (document.readyState === 'loading') {
