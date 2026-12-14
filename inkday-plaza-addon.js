@@ -1,10 +1,13 @@
 /* ============================================================================
-   INKDAY PLAZA ADD-ON v1.3 ("PHỐ XU" — BẢN SẠCH, HỢP TÁC MƯỢT VỚI UI-TIDY V5)
+   INKDAY PLAZA ADD-ON v1.4 ("PHỐ XU" — VƯỜN THẢO MỘC 12 LOÀI & NHÀ KÍNH VIP)
    - Quán Ăn Vặt (20-45 xu) + Cấp Thân Mật + Khiên Giữ Chuỗi (tự cứu chuỗi)
    - Vòng Quay Hôm Nay (30 xu/lượt) + Buff x2 Xu tự nhân khi tick task
    - Quầy Tarot (1 lá Free/ngày, 3 lá 40 xu) + Album đủ 22 Lá Ẩn Chính (3D flip)
-   - Vườn Thảo Mộc Mini + Nhà Kính SVG + Bình Hoa cạnh linh vật (không giật 1s)
+   - Vườn Thảo Mộc 12 loài (30 phút -> 48 tiếng) + Thanh tiến độ + Mở Chậu 4 VIP
+   - Tưới Nước (giảm 25% thời gian) & Phân Ánh Trăng (giảm 4 tiếng / nở ngay)
+   - Nhà Kính 12 hũ thủy tinh SVG + Trưng bày bình hoa cạnh Linh Vật
    - 3 Gói Tính Cách mới (Quý Tộc, Kiếm Hiệp, Tiên Tri Vũ Trụ)
+   - Hợp tác mượt mà 100% với ui-tidy-addon.js (V5) & pixel.js
    ============================================================================ */
 (function () {
   'use strict';
@@ -13,7 +16,7 @@
   const DISPLAY_FLOWER_KEY = 'inkday_display_flower_v1';
 
   /* -------------------------------------------------
-     1. DỮ LIỆU 5 GIAN HÀNG & NHÀ KÍNH
+     1. DỮ LIỆU 5 GIAN HÀNG & 12 LOÀI HOA NHÀ KÍNH
      ------------------------------------------------- */
   const SNACKS = [
     { id: 'carrot', name: 'Cà Rốt Mật Ong', icon: '🥕', price: 20, bond: 12, fav: 'bunny', desc: 'Giòn rụm ngọt thanh, ăn lấy sức chạy kèo.' },
@@ -37,7 +40,7 @@
     { id: 'jackpot', label: '🪙 +80 xu', full: 'NỔ HŨ! Cộng thẳng +80 xu vào túi!', color: '#FFB5C2' },
     { id: 'snack', label: '🍡 Mochi', full: 'Tặng ngay 1 Mochi Matcha (+18 Thân mật)!', color: '#D8F3DC' },
     { id: 'shard', label: '🛡️ Mảnh', full: 'Nhặt được 1 Mảnh Khiên (2 mảnh = 1 Khiên)!', color: '#CBE4FF' },
-    { id: 'fert', label: '✨ Phân bón', full: 'Tặng 1 gói Phân Ánh Trăng cho Vườn Mini!', color: '#E2D4FF' },
+    { id: 'fert', label: '✨ Phân bón', full: 'Tặng 1 gói Phân Ánh Trăng (-4 tiếng) cho Vườn Mini!', color: '#E2D4FF' },
     { id: 'refund', label: '🪙 +35 xu', full: 'Lời nhẹ nhàng +35 xu xài chơi!', color: '#FFE5B4' },
     { id: 'xp', label: '🌟 +40 XP', full: 'Bùng nổ tinh thần! Nhận ngay +40 XP!', color: '#C3ECEA' },
     { id: 'prophecy', label: '🔮 Quẻ xàm', full: 'Nhận 1 lời tiên tri vũ trụ + 15 xu an ủi!', color: '#FFD6E8' }
@@ -52,14 +55,29 @@
     'Bé Thỏ vừa bói bằng cà rốt: hôm nay bạn làm gì cũng suôn sẻ bất ngờ!'
   ];
 
+  /* 12 loài hoa sắp xếp theo tiến độ từ 30 phút -> 48 tiếng (2 ngày) */
   const SEEDS = [
-    { id: 'clover', name: 'Cỏ Bốn Lá', icon: '🍀', price: 25, mins: 3, color: '#4ADE80', petal: '#22C55E', bond: 10, xp: 15 },
-    { id: 'strawberry', name: 'Dâu Tây Ngọt', icon: '🍓', price: 35, mins: 5, color: '#FB7185', petal: '#FF3B6B', bond: 14, xp: 20 },
-    { id: 'hydrangea', name: 'Cẩm Tú Cầu', icon: '💐', price: 45, mins: 8, color: '#93C5FD', petal: '#A78BFA', bond: 18, xp: 25 },
-    { id: 'sakura', name: 'Hoa Anh Đào', icon: '🌸', price: 55, mins: 10, color: '#F9A8D4', petal: '#F472B6', bond: 22, xp: 30 },
-    { id: 'mushroom', name: 'Nấm Đom Đóm', icon: '🍄', price: 65, mins: 12, color: '#F87171', petal: '#FEF08A', bond: 26, xp: 35 },
-    { id: 'moonflower', name: 'Hoa Ánh Trăng', icon: '🌙', price: 80, mins: 15, color: '#E5C169', petal: '#FDE68A', bond: 35, xp: 45 }
+    { id: 'clover',        name: 'Cỏ Bốn Lá',        icon: '🍀', price: 25,  mins: 30,   tier: 'Thường',     color: '#4ADE80', petal: '#22C55E', bond: 15,  xp: 20 },
+    { id: 'strawberry',    name: 'Dâu Tây Ngọt',     icon: '🍓', price: 40,  mins: 90,   tier: 'Thường',     color: '#FB7185', petal: '#FF3B6B', bond: 22,  xp: 30 },
+    { id: 'sunflower',     name: 'Hướng Dương',      icon: '🌻', price: 45,  mins: 120,  tier: 'Thường',     color: '#FACC15', petal: '#F59E0B', bond: 26,  xp: 35 },
+    { id: 'hydrangea',     name: 'Cẩm Tú Cầu',       icon: '💐', price: 55,  mins: 180,  tier: 'Hiếm',       color: '#93C5FD', petal: '#A78BFA', bond: 32,  xp: 45 },
+    { id: 'tulip',         name: 'Tulip Hồng Phấn',  icon: '🌷', price: 65,  mins: 240,  tier: 'Hiếm',       color: '#F472B6', petal: '#EC4899', bond: 38,  xp: 52 },
+    { id: 'sakura',        name: 'Hoa Anh Đào',      icon: '🌸', price: 75,  mins: 360,  tier: 'Hiếm',       color: '#F9A8D4', petal: '#F472B6', bond: 45,  xp: 60 },
+    { id: 'lavender',      name: 'Oải Hương Tím',    icon: '🪻', price: 85,  mins: 480,  tier: 'Quý',        color: '#C084FC', petal: '#9333EA', bond: 54,  xp: 72 },
+    { id: 'mushroom',      name: 'Nấm Đom Đóm',      icon: '🍄', price: 95,  mins: 720,  tier: 'Quý',        color: '#F87171', petal: '#FEF08A', bond: 65,  xp: 85 },
+    { id: 'lotus',         name: 'Hoa Sen Sương',    icon: '🪷', price: 115, mins: 960,  tier: 'Quý',        color: '#F9A8D4', petal: '#FB7185', bond: 80,  xp: 100 },
+    { id: 'moonflower',    name: 'Hoa Ánh Trăng',    icon: '🌙', price: 130, mins: 1440, tier: 'Cực Phẩm',   color: '#E5C169', petal: '#FDE68A', bond: 100, xp: 120 },
+    { id: 'velvetrose',    name: 'Hồng Nhung Đêm',   icon: '🌹', price: 160, mins: 2160, tier: 'Cực Phẩm',   color: '#E11D48', petal: '#9F1239', bond: 135, xp: 160 },
+    { id: 'crystalspider', name: 'Bỉ Ngạn Tuyết',    icon: '💠', price: 220, mins: 2880, tier: 'Huyền Thoại', color: '#38BDF8', petal: '#BAE6FD', bond: 190, xp: 220 }
   ];
+
+  const TIER_COLORS = {
+    'Thường':      { bg: '#DCFCE7', text: '#166534' },
+    'Hiếm':        { bg: '#E0F2FE', text: '#075985' },
+    'Quý':         { bg: '#F3E8FF', text: '#6B21A8' },
+    'Cực Phẩm':    { bg: '#FEF3C7', text: '#92400E' },
+    'Huyền Thoại': { bg: '#FCE7F3', text: '#9D174D' }
+  };
 
   const BOTANICAL_DB = {
     clover: {
@@ -96,6 +114,29 @@
           <circle cx="0" cy="0" r="3" fill="#FACC15" stroke="#221A26" stroke-width="1.4"/>
         </g>`
     },
+    sunflower: {
+      id: 'sunflower',
+      name: 'Hướng Dương Nắng Sớm',
+      latin: 'Helianthus Solis',
+      meaning: 'Luôn hướng về phía ánh sáng, năng lượng rực rỡ xua tan mọi cơn lười.',
+      bg: 'linear-gradient(160deg, #FEF9C3, #FFEDD5)',
+      svg: `
+        <path d="M50 78 Q52 60 50 44" stroke="#15803D" stroke-width="3.6" fill="none" stroke-linecap="round"/>
+        <ellipse cx="37" cy="61" rx="10" ry="5" transform="rotate(-24 37 61)" fill="#4ADE80" stroke="#221A26" stroke-width="2"/>
+        <ellipse cx="63" cy="63" rx="9" ry="4.5" transform="rotate(24 63 63)" fill="#22C55E" stroke="#221A26" stroke-width="2"/>
+        <g transform="translate(50, 36)">
+          <ellipse cx="0" cy="-16" rx="4.8" ry="8.5" fill="#FACC15" stroke="#221A26" stroke-width="1.6"/>
+          <ellipse cx="11" cy="-11" rx="4.8" ry="8.5" transform="rotate(45 11 -11)" fill="#FDE047" stroke="#221A26" stroke-width="1.6"/>
+          <ellipse cx="16" cy="0" rx="4.8" ry="8.5" transform="rotate(90 16 0)" fill="#FACC15" stroke="#221A26" stroke-width="1.6"/>
+          <ellipse cx="11" cy="11" rx="4.8" ry="8.5" transform="rotate(135 11 11)" fill="#FDE047" stroke="#221A26" stroke-width="1.6"/>
+          <ellipse cx="0" cy="16" rx="4.8" ry="8.5" fill="#FACC15" stroke="#221A26" stroke-width="1.6"/>
+          <ellipse cx="-11" cy="11" rx="4.8" ry="8.5" transform="rotate(-135 -11 11)" fill="#FDE047" stroke="#221A26" stroke-width="1.6"/>
+          <ellipse cx="-16" cy="0" rx="4.8" ry="8.5" transform="rotate(-90 -16 0)" fill="#FACC15" stroke="#221A26" stroke-width="1.6"/>
+          <ellipse cx="-11" cy="-11" rx="4.8" ry="8.5" transform="rotate(-45 -11 -11)" fill="#FDE047" stroke="#221A26" stroke-width="1.6"/>
+          <circle cx="0" cy="0" r="10.5" fill="#78350F" stroke="#221A26" stroke-width="2.1"/>
+          <circle cx="-3.5" cy="-2.5" r="1.3" fill="#FDE047"/><circle cx="3.5" cy="-2" r="1.3" fill="#FDE047"/><circle cx="0" cy="3.5" r="1.3" fill="#FDE047"/>
+        </g>`
+    },
     hydrangea: {
       id: 'hydrangea',
       name: 'Cẩm Tú Cầu Mây Trời',
@@ -113,6 +154,20 @@
         <circle cx="50" cy="44" r="10" fill="#BAE6FD" stroke="#221A26" stroke-width="1.9"/>
         <circle cx="50" cy="34" r="9" fill="#DDD6FE" stroke="#221A26" stroke-width="1.9"/>
         <circle cx="50" cy="34" r="2.4" fill="#FEF08A"/>`
+    },
+    tulip: {
+      id: 'tulip',
+      name: 'Tulip Hồng Phấn',
+      latin: 'Tulipa Rosae',
+      meaning: 'Dịu dàng, kiêu sa và mang lại cảm giác ngọt ngào như một chiều mùa xuân.',
+      bg: 'linear-gradient(160deg, #FCE7F3, #FDF2F8)',
+      svg: `
+        <path d="M50 78 Q49 58 50 46" stroke="#15803D" stroke-width="3.6" fill="none" stroke-linecap="round"/>
+        <path d="M49 71 C33 65 29 50 37 44 C41 53 45 60 50 67 Z" fill="#4ADE80" stroke="#221A26" stroke-width="2"/>
+        <path d="M51 71 C67 65 71 50 63 44 C59 53 55 60 50 67 Z" fill="#22C55E" stroke="#221A26" stroke-width="2"/>
+        <path d="M35 34 C35 20 44 21 50 30 C56 21 65 20 65 34 C65 46 58 51 50 51 C42 51 35 46 35 34 Z" fill="#F472B6" stroke="#221A26" stroke-width="2.2" stroke-linejoin="round"/>
+        <path d="M43 27 C46 17 54 17 57 27 C59 38 56 49 50 49 C44 49 41 38 43 27 Z" fill="#FBCFE8" stroke="#221A26" stroke-width="2"/>
+        <path d="M46 28 Q50 22 54 28" stroke="#FFFFFF" stroke-width="2" fill="none" stroke-linecap="round" opacity="0.8"/>`
     },
     sakura: {
       id: 'sakura',
@@ -139,6 +194,25 @@
           <circle cx="0" cy="0" r="3.6" fill="#FEF08A"/>
         </g>`
     },
+    lavender: {
+      id: 'lavender',
+      name: 'Oải Hương Hoàng Hôn',
+      latin: 'Lavandula Vespera',
+      meaning: 'Hương thơm êm dịu giúp tâm trí thư giãn sâu và ngủ thật ngon giấc.',
+      bg: 'linear-gradient(160deg, #F3E8FF, #EDE9FE)',
+      svg: `
+        <path d="M50 78 Q46 54 38 30 M50 78 Q50 50 50 22 M50 78 Q55 54 63 32" stroke="#4D7C0F" stroke-width="2.6" fill="none" stroke-linecap="round"/>
+        <g fill="#A855F7" stroke="#221A26" stroke-width="1.5">
+          <ellipse cx="50" cy="21" rx="4" ry="5.5" fill="#DDD6FE"/>
+          <ellipse cx="45" cy="28" rx="4" ry="4.5"/><ellipse cx="55" cy="28" rx="4" ry="4.5"/>
+          <ellipse cx="45" cy="36" rx="4.2" ry="4.5" fill="#C084FC"/><ellipse cx="55" cy="36" rx="4.2" ry="4.5" fill="#C084FC"/>
+          <ellipse cx="46" cy="44" rx="4" ry="4.2"/><ellipse cx="54" cy="44" rx="4" ry="4.2"/>
+          <ellipse cx="38" cy="30" rx="3.5" ry="4.8" fill="#DDD6FE"/>
+          <ellipse cx="35" cy="37" rx="3.6" ry="4" fill="#C084FC"/><ellipse cx="42" cy="38" rx="3.6" ry="4"/>
+          <ellipse cx="63" cy="32" rx="3.5" ry="4.8" fill="#DDD6FE"/>
+          <ellipse cx="59" cy="39" rx="3.6" ry="4"/><ellipse cx="66" cy="39" rx="3.6" ry="4" fill="#C084FC"/>
+        </g>`
+    },
     mushroom: {
       id: 'mushroom',
       name: 'Nấm Đom Đóm Rừng Đêm',
@@ -153,6 +227,23 @@
         <circle cx="65" cy="44" r="3.4" fill="#FEF08A"/>
         <path d="M62 78 L64 64 H72 L74 78 Z" fill="#FEF3C7" stroke="#221A26" stroke-width="1.8"/>
         <path d="M56 66 C56 54 80 54 80 66 Z" fill="#F472B6" stroke="#221A26" stroke-width="1.9"/>`
+    },
+    lotus: {
+      id: 'lotus',
+      name: 'Hoa Sen Sương Mai',
+      latin: 'Nelumbo Matutina',
+      meaning: 'Tĩnh tại và thanh cao giữa bộn bề — càng kiên nhẫn, bông hoa nở càng đẹp.',
+      bg: 'linear-gradient(160deg, #ECFDF5, #FCE7F3)',
+      svg: `
+        <path d="M50 78 Q50 62 50 50" stroke="#15803D" stroke-width="3.4" fill="none" stroke-linecap="round"/>
+        <ellipse cx="50" cy="54" rx="26" ry="7" fill="#4ADE80" stroke="#221A26" stroke-width="2.1"/>
+        <path d="M50 54 L66 50" stroke="#15803D" stroke-width="2"/>
+        <ellipse cx="32" cy="43" rx="11" ry="6" transform="rotate(-22 32 43)" fill="#F9A8D4" stroke="#221A26" stroke-width="1.9"/>
+        <ellipse cx="68" cy="43" rx="11" ry="6" transform="rotate(22 68 43)" fill="#F9A8D4" stroke="#221A26" stroke-width="1.9"/>
+        <ellipse cx="39" cy="37" rx="8" ry="13" transform="rotate(-24 39 37)" fill="#FBCFE8" stroke="#221A26" stroke-width="1.9"/>
+        <ellipse cx="61" cy="37" rx="8" ry="13" transform="rotate(24 61 37)" fill="#FBCFE8" stroke="#221A26" stroke-width="1.9"/>
+        <ellipse cx="50" cy="34" rx="8.5" ry="15" fill="#FFF1F2" stroke="#221A26" stroke-width="2"/>
+        <circle cx="50" cy="41" r="4.5" fill="#FACC15" stroke="#221A26" stroke-width="1.6"/>`
     },
     moonflower: {
       id: 'moonflower',
@@ -171,6 +262,49 @@
           <ellipse cx="-8" cy="11" rx="7" ry="13" transform="rotate(-144 -8 11)" fill="#FEF3C7" stroke="#E5C169" stroke-width="2"/>
           <ellipse cx="-12" cy="-3" rx="7" ry="13" transform="rotate(-72 -12 -3)" fill="#FFFBEB" stroke="#E5C169" stroke-width="2"/>
           <path d="M-4 -4 A6 6 0 1 0 5 4 A4.5 4.5 0 1 1 -4 -4 Z" fill="#FACC15" stroke="#221A26" stroke-width="1.2"/>
+        </g>`
+    },
+    velvetrose: {
+      id: 'velvetrose',
+      name: 'Hồng Nhung Đêm Sao',
+      latin: 'Rosa Nocturna',
+      meaning: 'Quyến rũ, bí ẩn và sâu sắc — dành riêng cho những mục tiêu bạn theo đuổi tới cùng.',
+      bg: 'linear-gradient(160deg, #2D0A1B, #4C0519)',
+      svg: `
+        <path d="M50 78 Q51 60 50 48" stroke="#15803D" stroke-width="3.4" fill="none" stroke-linecap="round"/>
+        <path d="M50 64 L44 61 M50 57 L56 54" stroke="#E5C169" stroke-width="1.8" stroke-linecap="round"/>
+        <ellipse cx="36" cy="61" rx="10" ry="4.5" transform="rotate(-24 36 61)" fill="#166534" stroke="#E5C169" stroke-width="1.5"/>
+        <ellipse cx="64" cy="63" rx="9" ry="4.2" transform="rotate(24 64 63)" fill="#166534" stroke="#E5C169" stroke-width="1.5"/>
+        <g transform="translate(50, 36)">
+          <circle cx="-8" cy="2" r="10.5" fill="#9F1239" stroke="#E5C169" stroke-width="1.8"/>
+          <circle cx="8" cy="2" r="10.5" fill="#9F1239" stroke="#E5C169" stroke-width="1.8"/>
+          <circle cx="0" cy="-6" r="11.5" fill="#BE123C" stroke="#E5C169" stroke-width="1.8"/>
+          <circle cx="0" cy="2" r="10" fill="#E11D48" stroke="#221A26" stroke-width="1.7"/>
+          <path d="M-5 1 C-5 -5 5 -5 5 1 C5 5 -2 6 -2 2 C-2 0 2 0 1 2" stroke="#FFE4E6" stroke-width="1.9" fill="none" stroke-linecap="round"/>
+        </g>
+        <circle cx="24" cy="24" r="2" fill="#FDE047"/><circle cx="77" cy="28" r="2.2" fill="#FDE047"/>`
+    },
+    crystalspider: {
+      id: 'crystalspider',
+      name: 'Bỉ Ngạn Pha Lê Tuyết',
+      latin: 'Lycoris Crystalla',
+      meaning: 'Đóa hoa truyền thuyết nở sau 2 ngày chăm chút — biểu tượng của sự bền bỉ đáng nể.',
+      bg: 'linear-gradient(160deg, #0F172A, #1E3A8A)',
+      svg: `
+        <path d="M50 78 Q50 58 50 42" stroke="#7DD3FC" stroke-width="3.2" fill="none" stroke-linecap="round"/>
+        <g transform="translate(50, 38)">
+          <path d="M0 0 C-14 -14 -24 -6 -28 2" stroke="#BAE6FD" stroke-width="2.4" fill="none" stroke-linecap="round"/>
+          <path d="M0 0 C14 -14 24 -6 28 2" stroke="#BAE6FD" stroke-width="2.4" fill="none" stroke-linecap="round"/>
+          <path d="M0 0 C-10 -22 -22 -20 -24 -12" stroke="#38BDF8" stroke-width="2.2" fill="none" stroke-linecap="round"/>
+          <path d="M0 0 C10 -22 22 -20 24 -12" stroke="#38BDF8" stroke-width="2.2" fill="none" stroke-linecap="round"/>
+          <path d="M0 0 C-16 2 -24 10 -22 18" stroke="#E0F2FE" stroke-width="2.2" fill="none" stroke-linecap="round"/>
+          <path d="M0 0 C16 2 24 10 22 18" stroke="#E0F2FE" stroke-width="2.2" fill="none" stroke-linecap="round"/>
+          <polygon points="0,-20 5,-6 0,2 -5,-6" fill="#E0F2FE" stroke="#0284C7" stroke-width="1.5"/>
+          <polygon points="-14,-8 -3,-2 -4,6 -16,2" fill="#BAE6FD" stroke="#0284C7" stroke-width="1.4"/>
+          <polygon points="14,-8 3,-2 4,6 16,2" fill="#BAE6FD" stroke="#0284C7" stroke-width="1.4"/>
+          <circle cx="0" cy="-1" r="4.5" fill="#FFFFFF" stroke="#38BDF8" stroke-width="1.8"/>
+          <circle cx="-24" cy="-12" r="2" fill="#FEF08A"/><circle cx="24" cy="-12" r="2" fill="#FEF08A"/>
+          <circle cx="-28" cy="2" r="2" fill="#FFFFFF"/><circle cx="28" cy="2" r="2" fill="#FFFFFF"/>
         </g>`
     }
   };
@@ -301,6 +435,7 @@
       tarotCounts: {},
       lastReading: null,
       pots: [null, null, null],
+      pot4Unlocked: false,
       harvested: {},
       goldenHarvests: 0,
       unlockedPersonas: ['soft', 'spicy']
@@ -314,7 +449,10 @@
       const parsed = JSON.parse(raw);
       const def = createDefaultPlaza();
       const merged = { ...def, ...(parsed && typeof parsed === 'object' ? parsed : {}) };
-      if (!Array.isArray(merged.pots) || merged.pots.length !== 3) merged.pots = [null, null, null];
+      const targetLen = merged.pot4Unlocked ? 4 : 3;
+      if (!Array.isArray(merged.pots)) merged.pots = [null, null, null];
+      while (merged.pots.length < targetLen) merged.pots.push(null);
+      if (merged.pots.length > targetLen) merged.pots = merged.pots.slice(0, targetLen);
       if (!Array.isArray(merged.tarotUnlocked)) merged.tarotUnlocked = [];
       if (!merged.tarotCounts || typeof merged.tarotCounts !== 'object') merged.tarotCounts = {};
       if (!merged.harvested || typeof merged.harvested !== 'object') merged.harvested = {};
@@ -575,7 +713,7 @@
   }
 
   /* -------------------------------------------------
-     5. CSS CHO PHỐ XU, BÀN TAROT & NHÀ KÍNH
+     5. CSS CHO PHỐ XU, BÀN TAROT & NHÀ KÍNH 12 LOÀI
      ------------------------------------------------- */
   function injectStyles() {
     if (document.getElementById('pz-styles')) return;
@@ -909,11 +1047,12 @@
       }
       .pz-album-slot.unlocked:hover { transform: translateY(-2px); }
 
+      /* Vườn Thảo Mộc & Thanh Tiến Độ Trồng */
       .pz-pot-card {
         background: linear-gradient(180deg, #F0FDF4 0%, #FFFBEB 100%);
         border: 2px solid #2D2A32;
         border-radius: 16px;
-        padding: 8px 6px;
+        padding: 8px 7px;
         text-align: center;
         display: flex;
         flex-direction: column;
@@ -924,6 +1063,28 @@
       .pz-pot-card.ready {
         background: linear-gradient(180deg, #FEF9C3 0%, #DCFCE7 100%);
         border-color: #15803D;
+      }
+      .pz-pot-prog-track {
+        width: 100%;
+        height: 7px;
+        background: #FFFFFF;
+        border: 1.4px solid #2D2A32;
+        border-radius: 99px;
+        overflow: hidden;
+      }
+      .pz-pot-prog-fill {
+        height: 100%;
+        background: linear-gradient(90deg, #4ADE80, #FACC15);
+        transition: width 0.4s ease;
+      }
+      .pz-seed-tier {
+        display: inline-block;
+        font-size: 9px;
+        font-weight: 800;
+        padding: 1px 6px;
+        border-radius: 99px;
+        border: 1.2px solid #2D2A32;
+        margin-bottom: 2px;
       }
       .pz-plant-sway, .gh-sway {
         transform-box: fill-box;
@@ -989,6 +1150,9 @@
       else localStorage.removeItem(DISPLAY_FLOWER_KEY);
     } catch {}
     renderMascotFlowerVase();
+    if (window.InkDayPixel && typeof window.InkDayPixel.refresh === 'function') {
+      window.InkDayPixel.refresh();
+    }
     if (activeTab === 'garden' && document.getElementById('pzBackdrop')?.classList.contains('open')) {
       const body = document.getElementById('pzBody');
       if (body) renderGardenTab(body);
@@ -1020,6 +1184,7 @@
   function openFlowerViewer(flowerId) {
     const f = BOTANICAL_DB[flowerId];
     if (!f) return;
+    const seedInfo = SEEDS.find(s => s.id === flowerId);
     const count = (plaza.harvested && plaza.harvested[flowerId]) || 0;
     const isDisplayed = getDisplayedFlower() === flowerId;
 
@@ -1032,6 +1197,9 @@
       document.body.appendChild(modal);
     }
 
+    const tier = seedInfo ? seedInfo.tier : 'Thường';
+    const tc = TIER_COLORS[tier] || TIER_COLORS['Thường'];
+
     modal.innerHTML = `
       <div class="gh-sheet">
         <div style="display:flex;justify-content:space-between;align-items:center;">
@@ -1039,7 +1207,8 @@
           <button type="button" id="ghCloseBtn" style="width:28px;height:28px;border-radius:9px;border:2px solid #2D2A32;background:#FFB5C2;font-weight:900;cursor:pointer;">✕</button>
         </div>
         <div class="gh-stage" style="background:${f.bg};">${getVaseSvg(flowerId, (plaza.goldenHarvests || 0) > 0)}</div>
-        <h3 style="margin:0;font-family:'Mali',sans-serif;font-size:18px;font-weight:800;">${f.name}</h3>
+        <span class="pz-seed-tier" style="background:${tc.bg};color:${tc.text};font-size:10.5px;">✦ ${tier}${seedInfo ? ` • ⏱️ ${formatSeedTime(seedInfo.mins)}` : ''}</span>
+        <h3 style="margin:3px 0 0;font-family:'Mali',sans-serif;font-size:18px;font-weight:800;">${f.name}</h3>
         <div style="font-size:11.5px;font-style:italic;color:#6B7280;margin:2px 0 8px;">${f.latin} • Đã thu hoạch ×${count} đóa</div>
         <p style="font-size:13px;line-height:1.45;background:#FFF7ED;border:1.8px dashed #2D2A32;border-radius:12px;padding:8px 10px;margin:0 0 12px;">
           “${f.meaning}”
@@ -1067,7 +1236,7 @@
   }
 
   /* -------------------------------------------------
-     7. KHUNG MODAL & GẮN NÚT PHỐ XU SẠCH SẼ (KHÔNG XUNG ĐỘT UI-TIDY)
+     7. KHUNG MODAL & GẮN NÚT PHỐ XU SẠCH SẼ (HỢP TÁC UI-TIDY V5)
      ------------------------------------------------- */
   let activeTab = 'snacks';
   let tarotSubTab = 'draw';
@@ -1687,13 +1856,19 @@
     });
   }
 
-  /* === TAB 4: VƯỜN THẢO MỘC MINI + NHÀ KÍNH SVG TRỰC TIẾP === */
+  /* === TAB 4: VƯỜN THẢO MỘC 12 LOÀI (30 PHÚT -> 48 TIẾNG) + NHÀ KÍNH SVG === */
+  function getPotProgress(pot) {
+    if (!pot) return 0;
+    const remain = pot.readyAt - Date.now();
+    if (remain <= 0) return 1;
+    const totalMs = Math.max(1000, pot.readyAt - pot.plantedAt);
+    return Math.min(0.99, Math.max(0, (Date.now() - pot.plantedAt) / totalMs));
+  }
+
   function getPotStage(pot) {
     if (!pot) return -1;
-    const remain = pot.readyAt - Date.now();
-    if (remain <= 0) return 2;
-    const totalMs = Math.max(1000, pot.readyAt - pot.plantedAt);
-    const pct = Math.min(1, Math.max(0, (Date.now() - pot.plantedAt) / totalMs));
+    const pct = getPotProgress(pot);
+    if (pct >= 1) return 2;
     return pct < 0.35 ? 0 : 1;
   }
 
@@ -1704,7 +1879,7 @@
       <ellipse cx="45" cy="57" rx="22" ry="4" fill="#6F4E37"/>`;
 
     if (!pot) {
-      return `<svg viewBox="0 0 90 94" width="76" height="80">${basePot}<text x="45" y="42" text-anchor="middle" font-size="16" opacity="0.45">＋</text></svg>`;
+      return `<svg viewBox="0 0 90 94" width="74" height="78">${basePot}<text x="45" y="42" text-anchor="middle" font-size="16" opacity="0.45">＋</text></svg>`;
     }
 
     const seed = SEEDS.find(s => s.id === pot.seedId) || SEEDS[0];
@@ -1743,30 +1918,47 @@
         </g>`;
     }
 
-    return `<svg viewBox="0 0 90 94" width="76" height="80">${plant}${basePot}</svg>`;
+    return `<svg viewBox="0 0 90 94" width="74" height="78">${plant}${basePot}</svg>`;
   }
 
   function formatRemain(ms) {
     if (ms <= 0) return 'Nở rộ ✨';
     const sec = Math.ceil(ms / 1000);
-    const m = Math.floor(sec / 60);
+    const d = Math.floor(sec / 86400);
+    const h = Math.floor((sec % 86400) / 3600);
+    const m = Math.floor((sec % 3600) / 60);
     const s = sec % 60;
+    if (d > 0) return `${d} ngày ${h}g ${String(m).padStart(2, '0')}p`;
+    if (h > 0) return `${h}g ${String(m).padStart(2, '0')}p`;
     return m > 0 ? `${m}p ${String(s).padStart(2, '0')}s` : `${s}s`;
+  }
+
+  function formatSeedTime(mins) {
+    if (mins >= 1440 && mins % 1440 === 0) return `${mins / 1440} ngày`;
+    if (mins >= 60) {
+      const h = Math.floor(mins / 60);
+      const m = mins % 60;
+      return m > 0 ? `${h}g${m}p` : `${h} tiếng`;
+    }
+    return `${mins} phút`;
   }
 
   function renderGardenTab(body) {
     const emptyIdx = plaza.pots.findIndex(p => p === null);
     const harvested = plaza.harvested || {};
     const totalHarvested = Object.values(harvested).reduce((a, b) => a + b, 0);
+    const speciesUnlocked = Object.keys(BOTANICAL_DB).filter(id => (harvested[id] || 0) > 0).length;
+    const totalSpecies = Object.keys(BOTANICAL_DB).length;
     const curDisp = getDisplayedFlower();
+    const potGridClass = plaza.pots.length === 4 ? 'pz-grid-2' : 'pz-grid-3';
 
     body.innerHTML = `
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;flex-wrap:wrap;gap:6px;">
-        <span style="font-family:'Mali',sans-serif;font-weight:800;font-size:14px;">🌱 3 Chậu Thảo Mộc Của Bạn</span>
-        <span class="pz-fav-tag" style="background:#E2D4FF;">✨ Phân miễn phí: ${plaza.freeFertilizers}</span>
+        <span style="font-family:'Mali',sans-serif;font-weight:800;font-size:14px;">🌱 ${plaza.pots.length} Chậu Thảo Mộc Của Bạn</span>
+        <span class="pz-fav-tag" style="background:#E2D4FF;">✨ Phân Ánh Trăng (-4g): ${plaza.freeFertilizers}</span>
       </div>
 
-      <div class="pz-grid-3" style="margin-bottom:12px;">
+      <div class="${potGridClass}" style="margin-bottom:9px;">
         ${plaza.pots.map((pot, idx) => {
           if (!pot) {
             return `
@@ -1778,44 +1970,67 @@
           }
           const seed = SEEDS.find(s => s.id === pot.seedId) || SEEDS[0];
           const remain = pot.readyAt - Date.now();
+          const pct = Math.round(getPotProgress(pot) * 100);
           const stage = getPotStage(pot);
           const ready = stage === 2;
           return `
             <div class="pz-pot-card ${ready ? 'ready' : ''}">
               ${buildPotSvg(pot)}
               <div style="font-family:'Mali',sans-serif;font-size:12px;font-weight:800;">${seed.icon} ${seed.name}</div>
-              <div data-pot-timer="${idx}" data-stage="${stage}" style="font-size:11px;font-weight:700;color:${ready ? '#15803D' : '#666'};">${formatRemain(remain)}</div>
+              <div class="pz-pot-prog-track"><div class="pz-pot-prog-fill" data-pot-bar="${idx}" style="width:${pct}%"></div></div>
+              <div data-pot-timer="${idx}" data-stage="${stage}" style="font-size:11px;font-weight:700;color:${ready ? '#15803D' : '#555'};">${formatRemain(remain)}</div>
               ${ready
                 ? `<button type="button" class="pz-btn hot" data-harvest="${idx}" style="width:100%;padding:5px 4px;font-size:11px;">✨ Thu hoạch</button>`
                 : `<div style="display:flex;gap:4px;width:100%;">
-                     <button type="button" class="pz-btn blue" data-water="${idx}" title="Tưới nước giảm 50% thời gian (10 xu)" style="flex:1;padding:4px 2px;font-size:10.5px;">💧10</button>
-                     <button type="button" class="pz-btn gold" data-fert="${idx}" title="Bón phân ánh trăng nở ngay!" style="flex:1;padding:4px 2px;font-size:10.5px;">${plaza.freeFertilizers > 0 ? '✨Free' : '✨25'}</button>
+                     <button type="button" class="pz-btn blue" data-water="${idx}" title="Tưới nước giảm 25% thời gian còn lại (15 xu)" style="flex:1;padding:4px 2px;font-size:10.5px;">💧15</button>
+                     <button type="button" class="pz-btn gold" data-fert="${idx}" title="Bón Phân Ánh Trăng giảm ngay 4 tiếng (nếu dưới 4 tiếng sẽ nở tức thì!)" style="flex:1;padding:4px 2px;font-size:10.5px;">${plaza.freeFertilizers > 0 ? '✨Free' : '✨45'}</button>
                    </div>`
               }
             </div>`;
         }).join('')}
       </div>
 
+      ${!plaza.pot4Unlocked ? `
+        <div class="pz-card" style="margin-bottom:11px;background:#FFF7ED;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:8px 10px;">
+          <div style="font-size:11.5px;line-height:1.35;">
+            <b>🪴 Mở thêm Chậu 4 VIP</b> — Tha hồ trồng song song cả hoa 30p lẫn Bỉ Ngạn 2 ngày!
+          </div>
+          <button type="button" class="pz-btn gold" id="pzUnlockPot4Btn" style="font-size:11.5px;padding:5px 10px;">Mở Chậu 4 (180 xu)</button>
+        </div>
+      ` : ''}
+
+      <div style="font-size:11px;color:#5E5568;background:#F8FAFC;border:1.5px dashed #CBD5E1;border-radius:10px;padding:6px 9px;margin-bottom:10px;">
+        💡 <b>💧 Tưới nước (15 xu):</b> rút ngắn 25% thời gian chờ &nbsp;•&nbsp; <b>✨ Phân Ánh Trăng (Free / 45 xu):</b> rút thẳng <b>4 tiếng</b> (còn dưới 4 tiếng nở tức thì!).
+      </div>
+
       <div style="font-family:'Mali',sans-serif;font-weight:800;font-size:13.5px;margin-bottom:7px;">
-        🛍️ Cửa Hàng Hạt Giống (${emptyIdx === -1 ? '3 chậu đang đầy' : `Sẽ gieo vào Chậu ${emptyIdx + 1}`})
+        🛍️ Cửa Hàng 12 Hạt Giống (${emptyIdx === -1 ? `${plaza.pots.length} chậu đang đầy` : `Sẽ gieo vào Chậu ${emptyIdx + 1}`})
       </div>
       <div class="pz-grid-3" style="margin-bottom:12px;">
-        ${SEEDS.map(s => `
-          <div class="pz-card" style="padding:8px 6px;text-align:center;">
-            <div style="font-size:24px;">${s.icon}</div>
-            <div style="font-family:'Mali',sans-serif;font-weight:800;font-size:11.5px;">${s.name}</div>
-            <div style="font-size:10px;color:#666;margin:2px 0 5px;">⏱️ ${s.mins}p • +${s.bond} tim</div>
-            <button type="button" class="pz-btn mint" data-plant="${s.id}" ${emptyIdx === -1 ? 'disabled' : ''} style="width:100%;padding:4px 4px;font-size:11px;">
-              Gieo (${s.price} xu)
-            </button>
-          </div>
-        `).join('')}
+        ${SEEDS.map(s => {
+          const tc = TIER_COLORS[s.tier] || TIER_COLORS['Thường'];
+          return `
+            <div class="pz-card" style="padding:8px 6px;text-align:center;display:flex;flex-direction:column;justify-content:space-between;">
+              <div>
+                <span class="pz-seed-tier" style="background:${tc.bg};color:${tc.text};">${s.tier}</span>
+                <div style="font-size:23px;line-height:1.15;">${s.icon}</div>
+                <div style="font-family:'Mali',sans-serif;font-weight:800;font-size:11.5px;line-height:1.2;">${s.name}</div>
+                <div style="font-size:10px;color:#555;margin:3px 0 5px;line-height:1.3;">
+                  ⏱️ <b>${formatSeedTime(s.mins)}</b><br>+${s.bond} tim • +${s.xp} XP
+                </div>
+              </div>
+              <button type="button" class="pz-btn mint" data-plant="${s.id}" ${emptyIdx === -1 ? 'disabled' : ''} style="width:100%;padding:4px 4px;font-size:11px;">
+                Gieo (${s.price} xu)
+              </button>
+            </div>
+          `;
+        }).join('')}
       </div>
 
       <div class="pz-card" style="background:linear-gradient(180deg, #FFFDF7, #F0FDF4);font-size:12px;">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
           <strong style="font-family:'Mali',sans-serif;font-size:13.5px;">
-            🏡 Nhà Kính & Kệ Hoa (${totalHarvested} đóa${plaza.goldenHarvests > 0 ? ` • 🌟 ${plaza.goldenHarvests} Đột biến` : ''})
+            🏡 Nhà Kính (${speciesUnlocked}/${totalSpecies} loài • ${totalHarvested} đóa${plaza.goldenHarvests > 0 ? ` • 🌟 ${plaza.goldenHarvests} Đột biến` : ''})
           </strong>
           <span style="font-size:11px;color:#15803D;font-weight:700;">Bấm vào hoa để ngắm & đặt cạnh linh vật!</span>
         </div>
@@ -1830,7 +2045,7 @@
                 <div class="gh-jar-art" style="background:${unlocked ? f.bg : '#E5E7EB'};">
                   ${unlocked ? getVaseSvg(f.id, false) : '<span style="font-size:24px;opacity:0.45;">🔒</span>'}
                 </div>
-                <div style="font-family:'Mali',sans-serif;font-size:11px;font-weight:800;line-height:1.2;color:${unlocked ? '#2D2A32' : '#777'};">
+                <div style="font-family:'Mali',sans-serif;font-size:10.5px;font-weight:800;line-height:1.2;color:${unlocked ? '#2D2A32' : '#777'};">
                   ${unlocked ? f.name : 'Chưa trồng'}
                 </div>
                 ${isDisp ? '<div style="font-size:9.5px;color:#EC2B7A;font-weight:800;margin-top:2px;">🪴 Đang trưng</div>' : ''}
@@ -1840,6 +2055,25 @@
         </div>
       </div>
     `;
+
+    const unlockPot4Btn = body.querySelector('#pzUnlockPot4Btn');
+    if (unlockPot4Btn) {
+      unlockPot4Btn.addEventListener('click', () => {
+        if (plaza.pot4Unlocked) return;
+        if (getCoins() < 180) {
+          toast(`Còn thiếu ${180 - getCoins()} xu để mở Chậu 4 VIP!`);
+          return;
+        }
+        addCoins(-180);
+        plaza.pot4Unlocked = true;
+        if (plaza.pots.length < 4) plaza.pots.push(null);
+        savePlaza();
+        playPlazaSfx('win');
+        if (typeof spawnDoodleBurst === 'function') spawnDoodleBurst(window.innerWidth / 2, window.innerHeight / 3, true);
+        toast('🪴 Đã mở khóa Chậu 4 VIP thành công!');
+        renderGardenTab(body);
+      });
+    }
 
     body.querySelectorAll('[data-plant]').forEach(btn => {
       btn.addEventListener('click', () => {
@@ -1856,7 +2090,7 @@
         plaza.pots[slot] = { seedId: seed.id, plantedAt: now, readyAt: now + seed.mins * 60 * 1000 };
         savePlaza();
         playPlazaSfx('water');
-        toast(`🌱 Đã gieo ${seed.icon} ${seed.name} vào Chậu ${slot + 1}!`);
+        toast(`🌱 Đã gieo ${seed.icon} ${seed.name} (${formatSeedTime(seed.mins)}) vào Chậu ${slot + 1}!`);
         renderGardenTab(body);
       });
     });
@@ -1866,16 +2100,18 @@
         const idx = Number(btn.dataset.water);
         const pot = plaza.pots[idx];
         if (!pot) return;
-        if (getCoins() < 10) {
-          toast('Cần 10 xu để tưới nước mát nha!');
+        if (getCoins() < 15) {
+          toast('Cần 15 xu để tưới nước mát nha!');
           return;
         }
-        addCoins(-10);
+        addCoins(-15);
         const remain = Math.max(0, pot.readyAt - Date.now());
-        pot.readyAt = Date.now() + Math.floor(remain * 0.5);
+        const cut = Math.max(15 * 60 * 1000, Math.min(4 * 3600 * 1000, Math.floor(remain * 0.25)));
+        const newRemain = Math.max(0, remain - cut);
+        pot.readyAt = Date.now() + newRemain;
         savePlaza();
         playPlazaSfx('water');
-        toast('💧 Đã tưới nước mát — giảm ngay 50% thời gian chờ!');
+        toast(newRemain === 0 ? '💧 Tưới nước mát — Hoa đã nở rộ ngay lập tức!' : `💧 Đã tưới nước mát — rút ngắn ${formatRemain(cut)}!`);
         renderGardenTab(body);
       });
     });
@@ -1888,16 +2124,21 @@
         if (plaza.freeFertilizers > 0) {
           plaza.freeFertilizers -= 1;
         } else {
-          if (getCoins() < 25) {
-            toast('Cần 25 xu cho Phân Ánh Trăng nở tức thì!');
+          if (getCoins() < 45) {
+            toast('Cần 45 xu cho gói Phân Ánh Trăng (-4 tiếng)!');
             return;
           }
-          addCoins(-25);
+          addCoins(-45);
         }
-        pot.readyAt = Date.now();
+        const fourHoursMs = 4 * 3600 * 1000;
+        const remain = Math.max(0, pot.readyAt - Date.now());
+        const newRemain = Math.max(0, remain - fourHoursMs);
+        pot.readyAt = Date.now() + newRemain;
         savePlaza();
         playPlazaSfx('tarot');
-        toast('✨ Phân Ánh Trăng phát sáng — Hoa nở rộ tức thì!');
+        toast(newRemain === 0
+          ? '✨ Phân Ánh Trăng phát sáng — Hoa nở rộ tức thì!'
+          : '✨ Phân Ánh Trăng phát sáng — rút ngắn ngay 4 tiếng chờ!');
         renderGardenTab(body);
       });
     });
@@ -1908,7 +2149,9 @@
         const pot = plaza.pots[idx];
         if (!pot) return;
         const seed = SEEDS.find(s => s.id === pot.seedId) || SEEDS[0];
-        const isGolden = Math.random() < 0.18;
+        const goldenChance = seed.mins >= 720 ? 0.26 : 0.20;
+        const isGolden = Math.random() < goldenChance;
+        const isFirstSpecies = !(plaza.harvested[seed.id] > 0);
 
         plaza.pots[idx] = null;
         plaza.harvested[seed.id] = (plaza.harvested[seed.id] || 0) + 1;
@@ -1916,16 +2159,17 @@
         addXp(seed.xp);
 
         if (isGolden) {
+          const goldenCoins = Math.max(40, Math.round(seed.price * 0.65));
           plaza.goldenHarvests += 1;
-          addCoins(40);
-          toast(`🌟 ĐỘT BIẾN HOA VÀNG ${seed.icon}! +40 xu, +${seed.bond} tim & +${seed.xp} XP!`);
+          addCoins(goldenCoins);
+          toast(`🌟 ĐỘT BIẾN HOA VÀNG ${seed.icon}! +${goldenCoins} xu, +${seed.bond} tim & +${seed.xp} XP!`);
         } else {
-          toast(`🧺 Thu hoạch ${seed.icon} ${seed.name} (+${seed.bond} tim, +${seed.xp} XP)!`);
+          toast(`🧺 Thu hoạch ${seed.icon} ${seed.name}${isFirstSpecies ? ' (MỞ KHÓA LOÀI MỚI!)' : ''} (+${seed.bond} tim, +${seed.xp} XP)!`);
         }
 
         savePlaza();
         playPlazaSfx('win');
-        if (typeof spawnDoodleBurst === 'function') spawnDoodleBurst(window.innerWidth / 2, window.innerHeight / 3, isGolden);
+        if (typeof spawnDoodleBurst === 'function') spawnDoodleBurst(window.innerWidth / 2, window.innerHeight / 3, isGolden || isFirstSpecies);
         renderGardenTab(body);
       });
     });
@@ -1955,10 +2199,12 @@
             const remain = pot.readyAt - Date.now();
             const stage = getPotStage(pot);
             const timerEl = body.querySelector(`[data-pot-timer="${idx}"]`);
+            const barEl = body.querySelector(`[data-pot-bar="${idx}"]`);
             if (!timerEl || Number(timerEl.dataset.stage) !== stage) {
               needFullRender = true;
             } else if (remain > 0) {
               timerEl.textContent = formatRemain(remain);
+              if (barEl) barEl.style.width = `${Math.round(getPotProgress(pot) * 100)}%`;
             }
           });
           if (needFullRender) renderGardenTab(body);
