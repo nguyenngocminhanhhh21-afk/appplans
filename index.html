@@ -2957,7 +2957,7 @@
       const r = rewards[task.difficulty] || rewards.easy;
 
       task.done = !task.done;
-      const lines = DIALOGUES[state.persona];
+      const lines = (DIALOGUES[state.persona] || DIALOGUES.soft);
 
       if (task.done) {
         state.coins += r.coin;
@@ -3119,7 +3119,7 @@
       playSound('tap');
       saveState();
       renderStatsAndTheme();
-     setMascotSpeech(pickRandom((DIALOGUES[state.persona] || DIALOGUES.soft).greet), false);
+     setMascotSpeech(pickRandom(((DIALOGUES[state.persona] || DIALOGUES.soft) || DIALOGUES.soft).greet), false);
     });
 
     // Bật tắt tiếng
@@ -3134,7 +3134,7 @@
     document.getElementById('bunnyStage').addEventListener('click', (e) => {
       playSound('tap');
       spawnDoodleBurst(e.clientX, e.clientY, false);
-      setMascotSpeech(pickRandom(DIALOGUES[state.persona].poke));
+      setMascotSpeech(pickRandom((DIALOGUES[state.persona] || DIALOGUES.soft).poke));
     });
 
     // Điều hướng tháng
@@ -3179,7 +3179,7 @@
 
       const pendingCount = state.tasks.filter(t => t.date === selectedDate && !t.done).length;
       if (next === 1 && pendingCount > 3) {
-        setMascotSpeech(DIALOGUES[state.persona].lowEnergyWarn);
+        setMascotSpeech((DIALOGUES[state.persona] || DIALOGUES.soft).lowEnergyWarn);
       }
     });
 
@@ -3209,10 +3209,10 @@
 
       if (hasSulk) {
         renderBunnyMascot('sulk');
-        setMascotSpeech(DIALOGUES[state.persona].sulk);
+        setMascotSpeech((DIALOGUES[state.persona] || DIALOGUES.soft).sulk);
       } else {
         renderBunnyMascot('sleepy');
-        setMascotSpeech(DIALOGUES[state.persona].forgive);
+        setMascotSpeech((DIALOGUES[state.persona] || DIALOGUES.soft).forgive);
       }
       showToast(`Đã dời ${pending.length} việc sang ngày mai!`);
     });
@@ -3306,7 +3306,7 @@
       renderAll();
 
       if (shouldWarnLowEnergy) {
-        setMascotSpeech(DIALOGUES[state.persona].lowEnergyWarn);
+        setMascotSpeech((DIALOGUES[state.persona] || DIALOGUES.soft).lowEnergyWarn);
       }
     });
 
@@ -3363,14 +3363,14 @@
 
     // Khởi chạy lần đầu
     renderAll();
-    setMascotSpeech(pickRandom(DIALOGUES[state.persona].greet), false);
+    setMascotSpeech(pickRandom((DIALOGUES[state.persona] || DIALOGUES.soft).greet), false);
   </script>
 
 <script src="mascots-addon.js?v=4"></script>
   <script src="desktop-sparkle-addon.js"></script>
   <script src="inkday-upgrade.js?v=6"></script>
   <script src="inkday-fun-addon.js"></script>
-  <script src="inkday-plaza-addon.js?v=4"></script>
+  <script src="inkday-plaza-addon.js?v=5"></script>
   <script src="kho-do.js?v=3"></script>
   <script type="module" src="inkday-sync-addon.js?v=2"></script>
   <script src="ui-tidy-addon.js?v=4"></script>
