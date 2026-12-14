@@ -970,22 +970,36 @@
     dockBtn.innerHTML = `🎪 Phố Xu${x2}${dot}`;
   }
 
-  function injectPlazaDockButton() {
-    if (document.getElementById('pzDockBtn')) return true;
+ function injectPlazaDockButton() {
     const dock = document.getElementById('id-upgrade-dock');
+    const focusBtn = document.getElementById('id-dock-focus-btn');
     if (!dock) return false;
 
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.id = 'pzDockBtn';
-    btn.className = 'id-dock-btn';
-    btn.style.background = '#FFF099';
-    btn.innerHTML = '🎪 Phố Xu';
-    btn.addEventListener('click', () => {
-      playPlazaSfx('tap');
-      openPlaza();
-    });
-    dock.prepend(btn);
+    let btn = document.getElementById('pzDockBtn');
+    if (!btn) {
+      btn = document.createElement('button');
+      btn.type = 'button';
+      btn.id = 'pzDockBtn';
+      btn.className = 'id-dock-btn';
+      btn.style.background = '#FFF099';
+      btn.innerHTML = '🎪 Phố Xu';
+      btn.addEventListener('click', () => {
+        playPlazaSfx('tap');
+        openPlaza();
+      });
+    }
+
+    if (focusBtn && focusBtn.parentElement && focusBtn.parentElement !== dock) {
+      if (btn.parentElement !== focusBtn.parentElement) {
+        focusBtn.parentElement.prepend(btn);
+      }
+      if (dock.children.length === 0) {
+        dock.style.display = 'none';
+      }
+    } else if (!btn.parentElement) {
+      dock.prepend(btn);
+    }
+
     updatePlazaBadges();
     return true;
   }
@@ -1816,20 +1830,15 @@
   /* -------------------------------------------------
      8. KHỞI CHẠY TOÀN BỘ PHỐ XU
      ------------------------------------------------- */
-  function bootPlaza() {
+ function bootPlaza() {
     injectStyles();
     installPersonaSystem();
     installDoubleCoinHook();
     autoCheckStreakShield();
 
-    // Đợi #id-upgrade-dock sẵn sàng (do inkday-upgrade.js tạo) rồi gắn nút 🎪 Phố Xu vào đầu thanh
-    if (!injectPlazaDockButton()) {
-      let tries = 0;
-      const waitDock = setInterval(() => {
-        tries++;
-        if (injectPlazaDockButton() || tries > 20) clearInterval(waitDock);
-      }, 200);
-    }
+    injectPlazaDockButton();
+    setTimeout(injectPlazaDockButton, 200);
+    window.addEventListener('load', injectPlazaDockButton);
   }
 
   if (document.readyState === 'loading') {
