@@ -1,5 +1,5 @@
 /* ============================================================================
-   INKDAY × COLORFUL SEKAI OVERHAUL ADD-ON v2.0 (sekai-theme-addon.js)
+   INKDAY × COLORFUL SEKAI OVERHAUL ADD-ON v1.0 (sekai-theme-addon.js)
    Chuyển đổi TOÀN BỘ app InkDay gốc (index.html) sang phong cách & cách vận hành
    của tựa game "Project SEKAI: Colorful Stage!" — đồng bộ 100% Lịch, Việc, Xu,
    Streak, Tủ Đồ và Khay Tiện Ích gốc.
