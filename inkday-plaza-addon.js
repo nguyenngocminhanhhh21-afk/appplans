@@ -1,8 +1,17 @@
 /* ============================================================================
-   INKDAY PLAZA ADD-ON v1.5 ("PHỐ XU" — FIX CHUẨN MOBILE ĐỨNG YÊN + 12 LOÀI HOA)
+   INKDAY PLAZA ADD-ON v1.7 ("PHỐ XU" — FULL BỘ TAROT 78 LÁ + 12 LOÀI HOA + MOBILE)
+   v1.7 SỬA LỖI & NÂNG CẤP (giữ nguyên toàn bộ giao diện + tính năng cũ):
+   - Vòng Quay: nhận thưởng NGAY khi bấm quay (trước đây trừ xu trước, 4,3s sau mới có quà
+     -> reload/tắt trang giữa chừng là mất 30 xu không nhận gì). Hiệu ứng quay chỉ còn là phần "lộ kết quả"
+   - Nút Phố Xu: huy hiệu "!" / x2 tự cập nhật cả khi đang đóng cửa sổ; tự gắn lại nếu khay công cụ dựng lại;
+     báo toast khi hoa nở; Khiên Giữ Chuỗi kiểm tra lại khi app mở xuyên đêm
+   - Dữ liệu lưu được kiểm tra & làm sạch (không còn "NaN", chậu hỏng, khiên âm...), báo lỗi khi bộ nhớ đầy
+   - Lên cấp Thân mật qua Vòng Quay / Thu hoạch giờ cũng có thông báo
+   - Mới: Nhật ký Tarot (30 lần rút gần nhất), nút "Thu hoạch tất cả", phím Esc, hỗ trợ bàn phím & giảm chuyển động
+   - Mới: window.InkDayPlaza (open / close / getState) cho các addon khác
    - Quán Ăn Vặt (20-45 xu) + Cấp Thân Mật + Khiên Giữ Chuỗi (tự cứu chuỗi)
    - Vòng Quay Hôm Nay (30 xu/lượt) + Buff x2 Xu tự nhân khi tick task
-   - Quầy Tarot (1 lá Free/ngày, 3 lá 40 xu) + Album đủ 22 Lá Ẩn Chính (3D flip)
+   - Quầy Tarot Full 78 Lá (22 Ẩn Chính + 56 Ẩn Phụ: Gậy/Cúp/Kiếm/Tiền) + Trải 1/3/5 lá + Album lọc bộ
    - Vườn Thảo Mộc 12 loài (30 phút -> 48 tiếng) + Thanh tiến độ + Mở Chậu 4 VIP
    - Tưới Nước (giảm 25% thời gian) & Phân Ánh Trăng (giảm 4 tiếng / nở ngay)
    - Nhà Kính 12 hũ thủy tinh SVG + Trưng bày bình hoa cạnh Linh Vật
@@ -14,6 +23,8 @@
 
   const PLAZA_KEY = 'inkday_plaza_v1';
   const DISPLAY_FLOWER_KEY = 'inkday_display_flower_v1';
+  const PLAZA_VERSION = '1.7';
+  const TAROT_HISTORY_MAX = 30;
 
   /* -------------------------------------------------
      1. DỮ LIỆU 5 GIAN HÀNG & 12 LOÀI HOA NHÀ KÍNH
@@ -309,30 +320,920 @@
     }
   };
 
-  const MAJOR_ARCANA = [
-    { id: 0, num: '0', en: 'The Fool', vi: 'Chàng Khờ', sym: '🌅', up: 'Khởi đầu mới mẻ, cứ mạnh dạn bước tới đừng sợ sai.', rev: 'Chậm lại một nhịp để xem kỹ đường đi, tránh vội vàng.', tip: 'Thử bắt đầu việc bạn ngại nhất chỉ trong 5 phút.' },
-    { id: 1, num: 'I', en: 'The Magician', vi: 'Ảo Thuật Gia', sym: '🪄', up: 'Bạn đang có đủ công cụ và sự sắc bén để biến ý tưởng thành thật.', rev: 'Năng lượng đang hơi phân tán, đừng ôm quá nhiều việc cùng lúc.', tip: 'Chọn đúng 1 mục tiêu quan trọng nhất hôm nay để dồn lực.' },
-    { id: 2, num: 'II', en: 'The High Priestess', vi: 'Nữ Tư Tế', sym: '🌙', up: 'Trực giác của bạn đang rất nhạy. Hãy tin vào cảm nhận sâu bên trong.', rev: 'Đừng phớt lờ tín hiệu mệt mỏi của cơ thể và tâm trí.', tip: 'Dành 10 phút yên tĩnh không màn hình để nghe lòng mình.' },
-    { id: 3, num: 'III', en: 'The Empress', vi: 'Nữ Hoàng', sym: '🌿', up: 'Năng lượng dồi dào, sáng tạo nở rộ và mọi thứ đang đơm hoa.', rev: 'Bạn đang chăm lo cho nhiều thứ mà quên tự nuông chiều bản thân.', tip: 'Tự thưởng món đồ uống ngon hoặc chăm sóc da/người thật dịu dàng.' },
-    { id: 4, num: 'IV', en: 'The Emperor', vi: 'Hoàng Đế', sym: '👑', up: 'Kỷ luật, trật tự và bản lĩnh sẽ giúp bạn làm chủ hoàn toàn hôm nay.', rev: 'Đừng quá khắt khe hay cứng nhắc với chính mình khi kế hoạch lệch nhẹ.', tip: 'Sắp xếp lại danh sách việc theo thứ tự ưu tiên từ trên xuống.' },
-    { id: 5, num: 'V', en: 'The Hierophant', vi: 'Giáo Hoàng', sym: '📜', up: 'Học hỏi bài bản, dựa vào nền tảng vững chắc sẽ mang lại kết quả bền.', rev: 'Đã đến lúc phá khuôn một chút và tìm cách học hợp với riêng bạn.', tip: 'Ôn lại một phần kiến thức nền tảng hoặc ghi chú cũ.' },
-    { id: 6, num: 'VI', en: 'The Lovers', vi: 'Đôi Tình Nhân', sym: '💞', up: 'Sự hài hòa, kết nối đẹp và những lựa chọn thuận theo trái tim.', rev: 'Đang hơi phân vân giữa hai hướng — hãy chọn điều bạn thật sự coi trọng.', tip: 'Nhắn một lời hỏi thăm dễ thương cho người bạn quý.' },
-    { id: 7, num: 'VII', en: 'The Chariot', vi: 'Cỗ Xe Chiến', sym: '⚡', up: 'Tốc độ, quyết tâm cao và chiến thắng rõ ràng nếu giữ vững tay lái!', rev: 'Đừng cố chạy khi hết xăng; chỉnh lại hướng rồi mới tăng tốc.', tip: 'Bật Vào Trận 25 phút xử gọn 1 việc đang treo.' },
-    { id: 8, num: 'VIII', en: 'Strength', vi: 'Sức Mạnh', sym: '🦁', up: 'Sự dịu dàng nhưng bền bỉ giúp bạn vượt qua áp lực êm ru.', rev: 'Đừng tự nghi ngờ bản thân — bạn giỏi hơn bạn nghĩ rất nhiều.', tip: 'Khen bản thân một câu thật lòng trước khi bắt đầu.' },
-    { id: 9, num: 'IX', en: 'The Hermit', vi: 'Ẩn Sĩ', sym: '🏮', up: 'Khoảng lặng một mình hôm nay sẽ cho bạn câu trả lời sáng rõ.', rev: 'Đừng thu mình quá lâu kẻo thấy trống trải, mở cửa đón chút nắng nha.', tip: 'Tắt thông báo 30 phút để tập trung sâu hoàn toàn.' },
-    { id: 10, num: 'X', en: 'Wheel of Fortune', vi: 'Bánh Xe Vận Mệnh', sym: '☸️', up: 'Vòng xoay may mắn đang nghiêng về phía bạn, có bất ngờ nhỏ dễ thương!', rev: 'Vài chuyện ngoài dự tính chỉ là sóng nhỏ, bình tĩnh nương theo là qua.', tip: 'Thử một góc học mới hoặc đổi theme để lấy vận may.' },
-    { id: 11, num: 'XI', en: 'Justice', vi: 'Công Lý', sym: '⚖️', up: 'Mọi nỗ lực bạn gieo đều sẽ nhận lại kết quả xứng đáng và công bằng.', rev: 'Cân bằng lại thời gian giữa học tập và nghỉ ngơi cho đỡ lệch cán cân.', tip: 'Chốt dứt điểm 1 việc nhỏ còn dang dở để nhẹ đầu.' },
-    { id: 12, num: 'XII', en: 'The Hanged Man', vi: 'Người Treo Ngược', sym: '🔮', up: 'Đổi góc nhìn một chút bạn sẽ thấy lối ra siêu bất ngờ.', rev: 'Đừng chần chừ mãi trong một suy nghĩ cũ, tháo nút thắt ra thôi.', tip: 'Tạm dừng 5 phút vươn vai khi thấy bí ý tưởng.' },
-    { id: 13, num: 'XIII', en: 'Death', vi: 'Sự Chuyển Hóa', sym: '🦋', up: 'Khép lại một thói quen cũ để lột xác sang phiên bản gọn gàng hơn.', rev: 'Đừng níu giữ cảm xúc mệt mỏi hôm qua sang tận hôm nay nữa.', tip: 'Dọn gọn bàn học hoặc xóa bớt task cũ không còn cần thiết.' },
-    { id: 14, num: 'XIV', en: 'Temperance', vi: 'Sự Điều Độ', sym: '🫖', up: 'Nhịp độ vừa vặn, bình tĩnh pha trộn mọi thứ sẽ ra thành quả rất đẹp.', rev: 'Đang hơi gấp gáp quá rồi, thả lỏng vai và thở sâu 3 nhịp nào.', tip: 'Uống một cốc nước ấm và làm việc theo nhịp chậm mà chắc.' },
-    { id: 15, num: 'XV', en: 'The Devil', vi: 'Ma Vương', sym: '⛓️', up: 'Coi chừng cám dỗ lướt điện thoại hay thức khuya kéo bạn đi xa mục tiêu!', rev: 'Bạn đang dần gỡ bỏ được thói quen trì hoãn — cố giữ đà nha!', tip: 'Úp màn hình điện thoại xuống trong 20 phút tới.' },
-    { id: 16, num: 'XVI', en: 'The Tower', vi: 'Tòa Tháp', sym: '🌩️', up: 'Một cú tỉnh thức bất ngờ giúp bạn dọn sạch thứ rườm rà và làm lại xịn hơn.', rev: 'Tránh né sự thay đổi chỉ làm mệt thêm; đối diện nhẹ nhàng là xong.', tip: 'Đừng hoảng nếu lịch đổi đột xuất, chia lại 2 việc cốt lõi thôi.' },
-    { id: 17, num: 'XVII', en: 'The Star', vi: 'Ngôi Sao', sym: '✨', up: 'Hy vọng, cảm hứng trong veo và năng lượng chữa lành đang bao quanh bạn.', rev: 'Ánh sao vẫn ở đó dù trời hơi nhiều mây — ngủ đủ giấc là sáng lại ngay.', tip: 'Viết ra 1 điều nhỏ bạn cảm thấy biết ơn hôm nay.' },
-    { id: 18, num: 'XVIII', en: 'The Moon', vi: 'Mặt Trăng', sym: '🌕', up: 'Trí tưởng tượng bay bổng, nhưng đừng để lo âu mơ hồ dọa mình nha.', rev: 'Sương mù sắp tan rồi, những chuyện lấn cấn sẽ sớm rõ ràng.', tip: 'Viết điều khiến bạn lo ra giấy để nhìn rõ nó nhỏ xíu à.' },
-    { id: 19, num: 'XIX', en: 'The Sun', vi: 'Mặt Trời', sym: '☀️', up: 'Rực rỡ, ấm áp và thành công rạng rỡ! Hôm nay cực hợp để tỏa sáng.', rev: 'Niềm vui vẫn ở ngay gần, chỉ cần bớt tự soi lỗi nhỏ của mình thôi.', tip: 'Tự hào khoe nhẹ thành quả hôm nay hoặc chụp 1 tấm ảnh đẹp.' },
-    { id: 20, num: 'XX', en: 'Judgement', vi: 'Phán Xét', sym: '🎺', up: 'Khoảnh khắc bừng tỉnh và nâng cấp bản thân lên một tầm mới.', rev: 'Bỏ qua chuyện tự trách móc quá khứ đi, phiên bản hiện tại mới quan trọng.', tip: 'Nhìn lại tuần qua và công nhận 1 điểm bạn đã tiến bộ.' },
-    { id: 21, num: 'XXI', en: 'The World', vi: 'Thế Giới', sym: '🌍', up: 'Trọn vẹn, viên mãn! Một chặng đường tuyệt đẹp sắp về đích rực rỡ.', rev: 'Chỉ còn thiếu một mảnh ghép cuối cùng nữa thôi, hoàn tất nốt nha!', tip: 'Chốt hạ 1 mục tiêu đang gần xong để ăn mừng lớn!' }
-  ];
+  const TAROT_SUITS = {
+    "major": {
+        "id": "major",
+        "name": "Ẩn Chính",
+        "short": "Ẩn Chính",
+        "el": "Tâm Linh",
+        "icon": "✨",
+        "border": "#E5C169",
+        "accent": "#F5E1A4",
+        "bg": "linear-gradient(155deg, #1E3257 0%, #14223B 65%, #242E4C 100%)"
+    },
+    "wands": {
+        "id": "wands",
+        "name": "Bộ Gậy",
+        "short": "Gậy",
+        "el": "Lửa",
+        "icon": "🔥",
+        "border": "#F59E0B",
+        "accent": "#FDE68A",
+        "bg": "linear-gradient(155deg, #3D1F14 0%, #24120D 65%, #4A2511 100%)"
+    },
+    "cups": {
+        "id": "cups",
+        "name": "Bộ Cúp",
+        "short": "Cúp",
+        "el": "Nước",
+        "icon": "🏆",
+        "border": "#38BDF8",
+        "accent": "#BAE6FD",
+        "bg": "linear-gradient(155deg, #112D44 0%, #0B1B2B 65%, #163A56 100%)"
+    },
+    "swords": {
+        "id": "swords",
+        "name": "Bộ Kiếm",
+        "short": "Kiếm",
+        "el": "Khí",
+        "icon": "⚔️",
+        "border": "#A5B4FC",
+        "accent": "#E0E7FF",
+        "bg": "linear-gradient(155deg, #1E2440 0%, #111528 65%, #262E52 100%)"
+    },
+    "pentacles": {
+        "id": "pentacles",
+        "name": "Bộ Tiền",
+        "short": "Tiền",
+        "el": "Đất",
+        "icon": "🪙",
+        "border": "#34D399",
+        "accent": "#A7F3D0",
+        "bg": "linear-gradient(155deg, #113026 0%, #0A1E18 65%, #174032 100%)"
+    }
+};
+
+  /* Trọn bộ 78 lá Rider-Waite-Smith chuẩn (ID 0-21 giữ nguyên 22 Lá Ẩn Chính cũ, 22-77 là 56 Lá Ẩn Phụ) */
+  const TAROT_DECK = [
+    {
+        "id": 0,
+        "suit": "major",
+        "num": "0",
+        "en": "The Fool",
+        "vi": "Chàng Khờ",
+        "sym": "🌅",
+        "up": "Khởi đầu mới mẻ, tinh thần tự do và sẵn sàng bước vào hành trình chưa biết trước.",
+        "rev": "Vội vàng, thiếu chuẩn bị hoặc đang chần chừ không dám bước ra khỏi vùng an toàn.",
+        "tip": "Thử bắt đầu việc bạn ngại nhất trong 5 phút, đừng đợi hoàn hảo mới làm."
+    },
+    {
+        "id": 1,
+        "suit": "major",
+        "num": "I",
+        "en": "The Magician",
+        "vi": "Ảo Thuật Gia",
+        "sym": "🪄",
+        "up": "Bạn đã có đủ công cụ, kỹ năng và sự sắc bén để biến ý tưởng thành kết quả thật.",
+        "rev": "Năng lượng bị phân tán, thiếu tập trung hoặc đang tự nghi ngờ năng lực của mình.",
+        "tip": "Chọn đúng 1 mục tiêu quan trọng nhất hôm nay để dồn toàn lực."
+    },
+    {
+        "id": 2,
+        "suit": "major",
+        "num": "II",
+        "en": "The High Priestess",
+        "vi": "Nữ Tư Tế",
+        "sym": "🌙",
+        "up": "Trực giác nhạy bén, sự tĩnh lặng và những thông tin ẩn giấu sắp hé lộ.",
+        "rev": "Đang phớt lờ cảm nhận bên trong hoặc để tiếng ồn xung quanh làm nhiễu quyết định.",
+        "tip": "Dành 10 phút yên tĩnh không màn hình để lắng nghe điều bạn thật sự muốn."
+    },
+    {
+        "id": 3,
+        "suit": "major",
+        "num": "III",
+        "en": "The Empress",
+        "vi": "Nữ Hoàng",
+        "sym": "🌿",
+        "up": "Sáng tạo nở rộ, năng lượng dồi dào, sự chăm sóc và thành quả đang đơm hoa kết trái.",
+        "rev": "Đang cạn năng lượng vì lo cho xung quanh quá nhiều mà quên tự nuôi dưỡng bản thân.",
+        "tip": "Tự thưởng món đồ uống ngon hoặc chăm sóc bản thân thật dịu dàng hôm nay."
+    },
+    {
+        "id": 4,
+        "suit": "major",
+        "num": "IV",
+        "en": "The Emperor",
+        "vi": "Hoàng Đế",
+        "sym": "👑",
+        "up": "Kỷ luật, trật tự, ranh giới rõ ràng và bản lĩnh làm chủ hoàn toàn tình huống.",
+        "rev": "Quá cứng nhắc, kiểm soát quá mức hoặc ngược lại đang thiếu cấu trúc rõ ràng.",
+        "tip": "Sắp xếp lại danh sách việc theo thứ tự ưu tiên từ trên xuống và bám sát nó."
+    },
+    {
+        "id": 5,
+        "suit": "major",
+        "num": "V",
+        "en": "The Hierophant",
+        "vi": "Giáo Hoàng",
+        "sym": "📜",
+        "up": "Học hỏi bài bản, nền tảng vững chắc, lời khuyên từ người đi trước hoặc nguyên tắc chuẩn.",
+        "rev": "Đã đến lúc phá vỡ lối mòn cũ và tìm một phương pháp hợp với riêng bản thân bạn.",
+        "tip": "Ôn lại kiến thức nền tảng hoặc tham khảo cách làm từ người có kinh nghiệm."
+    },
+    {
+        "id": 6,
+        "suit": "major",
+        "num": "VI",
+        "en": "The Lovers",
+        "vi": "Đôi Tình Nhân",
+        "sym": "💞",
+        "up": "Sự hòa hợp, kết nối chân thành và một lựa chọn quan trọng thuận theo giá trị cốt lõi.",
+        "rev": "Đang giằng co giữa hai hướng đi hoặc mất cân bằng trong một mối quan hệ/cam kết.",
+        "tip": "Chọn điều bạn thật sự coi trọng thay vì làm theo áp lực số đông."
+    },
+    {
+        "id": 7,
+        "suit": "major",
+        "num": "VII",
+        "en": "The Chariot",
+        "vi": "Cỗ Xe Chiến",
+        "sym": "⚡",
+        "up": "Tốc độ, ý chí mạnh mẽ và chiến thắng rõ ràng nếu bạn giữ chắc tay lái.",
+        "rev": "Đang cố chạy khi đã cạn xăng, hoặc mất phương hướng vì ôm quá nhiều mục tiêu.",
+        "tip": "Bật Vào Trận 25 phút xử gọn dứt điểm 1 việc đang treo."
+    },
+    {
+        "id": 8,
+        "suit": "major",
+        "num": "VIII",
+        "en": "Strength",
+        "vi": "Sức Mạnh",
+        "sym": "🦁",
+        "up": "Nội lực bền bỉ, sự điềm tĩnh và lòng dịu dàng giúp bạn thuần hóa áp lực êm ru.",
+        "rev": "Tự ti, cạn kiệt kiên nhẫn hoặc đang phản ứng quá gắt vì mệt mỏi kéo dài.",
+        "tip": "Nói với bản thân một lời công nhận thật lòng trước khi bước vào việc khó."
+    },
+    {
+        "id": 9,
+        "suit": "major",
+        "num": "IX",
+        "en": "The Hermit",
+        "vi": "Ẩn Sĩ",
+        "sym": "🏮",
+        "up": "Khoảng lặng một mình, soi chiếu nội tâm để tìm ra câu trả lời sáng rõ và sâu sắc.",
+        "rev": "Thu mình quá mức dẫn đến cô lập, hoặc cố tránh né việc đối diện với suy nghĩ thật.",
+        "tip": "Tắt thông báo 30 phút để tập trung sâu và suy ngẫm rõ ràng hơn."
+    },
+    {
+        "id": 10,
+        "suit": "major",
+        "num": "X",
+        "en": "Wheel of Fortune",
+        "vi": "Bánh Xe Vận Mệnh",
+        "sym": "☸️",
+        "up": "Bước ngoặt bất ngờ, vận may xoay chuyển và một chu kỳ mới đang mở ra.",
+        "rev": "Chống lại sự thay đổi hoặc vướng vào vòng lặp cũ chưa chịu rút kinh nghiệm.",
+        "tip": "Linh hoạt đón nhận thay đổi ngoài dự tính thay vì căng thẳng với nó."
+    },
+    {
+        "id": 11,
+        "suit": "major",
+        "num": "XI",
+        "en": "Justice",
+        "vi": "Công Lý",
+        "sym": "⚖️",
+        "up": "Nhân quả rõ ràng, sự công bằng, minh bạch — bạn gieo bao nhiêu sẽ gặt xứng đáng.",
+        "rev": "Thiếu cân bằng, né tránh trách nhiệm hoặc đang đánh giá vấn đề quá cảm tính.",
+        "tip": "Nhìn thẳng vào sự thật khách quan và chốt dứt điểm 1 việc còn dang dở."
+    },
+    {
+        "id": 12,
+        "suit": "major",
+        "num": "XII",
+        "en": "The Hanged Man",
+        "vi": "Người Treo Ngược",
+        "sym": "🔮",
+        "up": "Tạm dừng có chủ đích để xoay góc nhìn; buông cố chấp sẽ thấy lối ra bất ngờ.",
+        "rev": "Trì hoãn vô ích, kẹt trong trạng thái lửng lơ hoặc hy sinh sai chỗ.",
+        "tip": "Khi thấy bí ý tưởng, tạm đứng dậy vươn vai 5 phút rồi nhìn lại từ góc khác."
+    },
+    {
+        "id": 13,
+        "suit": "major",
+        "num": "XIII",
+        "en": "Death",
+        "vi": "Sự Chuyển Hóa",
+        "sym": "🦋",
+        "up": "Khép lại hoàn toàn một giai đoạn hoặc thói quen cũ để lột xác sang phiên bản mới.",
+        "rev": "Níu kéo thứ đã hết duyên, sợ thay đổi khiến bạn tự kìm hãm bước tiến của mình.",
+        "tip": "Mạnh dạn gạch bỏ một thói quen hoặc đầu việc không còn phục vụ mục tiêu nữa."
+    },
+    {
+        "id": 14,
+        "suit": "major",
+        "num": "XIV",
+        "en": "Temperance",
+        "vi": "Sự Điều Độ",
+        "sym": "🫖",
+        "up": "Nhịp độ hài hòa, kiên nhẫn pha trộn giữa lý trí và cảm xúc để ra thành quả bền đẹp.",
+        "rev": "Cực đoan, nóng vội, lệch nhịp sinh hoạt giữa học/làm và nghỉ ngơi.",
+        "tip": "Uống một cốc nước ấm, thở sâu 3 nhịp và làm theo nhịp chậm mà chắc."
+    },
+    {
+        "id": 15,
+        "suit": "major",
+        "num": "XV",
+        "en": "The Devil",
+        "vi": "Ma Vương",
+        "sym": "⛓️",
+        "up": "Cám dỗ, thói quen gây nghiện, nỗi sợ vô hình hoặc sự ràng buộc tự bạn tạo ra.",
+        "rev": "Bắt đầu nhận ra dây xích và lấy lại quyền kiểm soát, thoát khỏi trì hoãn.",
+        "tip": "Úp màn hình điện thoại 20 phút để cắt đứt cơn lướt vô thức."
+    },
+    {
+        "id": 16,
+        "suit": "major",
+        "num": "XVI",
+        "en": "The Tower",
+        "vi": "Tòa Tháp",
+        "sym": "🌩️",
+        "up": "Biến cố tỉnh thức bất ngờ phá bỏ nền móng lỏng lẻo để bạn xây lại vững chắc hơn.",
+        "rev": "Cố giữ cấu trúc đã rạn nứt hoặc trì hoãn một sự thay đổi sớm muộn cũng phải tới.",
+        "tip": "Nếu kế hoạch đổi đột xuất, bình tĩnh lọc lại đúng 2 việc cốt lõi nhất."
+    },
+    {
+        "id": 17,
+        "suit": "major",
+        "num": "XVII",
+        "en": "The Star",
+        "vi": "Ngôi Sao",
+        "sym": "✨",
+        "up": "Hy vọng trong veo, cảm hứng sáng rõ, sự chữa lành và niềm tin vào tương lai.",
+        "rev": "Tạm mất niềm tin, cạn cảm hứng hoặc tự thấy mình mờ nhạt vì quá mệt.",
+        "tip": "Viết ra 1 điều nhỏ bạn thấy biết ơn hoặc tự hào về bản thân hôm nay."
+    },
+    {
+        "id": 18,
+        "suit": "major",
+        "num": "XVIII",
+        "en": "The Moon",
+        "vi": "Mặt Trăng",
+        "sym": "🌕",
+        "up": "Mơ hồ, ảo ảnh, lo âu tiềm thức — mọi thứ chưa rõ ràng như vẻ bề ngoài đâu.",
+        "rev": "Sương mù dần tan, sự thật lộ diện và nỗi lo lửng lơ bắt đầu được gỡ bỏ.",
+        "tip": "Viết cụ thể điều khiến bạn lo ra giấy để phân biệt sự thật với suy diễn."
+    },
+    {
+        "id": 19,
+        "suit": "major",
+        "num": "XIX",
+        "en": "The Sun",
+        "vi": "Mặt Trời",
+        "sym": "☀️",
+        "up": "Rực rỡ, rõ ràng, thành công trọn vẹn và nguồn năng lượng ấm áp lan tỏa.",
+        "rev": "Niềm vui vẫn ở ngay gần nhưng bị che mờ tạm thời bởi sự tự khắt khe quá mức.",
+        "tip": "Tự tin tỏa sáng và ăn mừng thẳng thắn cho thành quả dù nhỏ hôm nay."
+    },
+    {
+        "id": 20,
+        "suit": "major",
+        "num": "XX",
+        "en": "Judgement",
+        "vi": "Phán Xét",
+        "sym": "🎺",
+        "up": "Khoảnh khắc bừng tỉnh, tiếng gọi đổi mới và bước lên một phiên bản trưởng thành hơn.",
+        "rev": "Tự phán xét bản thân quá nặng nề hoặc chần chừ trước cơ hội sửa sai, làm lại.",
+        "tip": "Bỏ qua lỗi cũ hôm qua, rút ra đúng 1 bài học thực tế rồi đi tiếp."
+    },
+    {
+        "id": 21,
+        "suit": "major",
+        "num": "XXI",
+        "en": "The World",
+        "vi": "Thế Giới",
+        "sym": "🌍",
+        "up": "Hoàn tất viên mãn, khép lại trọn vẹn một chặng đường và sẵn sàng vươn tầm mới.",
+        "rev": "Còn thiếu mảnh ghép cuối cùng hoặc chưa chịu đóng gói gọn gàng việc đang làm dở.",
+        "tip": "Chốt hạ 1 mục tiêu đang ở 90% để tận hưởng cảm giác hoàn thành trọn vẹn."
+    },
+    {
+        "id": 22,
+        "suit": "wands",
+        "num": "A",
+        "en": "Ace of Wands",
+        "vi": "Át Gậy",
+        "sym": "🔥",
+        "up": "Tia lửa cảm hứng bùng nổ, ý tưởng mới đầy nhiệt huyết và thời điểm vàng để khởi động.",
+        "rev": "Ý tưởng còn mơ hồ, tụt mood khởi đầu hoặc bị trì hoãn trước vạch xuất phát.",
+        "tip": "Ghi ngay ý tưởng vừa lóe lên và làm bước nháp đầu tiên trong hôm nay."
+    },
+    {
+        "id": 23,
+        "suit": "wands",
+        "num": "2",
+        "en": "Two of Wands",
+        "vi": "2 Gậy",
+        "sym": "🧭",
+        "up": "Tầm nhìn xa, lập kế hoạch chiến lược và đứng trước lựa chọn mở rộng chân trời mới.",
+        "rev": "Ngại bước ra khỏi vùng an toàn, kế hoạch còn thiếu thực tế hoặc sợ rủi ro.",
+        "tip": "Vẽ nhanh lộ trình 2–3 bước cho kế hoạch sắp tới thay vì chỉ nghĩ trong đầu."
+    },
+    {
+        "id": 24,
+        "suit": "wands",
+        "num": "3",
+        "en": "Three of Wands",
+        "vi": "3 Gậy",
+        "sym": "⛵",
+        "up": "Bước đầu đã đi đúng hướng, cơ hội mở rộng và tín hiệu tích cực đang tiến về phía bạn.",
+        "rev": "Kết quả đến chậm hơn dự kiến hoặc cần rà lại khâu chuẩn bị để tránh trục trặc.",
+        "tip": "Kiên nhẫn chờ quả ngọt đồng thời chuẩn bị sẵn phương án mở rộng tiếp theo."
+    },
+    {
+        "id": 25,
+        "suit": "wands",
+        "num": "4",
+        "en": "Four of Wands",
+        "vi": "4 Gậy",
+        "sym": "🎊",
+        "up": "Ăn mừng cột mốc đẹp, không khí ấm áp, ổn định và cảm giác thuộc về đầy vui vẻ.",
+        "rev": "Niềm vui bị trì hoãn nhẹ hoặc bầu không khí xung quanh đang hơi thiếu gắn kết.",
+        "tip": "Dành thời gian ăn mừng một cột mốc nhỏ cùng bạn bè hoặc tự thưởng nhẹ."
+    },
+    {
+        "id": 26,
+        "suit": "wands",
+        "num": "5",
+        "en": "Five of Wands",
+        "vi": "5 Gậy",
+        "sym": "🥊",
+        "up": "Cạnh tranh lành mạnh, nhiều ý kiến trái chiều hoặc va chạm nhỏ giúp rèn bản lĩnh.",
+        "rev": "Né tránh xung đột cần giải quyết, hoặc kiệt sức vì tranh cãi vụn vặt không đáng.",
+        "tip": "Đừng sa đà tranh hơn thua lời nói; tập trung chứng minh bằng kết quả."
+    },
+    {
+        "id": 27,
+        "suit": "wands",
+        "num": "6",
+        "en": "Six of Wands",
+        "vi": "6 Gậy",
+        "sym": "🏆",
+        "up": "Chiến thắng vẻ vang, được công nhận công sức và tự tin tỏa sáng trước mọi người.",
+        "rev": "Tự ti vì chưa thấy lời khen, hoặc quá để tâm vào đánh giá bên ngoài.",
+        "tip": "Tự công nhận nỗ lực của mình trước, sự tự tin sẽ tự kéo thành quả tới."
+    },
+    {
+        "id": 28,
+        "suit": "wands",
+        "num": "7",
+        "en": "Seven of Wands",
+        "vi": "7 Gậy",
+        "sym": "🛡️",
+        "up": "Giữ vững lập trường trước áp lực; bạn đang ở thế chủ động nếu không bỏ cuộc.",
+        "rev": "Thấy bị quá tải, muốn nhượng bộ quá sớm hoặc phòng thủ quá mức không cần thiết.",
+        "tip": "Bảo vệ khung giờ tập trung của bạn, đừng để việc lặt vặt chen ngang."
+    },
+    {
+        "id": 29,
+        "suit": "wands",
+        "num": "8",
+        "en": "Eight of Wands",
+        "vi": "8 Gậy",
+        "sym": "☄️",
+        "up": "Mọi thứ diễn ra cực nhanh, tin tức tới dồn dập và tiến độ bật vọt không kịp trở tay.",
+        "rev": "Vội vàng gây nhầm lẫn, tin tức bị chậm trễ hoặc mất nhịp vì chạy quá nhanh.",
+        "tip": "Tranh thủ luồng năng lượng nhanh này để xử lý gọn hết các việc nhỏ đang tồn."
+    },
+    {
+        "id": 30,
+        "suit": "wands",
+        "num": "9",
+        "en": "Nine of Wands",
+        "vi": "9 Gậy",
+        "sym": "🧱",
+        "up": "Mệt rồi nhưng đích đã ngay trước mặt — sức bền và kinh nghiệm sẽ đưa bạn về đích.",
+        "rev": "Kiệt sức, cảnh giác quá mức hoặc muốn buông tay ngay sát phút chót.",
+        "tip": "Nghỉ lấy hơi 15 phút chứ đừng bỏ cuộc, chỉ còn một đoạn ngắn nữa thôi."
+    },
+    {
+        "id": 31,
+        "suit": "wands",
+        "num": "10",
+        "en": "Ten of Wands",
+        "vi": "10 Gậy",
+        "sym": "🎒",
+        "up": "Đang gánh quá nhiều việc lên vai một mình, nặng nề nhưng vẫn cố ôm cho xong.",
+        "rev": "Đã đến lúc san sẻ, cắt bớt gánh nặng không thuộc trách nhiệm của mình.",
+        "tip": "Bỏ bớt ít nhất 1 đầu việc không gấp trong danh sách hôm nay cho nhẹ vai."
+    },
+    {
+        "id": 32,
+        "suit": "wands",
+        "num": "Tiểu Đồng",
+        "en": "Page of Wands",
+        "vi": "Tiểu Đồng Gậy",
+        "sym": "🕯️",
+        "up": "Tò mò, háo hức khám phá, tin vui sáng tạo và năng lượng thử nghiệm mới mẻ.",
+        "rev": "Cả thèm chóng chán, thiếu kiên nhẫn theo đuổi tới cùng hoặc hơi bốc đồng.",
+        "tip": "Thử học hoặc làm một thứ mới mẻ với tâm thế vui vẻ, không áp lực."
+    },
+    {
+        "id": 33,
+        "suit": "wands",
+        "num": "Hiệp Sĩ",
+        "en": "Knight of Wands",
+        "vi": "Hiệp Sĩ Gậy",
+        "sym": "🐎",
+        "up": "Xông pha quyết liệt, táo bạo, đầy sức hút và sẵn sàng hành động ngay lập tức.",
+        "rev": "Nóng nảy, đốt cháy giai đoạn hoặc bắt đầu rầm rộ rồi bỏ lửng giữa chừng.",
+        "tip": "Dùng sự máu lửa để bắt đầu, nhưng nhớ kiểm tra lại chi tiết nhỏ trước khi nộp."
+    },
+    {
+        "id": 34,
+        "suit": "wands",
+        "num": "Nữ Hoàng",
+        "en": "Queen of Wands",
+        "vi": "Nữ Hoàng Gậy",
+        "sym": "🌻",
+        "up": "Tự tin, rạng rỡ, độc lập và thu hút mọi người bằng thần thái ấm áp, chủ động.",
+        "rev": "Đang ghen tị ngầm, thiếu tự tin hoặc bị căng thẳng khiến khí chất chùng xuống.",
+        "tip": "Chủ động lên tiếng và tin vào sức hút tự nhiên của chính mình."
+    },
+    {
+        "id": 35,
+        "suit": "wands",
+        "num": "Vua",
+        "en": "King of Wands",
+        "vi": "Vua Gậy",
+        "sym": "🦁",
+        "up": "Tầm nhìn lãnh đạo, quyết đoán, truyền cảm hứng và làm chủ cuộc chơi lớn.",
+        "rev": "Độc đoán, nóng tính hoặc đặt kỳ vọng quá cao gây áp lực lên chính mình.",
+        "tip": "Đứng ở góc nhìn tổng thể để điều phối công việc thay vì sa vào tiểu tiết."
+    },
+    {
+        "id": 36,
+        "suit": "cups",
+        "num": "A",
+        "en": "Ace of Cups",
+        "vi": "Át Cúp",
+        "sym": "🏆",
+        "up": "Cảm xúc dạt dào, khởi đầu tình cảm đẹp, lòng rộng mở và sự chữa lành dịu êm.",
+        "rev": "Kìm nén cảm xúc, cạn kiệt tình cảm hoặc chưa sẵn sàng mở lòng đón điều mới.",
+        "tip": "Cho phép bản thân cảm nhận trọn vẹn niềm vui nhỏ thay vì cố tỏ ra cứng cỏi."
+    },
+    {
+        "id": 37,
+        "suit": "cups",
+        "num": "2",
+        "en": "Two of Cups",
+        "vi": "2 Cúp",
+        "sym": "🥂",
+        "up": "Sự đồng điệu, thấu hiểu hai chiều, tình bạn/tình yêu gắn kết hoặc hợp tác ăn ý.",
+        "rev": "Hiểu lầm nhỏ, lệch nhịp giao tiếp hoặc mất cân bằng giữa cho và nhận.",
+        "tip": "Chủ động nhắn một lời chân thành để giữ ấm mối quan hệ bạn trân quý."
+    },
+    {
+        "id": 38,
+        "suit": "cups",
+        "num": "3",
+        "en": "Three of Cups",
+        "vi": "3 Cúp",
+        "sym": "🎉",
+        "up": "Hội ngộ bạn bè, chia sẻ niềm vui, hỗ trợ từ tập thể và bầu không khí dễ chịu.",
+        "rev": "Mệt vì giao tiếp quá nhiều, thị phi nhỏ trong nhóm hoặc thấy lạc lõng giữa đám đông.",
+        "tip": "Rủ bạn thân đi cà phê, tám chuyện nhẹ nhàng hoặc cùng nhau học nhóm."
+    },
+    {
+        "id": 39,
+        "suit": "cups",
+        "num": "4",
+        "en": "Four of Cups",
+        "vi": "4 Cúp",
+        "sym": "🌧️",
+        "up": "Hơi chán nản, thờ ơ với xung quanh nên dễ bỏ lỡ cơ hội hay điều tốt đẹp ngay trước mắt.",
+        "rev": "Bắt đầu thoát khỏi trạng thái ù lì, lấy lại hứng thú và sẵn sàng đón cơ hội mới.",
+        "tip": "Đổi không gian học/làm việc để đánh thức lại cảm hứng đang ngủ quên."
+    },
+    {
+        "id": 40,
+        "suit": "cups",
+        "num": "5",
+        "en": "Five of Cups",
+        "vi": "5 Cúp",
+        "sym": "💧",
+        "up": "Tiếc nuối chuyện đã lỡ mà quên quay lại nhìn những điều tốt đẹp vẫn còn nguyên vẹn.",
+        "rev": "Chấp nhận quá khứ, nguôi ngoai dần và bắt đầu nhìn về phía trước nhẹ nhõm hơn.",
+        "tip": "Liệt kê 2 thứ vẫn đang ổn lúc này thay vì cứ nhìn mãi vào 1 điểm chưa trọn vẹn."
+    },
+    {
+        "id": 41,
+        "suit": "cups",
+        "num": "6",
+        "en": "Six of Cups",
+        "vi": "6 Cúp",
+        "sym": "🧸",
+        "up": "Hoài niệm ngọt ngào, ký ức đẹp, sự hồn nhiên hoặc kết nối lại với người cũ/điều quen thuộc.",
+        "rev": "Mắc kẹt trong quá khứ quá lâu, khó buông kỷ niệm cũ để sống cho hiện tại.",
+        "tip": "Ôm ấp đứa trẻ bên trong bằng một món đồ ăn vặt hay bản nhạc quen bạn thích."
+    },
+    {
+        "id": 42,
+        "suit": "cups",
+        "num": "7",
+        "en": "Seven of Cups",
+        "vi": "7 Cúp",
+        "sym": "🫧",
+        "up": "Quá nhiều lựa chọn và mộng mơ bay bổng — coi chừng rối mắt không chọn nổi cái nào.",
+        "rev": "Tỉnh táo hơn, cắt bỏ bớt ảo mộng và nhìn rõ lựa chọn nào thực tế nhất.",
+        "tip": "Gạch bỏ bớt lựa chọn phụ, chỉ giữ lại đúng 1–2 hướng khả thi nhất để làm."
+    },
+    {
+        "id": 43,
+        "suit": "cups",
+        "num": "8",
+        "en": "Eight of Cups",
+        "vi": "8 Cúp",
+        "sym": "🚶",
+        "up": "Can đảm rời bỏ điều không còn mang lại ý nghĩa để đi tìm chân trời sâu sắc hơn.",
+        "rev": "Lấn cấn đi hay ở, sợ thay đổi nên vẫn cố bám víu vào thứ đã nhạt nhòa.",
+        "tip": "Nếu một việc cứ làm bạn tụt năng lượng mãi, hãy xem lại xem đã đến lúc buông chưa."
+    },
+    {
+        "id": 44,
+        "suit": "cups",
+        "num": "9",
+        "en": "Nine of Cups",
+        "vi": "9 Cúp",
+        "sym": "🌟",
+        "up": "Lá bài điều ước! Hài lòng, trọn vẹn cảm xúc, tận hưởng thành quả và niềm vui cá nhân.",
+        "rev": "Chạy theo thỏa mãn ngắn hạn nhưng sâu bên trong vẫn thấy hơi trống rỗng.",
+        "tip": "Gửi ra một điều ước cụ thể cho tuần này và tự hào về những gì bạn đã làm được."
+    },
+    {
+        "id": 45,
+        "suit": "cups",
+        "num": "10",
+        "en": "Ten of Cups",
+        "vi": "10 Cúp",
+        "sym": "🌈",
+        "up": "Hạnh phúc trọn vẹn, bình yên trong gia đình/tình cảm và sự viên mãn lâu dài.",
+        "rev": "Kỳ vọng vào hình mẫu hoàn hảo quá mức khiến bạn quên trân trọng hạnh phúc giản dị.",
+        "tip": "Hỏi thăm người thân hoặc lưu giữ một khoảnh khắc bình yên đáng nhớ hôm nay."
+    },
+    {
+        "id": 46,
+        "suit": "cups",
+        "num": "Tiểu Đồng",
+        "en": "Page of Cups",
+        "vi": "Tiểu Đồng Cúp",
+        "sym": "🐟",
+        "up": "Tin nhắn dễ thương, cảm hứng nghệ thuật bất ngờ, tâm hồn mộng mơ và trực giác trong trẻo.",
+        "rev": "Nhạy cảm quá mức, dễ tự ái hoặc trốn tránh thực tế bằng mơ mộng.",
+        "tip": "Đừng phớt lờ những ý tưởng sáng tạo hơi lạ vừa thoáng qua đầu bạn."
+    },
+    {
+        "id": 47,
+        "suit": "cups",
+        "num": "Hiệp Sĩ",
+        "en": "Knight of Cups",
+        "vi": "Hiệp Sĩ Cúp",
+        "sym": "🦢",
+        "up": "Lãng mạn, duyên dáng, đi theo tiếng gọi trái tim và mang đến lời mời đầy thiện chí.",
+        "rev": "Tâm trạng thất thường, lý tưởng hóa quá đà hoặc hứa hẹn nhiều mà làm chưa tới.",
+        "tip": "Làm việc với sự dịu dàng nhưng vẫn nhớ neo mình vào thực tế rõ ràng."
+    },
+    {
+        "id": 48,
+        "suit": "cups",
+        "num": "Nữ Hoàng",
+        "en": "Queen of Cups",
+        "vi": "Nữ Hoàng Cúp",
+        "sym": "🐚",
+        "up": "Thấu cảm sâu sắc, trực giác chuẩn xác, dịu dàng lắng nghe và nuôi dưỡng cảm xúc lành mạnh.",
+        "rev": "Ôm hết cảm xúc của người khác vào lòng dẫn đến quá tải, mất ranh giới cá nhân.",
+        "tip": "Giữ lòng tốt nhưng vẫn đặt ranh giới mềm để bảo vệ bình yên của chính mình."
+    },
+    {
+        "id": 49,
+        "suit": "cups",
+        "num": "Vua",
+        "en": "King of Cups",
+        "vi": "Vua Cúp",
+        "sym": "🌊",
+        "up": "Chín chắn cảm xúc, điềm đạm giữa sóng gió, vừa thấu hiểu vừa giữ được sự vững vàng.",
+        "rev": "Dồn nén cảm xúc bên trong, lạnh lùng phòng thủ hoặc để tâm trạng ngầm chi phối.",
+        "tip": "Khi gặp chuyện căng, hít thở sâu để phản hồi điềm tĩnh thay vì phản ứng vội."
+    },
+    {
+        "id": 50,
+        "suit": "swords",
+        "num": "A",
+        "en": "Ace of Swords",
+        "vi": "Át Kiếm",
+        "sym": "🗡️",
+        "up": "Tư duy bừng sáng, sự thật rõ nét, quyết định sắc bén cắt phăng mọi sự mơ hồ.",
+        "rev": "Đầu óc rối bời, giao tiếp dễ hiểu lầm hoặc chưa đủ dữ kiện để chốt quyết định.",
+        "tip": "Tóm tắt vấn đề đang rối vào đúng 1 câu ngắn gọn để nhìn ra cốt lõi."
+    },
+    {
+        "id": 51,
+        "suit": "swords",
+        "num": "2",
+        "en": "Two of Swords",
+        "vi": "2 Kiếm",
+        "sym": "🙈",
+        "up": "Đứng ngã ba đường khó chọn, tạm bịt mắt né tránh vì hai lựa chọn đều ngang sức.",
+        "rev": "Bế tắc sắp vỡ, thông tin thêm xuất hiện giúp bạn bắt buộc phải đưa ra quyết định.",
+        "tip": "Đặt bảng ưu – nhược điểm ra giấy rồi chốt luôn thay vì giữ thế lửng lơ."
+    },
+    {
+        "id": 52,
+        "suit": "swords",
+        "num": "3",
+        "en": "Three of Swords",
+        "vi": "3 Kiếm",
+        "sym": "💔",
+        "up": "Sự thật hơi nhói lòng, thất vọng hoặc tổn thương cần được gọi tên thẳng thắn để lành.",
+        "rev": "Vết thương đang khép miệng, dần buông được nỗi buồn và học cách tự tha thứ.",
+        "tip": "Đừng kìm nén nếu thấy buồn; cho phép mình thở ra nhẹ nhàng rồi bước tiếp."
+    },
+    {
+        "id": 53,
+        "suit": "swords",
+        "num": "4",
+        "en": "Four of Swords",
+        "vi": "4 Kiếm",
+        "sym": "🛌",
+        "up": "Nghỉ ngơi phục hồi, tạm ngắt kết nối và nạp lại pin cho trí não trước chặng mới.",
+        "rev": "Cố gồng làm tiếp khi não đã quá tải, hoặc nghỉ quá lâu thành trì trệ.",
+        "tip": "Chợp mắt 20 phút hoặc rời khỏi màn hình một lúc để đầu óc hồi sức."
+    },
+    {
+        "id": 54,
+        "suit": "swords",
+        "num": "5",
+        "en": "Five of Swords",
+        "vi": "5 Kiếm",
+        "sym": "⚔️",
+        "up": "Thắng một cuộc tranh cãi nhưng lại mất hòa khí; coi chừng cái tôi đẩy mọi thứ đi quá xa.",
+        "rev": "Muốn giảng hòa, rút khỏi cuộc chiến vô nghĩa và chọn bình yên thay vì thắng thua.",
+        "tip": "Hỏi bản thân: việc này cần đúng – sai hay cần bình yên và kết quả tốt?"
+    },
+    {
+        "id": 55,
+        "suit": "swords",
+        "num": "6",
+        "en": "Six of Swords",
+        "vi": "6 Kiếm",
+        "sym": "🛶",
+        "up": "Rời vùng nước động sang bến bờ yên ả hơn; quá trình chuyển giao chậm nhưng an toàn.",
+        "rev": "Chưa dứt hẳn được chuyện cũ nên vẫn mang hành lý nặng nề theo sang giai đoạn mới.",
+        "tip": "Bước từng bước nhỏ rời khỏi thứ gây mệt mỏi — bạn đang đi đúng hướng rồi."
+    },
+    {
+        "id": 56,
+        "suit": "swords",
+        "num": "7",
+        "en": "Seven of Swords",
+        "vi": "7 Kiếm",
+        "sym": "🦊",
+        "up": "Mẹo thông minh, làm việc độc lập kín đáo — hoặc cảnh báo ai đó chưa nói hết sự thật.",
+        "rev": "Bí mật lộ diện, nhận ra cách đi đường tắt không ổn và chọn quay lại đường thẳng.",
+        "tip": "Làm việc khôn ngoan, có chiến thuật nhưng vẫn giữ sự minh bạch với bản thân."
+    },
+    {
+        "id": 57,
+        "suit": "swords",
+        "num": "8",
+        "en": "Eight of Swords",
+        "vi": "8 Kiếm",
+        "sym": "🕸️",
+        "up": "Cảm giác bị kẹt lối nhưng thực ra phần lớn rào cản đến từ suy nghĩ tự giới hạn.",
+        "rev": "Tự tháo băng bịt mắt, nhận ra mình vẫn luôn có lựa chọn và quyền chủ động.",
+        "tip": "Kiểm tra lại nỗi sợ đang cản bạn — thử bước 1 bước nhỏ sẽ thấy nó không đáng sợ đâu."
+    },
+    {
+        "id": 58,
+        "suit": "swords",
+        "num": "9",
+        "en": "Nine of Swords",
+        "vi": "9 Kiếm",
+        "sym": "🌃",
+        "up": "Lo âu về đêm, suy nghĩ vòng lặp quá đà khiến chuyện nhỏ bị phóng đại trong đầu.",
+        "rev": "Cơn lo bắt đầu hạ nhiệt, dám chia sẻ với người khác và thấy mọi chuyện dễ thở hơn.",
+        "tip": "Đừng giải quyết vấn đề lúc quá khuya; ngủ một giấc rồi sáng mai đầu tỉnh tính tiếp."
+    },
+    {
+        "id": 59,
+        "suit": "swords",
+        "num": "10",
+        "en": "Ten of Swords",
+        "vi": "10 Kiếm",
+        "sym": "🌄",
+        "up": "Chạm đáy của một giai đoạn căng thẳng — tin tốt là tệ nhất đã qua, bình minh đang lên.",
+        "rev": "Đang hồi phục dần sau cú sốc hoặc cố kéo dài một chuyện đáng lẽ đã kết thúc.",
+        "tip": "Khép hẳn chương cũ lại, hít sâu và coi ngày mai là một trang giấy trắng."
+    },
+    {
+        "id": 60,
+        "suit": "swords",
+        "num": "Tiểu Đồng",
+        "en": "Page of Swords",
+        "vi": "Tiểu Đồng Kiếm",
+        "sym": "🪶",
+        "up": "Đầu óc sắc sảo, ham học hỏi, nhạy tin tức và thích đặt câu hỏi đào sâu vấn đề.",
+        "rev": "Nói nhanh hơn nghĩ, nghe tin đồn chưa kiểm chứng hoặc hay bắt bẻ vụn vặt.",
+        "tip": "Kiểm chứng kỹ thông tin và ghi chú lại những câu hỏi hay bạn vừa nảy ra."
+    },
+    {
+        "id": 61,
+        "suit": "swords",
+        "num": "Hiệp Sĩ",
+        "en": "Knight of Swords",
+        "vi": "Hiệp Sĩ Kiếm",
+        "sym": "🌪️",
+        "up": "Tốc độ suy nghĩ và hành động cực nhanh, nói thẳng làm gọn, bứt phá mạnh mẽ.",
+        "rev": "Hấp tấp, lời nói quá sắc làm tổn thương người khác hoặc chạy nhanh quên nhìn đường.",
+        "tip": "Giữ sự sắc bén để giải quyết việc khó, nhưng nói chậm lại 1 nhịp cho mềm mỏng."
+    },
+    {
+        "id": 62,
+        "suit": "swords",
+        "num": "Nữ Hoàng",
+        "en": "Queen of Swords",
+        "vi": "Nữ Hoàng Kiếm",
+        "sym": "❄️",
+        "up": "Tỉnh táo, độc lập, ranh giới sắc nét và đánh giá vấn đề khách quan không bị dắt mũi.",
+        "rev": "Hơi khắt khe, lạnh lùng quá mức hoặc để trải nghiệm cũ làm mình đa nghi.",
+        "tip": "Nói rõ mong muốn của bạn một cách ngắn gọn, lịch sự và dứt khoát."
+    },
+    {
+        "id": 63,
+        "suit": "swords",
+        "num": "Vua",
+        "en": "King of Swords",
+        "vi": "Vua Kiếm",
+        "sym": "🦅",
+        "up": "Trí tuệ đỉnh cao, tư duy logic chuẩn mực, công tâm và ra quyết định đầy uy quyền.",
+        "rev": "Lý trí hóa mọi thứ đến mức thiếu ấm áp, hoặc dùng lập luận để bảo vệ cái sai.",
+        "tip": "Dựa vào dữ liệu, logic và nguyên tắc rõ ràng cho quyết định quan trọng hôm nay."
+    },
+    {
+        "id": 64,
+        "suit": "pentacles",
+        "num": "A",
+        "en": "Ace of Pentacles",
+        "vi": "Át Tiền",
+        "sym": "🪙",
+        "up": "Hạt giống thịnh vượng, cơ hội thực tế về tiền bạc, học tập hoặc một khởi đầu rất bền.",
+        "rev": "Cơ hội bị chậm, kế hoạch tài chính thiếu chắc chắn hoặc chần chừ nên lỡ nhịp.",
+        "tip": "Nắm ngay cơ hội thực tế đang ở trước mắt và đầu tư công sức đều đặn cho nó."
+    },
+    {
+        "id": 65,
+        "suit": "pentacles",
+        "num": "2",
+        "en": "Two of Pentacles",
+        "vi": "2 Tiền",
+        "sym": "♾️",
+        "up": "Xoay xở khéo léo giữa nhiều đầu việc, giữ cân bằng linh hoạt giữa học, chơi và ví tiền.",
+        "rev": "Quá tải vì tung hứng quá nhiều thứ cùng lúc, lịch trình dễ bị rối nhịp.",
+        "tip": "Sắp xếp lại khung giờ trong ngày cho gọn, đừng làm 2 việc nặng cùng 1 lúc."
+    },
+    {
+        "id": 66,
+        "suit": "pentacles",
+        "num": "3",
+        "en": "Three of Pentacles",
+        "vi": "3 Tiền",
+        "sym": "🏛️",
+        "up": "Làm việc nhóm ăn ý, rèn tay nghề lên trình và công sức tỉ mỉ được mọi người đánh giá cao.",
+        "rev": "Phối hợp thiếu nhịp nhàng, mạnh ai nấy làm hoặc chưa chăm chút đủ chất lượng.",
+        "tip": "Chủ động trao đổi tiến độ với đồng đội hoặc nâng chuẩn kỹ lưỡng cho sản phẩm của bạn."
+    },
+    {
+        "id": 67,
+        "suit": "pentacles",
+        "num": "4",
+        "en": "Four of Pentacles",
+        "vi": "4 Tiền",
+        "sym": "🔐",
+        "up": "Giữ chặt an toàn, tiết kiệm tốt — nhưng coi chừng quá khư khư mà bỏ lỡ cơ hội mở rộng.",
+        "rev": "Bắt đầu cởi mở hơn trong chi tiêu/chia sẻ, hoặc cảnh báo chi tiêu hơi quá tay.",
+        "tip": "Giữ kỷ luật tài chính nhưng vẫn hào phóng vừa đủ cho trải nghiệm đáng giá."
+    },
+    {
+        "id": 68,
+        "suit": "pentacles",
+        "num": "5",
+        "en": "Five of Pentacles",
+        "vi": "5 Tiền",
+        "sym": "🌨️",
+        "up": "Giai đoạn hơi eo hẹp về tài chính, sức khỏe hoặc tinh thần — đừng ngại tìm sự hỗ trợ ngay bên cạnh.",
+        "rev": "Khó khăn bắt đầu lùi lại, tìm thấy nguồn trợ giúp và dần phục hồi ổn định.",
+        "tip": "Đừng cố gồng một mình; cứ mở lời nhờ giúp đỡ hoặc ưu tiên chăm sóc sức khỏe trước."
+    },
+    {
+        "id": 69,
+        "suit": "pentacles",
+        "num": "6",
+        "en": "Six of Pentacles",
+        "vi": "6 Tiền",
+        "sym": "🎁",
+        "up": "Cho và nhận hài hòa, sự hào phóng, được giúp đỡ đúng lúc hoặc nhận thưởng xứng đáng.",
+        "rev": "Cho đi quá mức dẫn đến thiệt thòi, hoặc mối quan hệ đang hơi lệch cán cân lợi ích.",
+        "tip": "Sẵn lòng giúp người khác trong khả năng và vui vẻ đón nhận sự hỗ trợ khi cần."
+    },
+    {
+        "id": 70,
+        "suit": "pentacles",
+        "num": "7",
+        "en": "Seven of Pentacles",
+        "vi": "7 Tiền",
+        "sym": "🌱",
+        "up": "Đứng lại đánh giá thành quả sau thời gian gieo trồng; kiên nhẫn chăm thêm chút nữa là hái quả.",
+        "rev": "Sốt ruột vì chưa thấy kết quả ngay, hoặc cần đổi chiến lược cho chỗ đầu tư kém hiệu quả.",
+        "tip": "Nhìn lại tiến độ tuần qua để xem phần nào hiệu quả nhất mà tiếp tục bồi đắp."
+    },
+    {
+        "id": 71,
+        "suit": "pentacles",
+        "num": "8",
+        "en": "Eight of Pentacles",
+        "vi": "8 Tiền",
+        "sym": "🛠️",
+        "up": "Chăm chỉ mài giũa từng chi tiết, học sâu làm kỹ — kỷ luật mỗi ngày sẽ tạo ra đẳng cấp.",
+        "rev": "Làm qua loa cho xong, chán lặp đi lặp lại hoặc cầu toàn quá mức thành chậm tiến độ.",
+        "tip": "Đào sâu luyện kỹ đúng 1 kỹ năng trọng tâm hôm nay thay vì học lan man."
+    },
+    {
+        "id": 72,
+        "suit": "pentacles",
+        "num": "9",
+        "en": "Nine of Pentacles",
+        "vi": "9 Tiền",
+        "sym": "🦚",
+        "up": "Độc lập, tự chủ, sang xịn và tận hưởng trọn vẹn thành quả do chính tay mình gây dựng.",
+        "rev": "Làm việc quá sức quên tận hưởng, hoặc đang phụ thuộc nhẹ vào bên ngoài.",
+        "tip": "Tự thưởng cho sự nỗ lực của bản thân một khoảnh khắc thật chất lượng và thư thái."
+    },
+    {
+        "id": 73,
+        "suit": "pentacles",
+        "num": "10",
+        "en": "Ten of Pentacles",
+        "vi": "10 Tiền",
+        "sym": "🏰",
+        "up": "Nền tảng vững bền lâu dài, sự đủ đầy, gia đình hậu thuẫn và thành tựu có giá trị bền vững.",
+        "rev": "Lo toan ngắn hạn, bất đồng nhỏ trong gia đình hoặc nền tảng cần được củng cố lại.",
+        "tip": "Ưu tiên những thói quen tạo giá trị dài hạn cho 6 tháng – 1 năm tới."
+    },
+    {
+        "id": 74,
+        "suit": "pentacles",
+        "num": "Tiểu Đồng",
+        "en": "Page of Pentacles",
+        "vi": "Tiểu Đồng Tiền",
+        "sym": "📘",
+        "up": "Tinh thần cầu tiến, tập trung học tập nghiêm túc, tin vui về học hành/công việc thực tế.",
+        "rev": "Mất tập trung, hay trì hoãn việc học hoặc thiếu kế hoạch thực thi cụ thể.",
+        "tip": "Mở tài liệu ra học chắc từng phần nhỏ, hôm nay cực hợp để nạp kiến thức mới."
+    },
+    {
+        "id": 75,
+        "suit": "pentacles",
+        "num": "Hiệp Sĩ",
+        "en": "Knight of Pentacles",
+        "vi": "Hiệp Sĩ Tiền",
+        "sym": "🐢",
+        "up": "Chậm mà chắc, bền bỉ, đáng tin cậy và làm việc gì cũng đi đến nơi đến chốn.",
+        "rev": "Bị cứng nhắc, chán nản với lịch trình lặp lại hoặc hơi bảo thủ ngại đổi mới.",
+        "tip": "Kiên trì theo đúng kế hoạch từng bước — tốc độ đều đặn luôn thắng nước rút vội vã."
+    },
+    {
+        "id": 76,
+        "suit": "pentacles",
+        "num": "Nữ Hoàng",
+        "en": "Queen of Pentacles",
+        "vi": "Nữ Hoàng Tiền",
+        "sym": "🪴",
+        "up": "Chu đáo, thực tế, giỏi thu vén cả công việc lẫn đời sống ấm cúng, đủ đầy.",
+        "rev": "Ôm đồm chăm lo mọi thứ mà quên tự chăm sóc sức khỏe và không gian riêng của mình.",
+        "tip": "Dọn gọn góc học tập và ăn một bữa đủ chất để giữ phong độ ổn định."
+    },
+    {
+        "id": 77,
+        "suit": "pentacles",
+        "num": "Vua",
+        "en": "King of Pentacles",
+        "vi": "Vua Tiền",
+        "sym": "💎",
+        "up": "Vững vàng, quản lý xuất sắc, tài chính hanh thông và biến mọi kế hoạch thành kết quả chắc chắn.",
+        "rev": "Quá đặt nặng vật chất, bướng bỉnh giữ cách cũ hoặc thiếu linh hoạt khi cần xoay chuyển.",
+        "tip": "Kiểm soát tốt thời gian lẫn ngân sách hôm nay — bạn đang nắm thế rất vững."
+    }
+];
 
   const PERSONA_PACKS = [
     { id: 'soft', name: 'Chữa lành', btnLabel: '🌸 Chữa lành', icon: '🌸', price: 0, desc: 'Nhẹ nhàng, cổ vũ từng bước nhỏ.' },
@@ -434,6 +1335,8 @@
       tarotUnlocked: [],
       tarotCounts: {},
       lastReading: null,
+      tarotHistory: [],
+      lastWheel: null,
       pots: [null, null, null],
       pot4Unlocked: false,
       harvested: {},
@@ -442,24 +1345,104 @@
     };
   }
 
+  /* Làm sạch dữ liệu đọc từ localStorage / đồng bộ Cloud: ép kiểu số, cắt về khoảng hợp lệ,
+     bỏ chậu / lá bài / lượt đọc hỏng để UI không bao giờ hiện "NaN" hay vỡ. */
+  function toInt(v, min, max, dflt) {
+    const n = Number(v);
+    if (!Number.isFinite(n)) return dflt;
+    return Math.min(max, Math.max(min, Math.round(n)));
+  }
+
+  function cleanReading(r) {
+    if (!r || typeof r !== 'object' || !Array.isArray(r.cards)) return null;
+    const cards = r.cards
+      .filter(c => c && Number.isInteger(Number(c.id)) && Number(c.id) >= 0 && Number(c.id) < TAROT_DECK.length)
+      .map(c => ({
+        id: Number(c.id),
+        reversed: Boolean(c.reversed),
+        isNew: Boolean(c.isNew),
+        pos: String(c.pos || 'Thông điệp')
+      }));
+    if (!cards.length) return null;
+    return {
+      date: String(r.date || ''),
+      ts: toInt(r.ts, 0, 8.64e15, 0),
+      count: cards.length,
+      question: String(r.question || '').slice(0, 90),
+      cards
+    };
+  }
+
+  function sanitizePlaza(m) {
+    m.bondPoints = toInt(m.bondPoints, 0, 1e9, 0);
+    m.snacksFed = toInt(m.snacksFed, 0, 1e9, 0);
+    m.shields = toInt(m.shields, 0, 3, 0);
+    m.shieldShards = toInt(m.shieldShards, 0, 1, 0);
+    m.doubleCoinCharges = toInt(m.doubleCoinCharges, 0, 9999, 0);
+    m.freeFertilizers = toInt(m.freeFertilizers, 0, 9999, 1);
+    m.goldenHarvests = toInt(m.goldenHarvests, 0, 1e9, 0);
+    m.lastFreeTarotDate = typeof m.lastFreeTarotDate === 'string' ? m.lastFreeTarotDate : '';
+    m.pot4Unlocked = Boolean(m.pot4Unlocked);
+
+    const seen = new Set();
+    m.tarotUnlocked = (Array.isArray(m.tarotUnlocked) ? m.tarotUnlocked : [])
+      .map(Number)
+      .filter(id => Number.isInteger(id) && id >= 0 && id < TAROT_DECK.length && !seen.has(id) && seen.add(id));
+
+    const counts = {};
+    if (m.tarotCounts && typeof m.tarotCounts === 'object') {
+      Object.keys(m.tarotCounts).forEach(k => {
+        const id = Number(k);
+        if (Number.isInteger(id) && id >= 0 && id < TAROT_DECK.length) counts[id] = toInt(m.tarotCounts[k], 0, 1e9, 0);
+      });
+    }
+    m.tarotCounts = counts;
+
+    const harvested = {};
+    if (m.harvested && typeof m.harvested === 'object') {
+      Object.keys(m.harvested).forEach(k => {
+        if (SEEDS.some(s => s.id === k) || BOTANICAL_DB[k]) harvested[k] = toInt(m.harvested[k], 0, 1e9, 0);
+      });
+    }
+    m.harvested = harvested;
+
+    const personaIds = PERSONA_PACKS.map(p => p.id);
+    m.unlockedPersonas = (Array.isArray(m.unlockedPersonas) ? m.unlockedPersonas : [])
+      .filter((id, i, arr) => personaIds.includes(id) && arr.indexOf(id) === i);
+    if (!m.unlockedPersonas.includes('soft')) m.unlockedPersonas.push('soft');
+    if (!m.unlockedPersonas.includes('spicy')) m.unlockedPersonas.push('spicy');
+
+    m.lastReading = cleanReading(m.lastReading);
+    m.tarotHistory = (Array.isArray(m.tarotHistory) ? m.tarotHistory : [])
+      .map(cleanReading).filter(Boolean).slice(0, TAROT_HISTORY_MAX);
+
+    m.lastWheel = (m.lastWheel && typeof m.lastWheel === 'object' && typeof m.lastWheel.full === 'string')
+      ? { id: String(m.lastWheel.id || ''), full: m.lastWheel.full.slice(0, 160), ts: toInt(m.lastWheel.ts, 0, 8.64e15, 0) }
+      : null;
+
+    const targetLen = m.pot4Unlocked ? 4 : 3;
+    const rawPots = Array.isArray(m.pots) ? m.pots : [];
+    m.pots = [];
+    for (let i = 0; i < targetLen; i++) {
+      const p = rawPots[i];
+      const seed = p && typeof p === 'object' ? SEEDS.find(s => s.id === p.seedId) : null;
+      const readyAt = p ? Number(p.readyAt) : NaN;
+      if (!seed || !Number.isFinite(readyAt)) { m.pots.push(null); continue; }
+      let plantedAt = Number(p.plantedAt);
+      if (!Number.isFinite(plantedAt) || plantedAt > readyAt) plantedAt = readyAt - seed.mins * 60 * 1000;
+      m.pots.push({ seedId: seed.id, plantedAt, readyAt });
+    }
+    return m;
+  }
+
   function loadPlaza() {
     try {
       const raw = localStorage.getItem(PLAZA_KEY);
       if (!raw) return createDefaultPlaza();
       const parsed = JSON.parse(raw);
       const def = createDefaultPlaza();
-      const merged = { ...def, ...(parsed && typeof parsed === 'object' ? parsed : {}) };
-      const targetLen = merged.pot4Unlocked ? 4 : 3;
-      if (!Array.isArray(merged.pots)) merged.pots = [null, null, null];
-      while (merged.pots.length < targetLen) merged.pots.push(null);
-      if (merged.pots.length > targetLen) merged.pots = merged.pots.slice(0, targetLen);
-      if (!Array.isArray(merged.tarotUnlocked)) merged.tarotUnlocked = [];
-      if (!merged.tarotCounts || typeof merged.tarotCounts !== 'object') merged.tarotCounts = {};
-      if (!merged.harvested || typeof merged.harvested !== 'object') merged.harvested = {};
-      if (!Array.isArray(merged.unlockedPersonas)) merged.unlockedPersonas = ['soft', 'spicy'];
-      if (!merged.unlockedPersonas.includes('soft')) merged.unlockedPersonas.push('soft');
-      if (!merged.unlockedPersonas.includes('spicy')) merged.unlockedPersonas.push('spicy');
-      return merged;
+      const merged = { ...def, ...(parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {}) };
+      return sanitizePlaza(merged);
     } catch {
       return createDefaultPlaza();
     }
@@ -467,10 +1450,17 @@
 
   let plaza = loadPlaza();
 
+  let saveWarned = false;
   function savePlaza() {
     try {
       localStorage.setItem(PLAZA_KEY, JSON.stringify(plaza));
-    } catch (e) {}
+      saveWarned = false;
+    } catch (e) {
+      if (!saveWarned) {
+        saveWarned = true;
+        toast('⚠️ Không lưu được Phố Xu: bộ nhớ trình duyệt đầy hoặc bị chặn. Hãy tải file sao lưu ngay!');
+      }
+    }
     updatePlazaBadges();
   }
 
@@ -482,7 +1472,8 @@
       .replace(/&/g, '&amp;')
       .replace(/</g, '&lt;')
       .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;');
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
   }
 
   function getCoins() {
@@ -530,6 +1521,20 @@
 
   function toast(msg) {
     if (typeof showToast === 'function') showToast(msg);
+  }
+
+  /* Cộng điểm Thân mật và báo khi lên cấp (trước đây chỉ nút cho ăn mới có thông báo) */
+  function awardBond(points) {
+    const before = getBondInfo();
+    plaza.bondPoints = Math.max(0, Math.round(Number(plaza.bondPoints || 0) + Number(points || 0)));
+    const after = getBondInfo();
+    if (after.lv > before.lv) {
+      setTimeout(() => {
+        playPlazaSfx('win');
+        toast(`💖 Thân mật lên Lv.${after.lv} — "${after.title}"!`);
+      }, 1400);
+    }
+    return after;
   }
 
   let pzAudio = null;
@@ -607,7 +1612,7 @@
     if (typeof window.renderStatsAndTheme === 'function' && !window.renderStatsAndTheme._pzWrapped) {
       const prevRenderStats = window.renderStatsAndTheme;
       window.renderStatsAndTheme = function () {
-        prevRenderStats();
+        const statsResult = prevRenderStats.apply(this, arguments);
         const pBtn = document.getElementById('btnPersona');
         if (pBtn && typeof state !== 'undefined' && state) {
           const pack = PERSONA_PACKS.find(p => p.id === state.persona) || PERSONA_PACKS[0];
@@ -615,6 +1620,7 @@
         }
         const topCoins = document.getElementById('pzCoinTop');
         if (topCoins) topCoins.textContent = String(getCoins());
+        return statsResult;
       };
       window.renderStatsAndTheme._pzWrapped = true;
     }
@@ -667,7 +1673,7 @@
       const wasUndone = target && !target.done;
       const coinsBefore = getCoins();
 
-      origToggle(id, cx, cy);
+      const toggleResult = origToggle.apply(this, arguments);
 
       if (wasUndone && target && target.done && plaza.doubleCoinCharges > 0) {
         const gained = Math.max(0, getCoins() - coinsBefore);
@@ -682,6 +1688,7 @@
           toast(`⚡ BUFF x2 XU KÍCH HOẠT! Nhận thêm +${gained} xu (Tổng +${gained * 2} xu)!`);
         }
       }
+      return toggleResult;
     };
     window.toggleTaskDone._plazaWrapped = true;
   }
@@ -1072,6 +2079,54 @@
         border-color: #E5C169;
       }
       .pz-album-slot.unlocked:hover { transform: translateY(-2px); }
+      .pz-tarot-q-input {
+        width: 100%;
+        padding: 8px 11px;
+        border-radius: 11px;
+        border: 1.6px solid rgba(229, 193, 105, 0.7);
+        background: rgba(255, 255, 255, 0.08);
+        color: #F6EFE0;
+        font-family: inherit;
+        font-size: 12.5px;
+        margin-bottom: 10px;
+        outline: none;
+      }
+      .pz-tarot-q-input::placeholder { color: #9FB4CE; }
+      .pz-tarot-q-input:focus { border-color: #F5E1A4; background: rgba(255, 255, 255, 0.12); }
+      .pz-suit-filters {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 5px;
+        justify-content: center;
+        margin-bottom: 10px;
+      }
+      .pz-suit-chip {
+        font-family: 'Mali', 'Quicksand', sans-serif;
+        font-size: 11px;
+        font-weight: 700;
+        padding: 4px 8px;
+        border-radius: 99px;
+        border: 1.5px solid rgba(229, 193, 105, 0.6);
+        background: rgba(255, 255, 255, 0.06);
+        color: #E2E8F0;
+        cursor: pointer;
+      }
+      .pz-suit-chip.active {
+        background: #E5C169;
+        color: #101829;
+        border-color: #FDE68A;
+      }
+      .pz-energy-box {
+        background: rgba(229, 193, 105, 0.12);
+        border: 1.5px dashed rgba(229, 193, 105, 0.65);
+        border-radius: 12px;
+        padding: 8px 10px;
+        margin-bottom: 10px;
+        font-size: 11.8px;
+        line-height: 1.45;
+        color: #F6EFE0;
+        text-align: left;
+      }
 
       /* Vườn Thảo Mộc & Thanh Tiến Độ Trồng */
       .pz-pot-card {
@@ -1269,6 +2324,48 @@
           height: 60px;
         }
       }
+
+      /* v1.7: Nhật ký Tarot */
+      .pz-hist-list { display: flex; flex-direction: column; gap: 6px; }
+      .pz-hist-item {
+        background: rgba(255, 255, 255, 0.06);
+        border: 1.5px solid rgba(229, 193, 105, 0.4);
+        border-radius: 12px;
+        padding: 7px 10px;
+        font-size: 12px;
+        color: #F6EFE0;
+      }
+      .pz-hist-item summary {
+        cursor: pointer;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 3px 8px;
+      }
+      .pz-hist-time { color: #F5E1A4; font-weight: 800; font-size: 11px; }
+      .pz-hist-cards { font-size: 15px; letter-spacing: 1px; }
+      .pz-hist-q { color: #C7D6E8; font-style: italic; flex-basis: 100%; min-width: 0; overflow-wrap: anywhere; }
+      .pz-hist-body { margin-top: 7px; display: flex; flex-direction: column; gap: 6px; }
+      .pz-hist-row { line-height: 1.4; }
+      .pz-hist-meaning { color: #CBD5E1; font-size: 11.5px; margin-top: 1px; }
+
+      /* v1.7: hỗ trợ bàn phím & giảm chuyển động */
+      .pz-btn:focus-visible,
+      .pz-tab:focus-visible,
+      .pz-close:focus-visible,
+      .pz-suit-chip:focus-visible,
+      .pz-tarot-subtabs button:focus-visible,
+      #pzDockBtn:focus-visible,
+      .pz-hist-item summary:focus-visible {
+        outline: 3px solid #7C3AED;
+        outline-offset: 2px;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .pz-backdrop *, .gh-modal-bg *, #ghMascotVase * {
+          animation-duration: 0.01ms !important;
+          animation-iteration-count: 1 !important;
+        }
+      }
     `;
     document.head.appendChild(style);
   }
@@ -1327,7 +2424,12 @@
       stage.appendChild(vase);
     }
     vase.title = `Bình ${BOTANICAL_DB[fid].name} (Bấm để ngắm)`;
-    vase.innerHTML = getVaseSvg(fid, (plaza.goldenHarvests || 0) > 0);
+    /* Chỉ vẽ lại SVG khi bình hoa thật sự đổi (tránh giật animation đung đưa mỗi lần render mascot) */
+    const vaseKey = `${fid}|${(plaza.goldenHarvests || 0) > 0 ? 'g' : 'n'}`;
+    if (vase.dataset.pzKey !== vaseKey || !vase.firstChild) {
+      vase.innerHTML = getVaseSvg(fid, (plaza.goldenHarvests || 0) > 0);
+      vase.dataset.pzKey = vaseKey;
+    }
   }
 
   function openFlowerViewer(flowerId) {
@@ -1389,6 +2491,8 @@
      ------------------------------------------------- */
   let activeTab = 'snacks';
   let tarotSubTab = 'draw';
+  let tarotSuitFilter = 'all';
+  let tarotQuestionDraft = '';
   let inspectedArcanaId = null;
   let wheelRotation = 0;
   let isWheelSpinning = false;
@@ -1401,18 +2505,18 @@
     wrap.id = 'pzBackdrop';
     wrap.className = 'pz-backdrop';
     wrap.innerHTML = `
-      <div class="pz-modal" role="dialog" aria-label="Phố Xu InkDay">
+      <div class="pz-modal" role="dialog" aria-modal="true" aria-label="Phố Xu InkDay">
         <div class="pz-head">
           <h3 class="pz-title">🎪 Phố Xu InkDay <span class="pz-coin-pill">✦ <span id="pzCoinTop">0</span> xu</span></h3>
-          <button type="button" class="pz-close" id="pzCloseBtn">✕</button>
+          <button type="button" class="pz-close" id="pzCloseBtn" aria-label="Đóng Phố Xu">✕</button>
         </div>
 
-        <div class="pz-tabs" id="pzTabs">
-          <button type="button" class="pz-tab active" data-tab="snacks"><span class="pz-tab-ic">🍡</span><span class="pz-tab-lb">Ăn &amp; Khiên</span></button>
-          <button type="button" class="pz-tab" data-tab="wheel"><span class="pz-tab-ic">🍀</span><span class="pz-tab-lb">Vòng Quay</span></button>
-          <button type="button" class="pz-tab" data-tab="tarot"><span class="pz-tab-ic">🔮</span><span class="pz-tab-lb">Tarot</span></button>
-          <button type="button" class="pz-tab" data-tab="garden"><span class="pz-tab-ic">🌱</span><span class="pz-tab-lb">Vườn Mini</span></button>
-          <button type="button" class="pz-tab" data-tab="persona"><span class="pz-tab-ic">🗣️</span><span class="pz-tab-lb">Tính Cách</span></button>
+        <div class="pz-tabs" id="pzTabs" role="tablist">
+          <button type="button" class="pz-tab active" role="tab" aria-selected="true" data-tab="snacks"><span class="pz-tab-ic">🍡</span><span class="pz-tab-lb">Ăn &amp; Khiên</span></button>
+          <button type="button" class="pz-tab" role="tab" aria-selected="false" data-tab="wheel"><span class="pz-tab-ic">🍀</span><span class="pz-tab-lb">Vòng Quay</span></button>
+          <button type="button" class="pz-tab" role="tab" aria-selected="false" data-tab="tarot"><span class="pz-tab-ic">🔮</span><span class="pz-tab-lb">Tarot</span></button>
+          <button type="button" class="pz-tab" role="tab" aria-selected="false" data-tab="garden"><span class="pz-tab-ic">🌱</span><span class="pz-tab-lb">Vườn Mini</span></button>
+          <button type="button" class="pz-tab" role="tab" aria-selected="false" data-tab="persona"><span class="pz-tab-ic">🗣️</span><span class="pz-tab-lb">Tính Cách</span></button>
         </div>
 
         <div id="pzBody"></div>
@@ -1437,6 +2541,12 @@
 
   let prevBodyOverflow = '';
   let prevHtmlOverflow = '';
+  let lastFocusedBeforePlaza = null;
+
+  function isPlazaOpen() {
+    const el = document.getElementById('pzBackdrop');
+    return !!(el && el.classList.contains('open'));
+  }
 
   function openPlaza(tab = null) {
     ensureModalDom();
@@ -1447,6 +2557,8 @@
       prevHtmlOverflow = document.documentElement.style.overflow;
       document.body.style.overflow = 'hidden';
       document.documentElement.style.overflow = 'hidden';
+      lastFocusedBeforePlaza = document.activeElement && document.activeElement !== document.body
+        ? document.activeElement : null;
     }
     backdrop.classList.add('open');
     const modal = backdrop.querySelector('.pz-modal');
@@ -1456,16 +2568,25 @@
     }
     renderPlazaBody();
     startGardenTimer();
+    const closeBtn = backdrop.querySelector('#pzCloseBtn');
+    if (closeBtn) { try { closeBtn.focus({ preventScroll: true }); } catch (e) {} }
   }
 
   function closePlaza() {
     const el = document.getElementById('pzBackdrop');
+    const wasOpen = !!(el && el.classList.contains('open'));
     if (el) el.classList.remove('open');
     document.body.style.overflow = prevBodyOverflow;
     document.documentElement.style.overflow = prevHtmlOverflow;
     stopGardenTimer();
+    if (wasOpen && lastFocusedBeforePlaza && lastFocusedBeforePlaza.isConnected) {
+      try { lastFocusedBeforePlaza.focus({ preventScroll: true }); } catch (e) {}
+    }
+    lastFocusedBeforePlaza = null;
   }
 
+  let lastBadgeHtml = null;
+  let lastBadgeEl = null;
   function updatePlazaBadges() {
     const dockBtn = document.getElementById('pzDockBtn');
     if (!dockBtn) return;
@@ -1473,7 +2594,12 @@
     const hasFreeTarot = plaza.lastFreeTarotDate !== getTodayStr();
     const x2 = plaza.doubleCoinCharges > 0 ? `<span class="pz-dock-badge">x2</span>` : '';
     const dot = (hasReadyPlant || hasFreeTarot) && !x2 ? `<span class="pz-dock-badge">!</span>` : '';
-    dockBtn.innerHTML = `🎪 Phố Xu${x2}${dot}`;
+    const html = `🎪 Phố Xu${x2}${dot}`;
+    /* chỉ ghi DOM khi nội dung đổi (hoặc nút vừa được gắn lại) */
+    if (html === lastBadgeHtml && dockBtn === lastBadgeEl) return;
+    dockBtn.innerHTML = html;
+    lastBadgeHtml = html;
+    lastBadgeEl = dockBtn;
   }
 
   function injectPlazaDockButton() {
@@ -1522,7 +2648,9 @@
     if (coinTop) coinTop.textContent = String(getCoins());
 
     document.querySelectorAll('#pzTabs .pz-tab').forEach(b => {
-      b.classList.toggle('active', b.dataset.tab === activeTab);
+      const on = b.dataset.tab === activeTab;
+      b.classList.toggle('active', on);
+      b.setAttribute('aria-selected', on ? 'true' : 'false');
     });
 
     const body = document.getElementById('pzBody');
@@ -1636,9 +2764,11 @@
           });
         }
         if (react) {
-          react.textContent = isFav
-            ? `“Áaaa ${snack.name} đúng món tủ!! Ngon xỉu luôn (+${gain} tim 💖)”`
-            : `“Nham nham~ ${snack.name} ngon quá đi mất (+${gain} tim ✨)”`;
+          react.textContent = prevLv >= 10
+            ? `“${snack.name} ngon quá! Thân mật đã MAX 💖 nên chỉ nhận thêm +8 XP thôi nha.”`
+            : isFav
+              ? `“Áaaa ${snack.name} đúng món tủ!! Ngon xỉu luôn (+${gain} tim 💖)”`
+              : `“Nham nham~ ${snack.name} ngon quá đi mất (+${gain} tim ✨)”`;
         }
         if (typeof setMascotSpeech === 'function') {
           setMascotSpeech(`${pet.name} vừa măm ${snack.icon} ${snack.name} ngon lành (+${gain} tim thân mật)!`);
@@ -1716,12 +2846,14 @@
           <div class="pz-wheel-center">🍀</div>
         </div>
 
-        <button type="button" class="pz-btn hot" id="pzSpinBtn" style="font-size:15px;padding:9px 22px;">
+        <button type="button" class="pz-btn hot" id="pzSpinBtn" ${isWheelSpinning ? 'disabled' : ''} style="font-size:15px;padding:9px 22px;">
           🎰 Quay Thử Vận May (30 xu)
         </button>
 
         <div id="pzWheelResult" class="pz-card" style="margin-top:11px;min-height:46px;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:13px;background:#FFF9EB;">
-          Bấm quay để săn Buff x2 Xu, Nổ hũ +80 xu hoặc Mảnh Khiên giữ chuỗi nha!
+          ${plaza.lastWheel
+            ? `<div>🎡 Lần quay gần nhất: ${esc(plaza.lastWheel.full)}</div>`
+            : 'Bấm quay để săn Buff x2 Xu, Nổ hũ +80 xu hoặc Mảnh Khiên giữ chuỗi nha!'}
         </div>
       </div>
     `;
@@ -1739,10 +2871,18 @@
 
       isWheelSpinning = true;
       spinBtn.disabled = true;
-      addCoins(-30);
       resBox.textContent = 'Đang quay vù vù... Chờ tín hiệu vũ trụ nha ✨';
 
       const idx = Math.floor(Math.random() * WHEEL_PRIZES.length);
+      const prize = WHEEL_PRIZES[idx];
+
+      /* v1.7: trừ xu + trao thưởng + lưu NGAY LẬP TỨC (một giao dịch duy nhất),
+         hiệu ứng quay phía dưới chỉ là phần "lộ kết quả" nên reload giữa chừng không mất gì */
+      addCoins(-30);
+      const wheelOutcome = applyWheelPrize(prize);
+      plaza.lastWheel = { id: prize.id, full: prize.full + wheelOutcome.plain, ts: Date.now() };
+      savePlaza();
+
       const step = 360 / WHEEL_PRIZES.length;
       const targetCenter = idx * step + step / 2;
       const desiredMod = (360 - targetCenter + (Math.random() - 0.5) * 18 + 360) % 360;
@@ -1762,56 +2902,81 @@
       setTimeout(() => {
         clearInterval(tickTimer);
         isWheelSpinning = false;
-        const prize = WHEEL_PRIZES[idx];
-        let extraMsg = '';
 
-        if (prize.id === 'x2') {
-          plaza.doubleCoinCharges += 1;
-        } else if (prize.id === 'jackpot') {
-          addCoins(80);
-        } else if (prize.id === 'snack') {
-          plaza.bondPoints += 18;
-          plaza.snacksFed += 1;
-        } else if (prize.id === 'shard') {
-          plaza.shieldShards += 1;
-          if (plaza.shieldShards >= 2) {
-            plaza.shieldShards -= 2;
-            if (plaza.shields < 3) {
-              plaza.shields += 1;
-              extraMsg = ' 🎉 Đủ 2 mảnh -> Tự ghép thành +1 Khiên Giữ Chuỗi!';
-            } else {
-              addCoins(60);
-              extraMsg = ' (Khiên đã đầy 3/3 nên quy đổi thành +60 xu!)';
-            }
-          }
-        } else if (prize.id === 'fert') {
-          plaza.freeFertilizers += 1;
-        } else if (prize.id === 'refund') {
-          addCoins(35);
-        } else if (prize.id === 'xp') {
-          addXp(40);
-        } else if (prize.id === 'prophecy') {
-          addCoins(15);
-          const line = SILLY_PROPHECIES[Math.floor(Math.random() * SILLY_PROPHECIES.length)];
-          extraMsg = `<div style="margin-top:5px;color:#C2255C;font-style:italic;">“${esc(line)}”</div>`;
-        }
-
-        savePlaza();
         playPlazaSfx('win');
         if (typeof spawnDoodleBurst === 'function') spawnDoodleBurst(window.innerWidth / 2, window.innerHeight / 3, prize.id === 'jackpot');
 
-        renderWheelTab(body);
-        const newRes = body.querySelector('#pzWheelResult');
-        if (newRes) newRes.innerHTML = `<div>🎉 ${prize.full}${extraMsg}</div>`;
+        /* Chỉ vẽ lại tab nếu người dùng vẫn đang ở đúng Vòng Quay; nếu đã đóng/đổi tab thì báo bằng toast */
+        const liveBody = document.getElementById('pzBody');
+        if (isPlazaOpen() && activeTab === 'wheel' && liveBody && liveBody === body && body.isConnected) {
+          renderWheelTab(body);
+          const newRes = body.querySelector('#pzWheelResult');
+          if (newRes) newRes.innerHTML = `<div>🎉 ${prize.full}${wheelOutcome.html}</div>`;
+        } else {
+          toast(`🎡 Vòng Quay: ${prize.full}${wheelOutcome.plain}`);
+        }
       }, 4300);
     });
   }
 
-  /* === TAB 3: QUẦY BÓI TAROT & ALBUM 22 LÁ ẨN CHÍNH === */
-  function drawTarotCards(count) {
-    const copy = [...MAJOR_ARCANA];
+  /* Trao thưởng Vòng Quay (tách riêng để áp dụng ngay khi bấm quay). Trả về chuỗi phụ dạng text + html */
+  function applyWheelPrize(prize) {
+    let plain = '';
+    let html = '';
+
+    if (prize.id === 'x2') {
+      plaza.doubleCoinCharges += 1;
+    } else if (prize.id === 'jackpot') {
+      addCoins(80);
+    } else if (prize.id === 'snack') {
+      awardBond(18);
+      plaza.snacksFed += 1;
+    } else if (prize.id === 'shard') {
+      plaza.shieldShards += 1;
+      if (plaza.shieldShards >= 2) {
+        plaza.shieldShards -= 2;
+        if (plaza.shields < 3) {
+          plaza.shields += 1;
+          plain = ' 🎉 Đủ 2 mảnh -> Tự ghép thành +1 Khiên Giữ Chuỗi!';
+        } else {
+          addCoins(60);
+          plain = ' (Khiên đã đầy 3/3 nên quy đổi thành +60 xu!)';
+        }
+        html = esc(plain);
+      }
+    } else if (prize.id === 'fert') {
+      plaza.freeFertilizers += 1;
+    } else if (prize.id === 'refund') {
+      addCoins(35);
+    } else if (prize.id === 'xp') {
+      addXp(40);
+    } else if (prize.id === 'prophecy') {
+      addCoins(15);
+      const line = SILLY_PROPHECIES[Math.floor(Math.random() * SILLY_PROPHECIES.length)];
+      plain = ` “${line}”`;
+      html = `<div style="margin-top:5px;color:#C2255C;font-style:italic;">“${esc(line)}”</div>`;
+    }
+    return { plain, html };
+  }
+
+  /* === TAB 3: QUẦY BÓI TAROT FULL 78 LÁ (22 ẨN CHÍNH + 56 ẨN PHỤ) === */
+  function getTarotCard(id) {
+    return TAROT_DECK[Number(id)] || TAROT_DECK[0];
+  }
+
+  function getTarotSuitInfo(suitKey) {
+    return TAROT_SUITS[suitKey] || TAROT_SUITS.major;
+  }
+
+  function drawTarotCards(count, question = '') {
+    const copy = [...TAROT_DECK];
     const picked = [];
-    const positions = count === 3 ? ['Quá khứ', 'Hiện tại', 'Lời khuyên'] : ['Thông điệp hôm nay'];
+    const posMap = {
+      1: ['Thông điệp hôm nay'],
+      3: ['Quá khứ', 'Hiện tại', 'Lời khuyên'],
+      5: ['Tình huống', 'Thử thách', 'Ẩn khuất', 'Lời khuyên', 'Kết quả']
+    };
+    const positions = posMap[count] || posMap[3];
 
     for (let i = 0; i < count; i++) {
       const rIdx = Math.floor(Math.random() * copy.length);
@@ -1823,20 +2988,127 @@
       picked.push({ id: card.id, reversed, isNew, pos: positions[i] });
     }
 
-    plaza.lastReading = { date: getTodayStr(), count, cards: picked };
+    plaza.lastReading = {
+      date: getTodayStr(),
+      ts: Date.now(),
+      count,
+      question: String(question || '').trim(),
+      cards: picked
+    };
+    /* Nhật ký: lưu bản sao để lần rút sau không làm mất lần trước (tối đa TAROT_HISTORY_MAX lần) */
+    if (!Array.isArray(plaza.tarotHistory)) plaza.tarotHistory = [];
+    plaza.tarotHistory.unshift(JSON.parse(JSON.stringify(plaza.lastReading)));
+    if (plaza.tarotHistory.length > TAROT_HISTORY_MAX) plaza.tarotHistory.length = TAROT_HISTORY_MAX;
     savePlaza();
     return picked;
+  }
+
+  function formatReadingTime(r) {
+    if (r && r.ts) {
+      try {
+        return new Date(r.ts).toLocaleString('vi-VN', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+      } catch (e) {}
+    }
+    return (r && r.date) || '';
+  }
+
+  function renderTarotHistory(inner, body) {
+    const list = Array.isArray(plaza.tarotHistory) ? plaza.tarotHistory : [];
+    if (!list.length) {
+      inner.innerHTML = `
+        <div style="padding:20px 10px;border:1.5px dashed rgba(229,193,105,0.45);border-radius:14px;color:#B4C7DC;font-size:12.5px;text-align:center;">
+          📜 Chưa có lần rút nào được ghi lại. Rút một quẻ để bắt đầu cuốn nhật ký nhé!
+        </div>`;
+      return;
+    }
+    inner.innerHTML = `
+      <div style="font-size:11.5px;color:#C7D6E8;margin-bottom:8px;text-align:center;">
+        📜 ${list.length} lần rút gần nhất (tối đa ${TAROT_HISTORY_MAX}). Bấm vào từng dòng để xem lại.
+      </div>
+      <div class="pz-hist-list">
+        ${list.map(r => `
+          <details class="pz-hist-item">
+            <summary>
+              <span class="pz-hist-time">${esc(formatReadingTime(r))}</span>
+              <span class="pz-hist-cards">${r.cards.map(e => getTarotCard(e.id).sym).join(' ')}</span>
+              <span class="pz-hist-q">${r.question ? `“${esc(r.question)}”` : `Trải ${r.cards.length} lá`}</span>
+            </summary>
+            <div class="pz-hist-body">
+              ${r.cards.map(e => {
+                const c = getTarotCard(e.id);
+                return `<div class="pz-hist-row"><b>${esc(e.pos)}:</b> ${c.sym} ${c.vi} (${c.en}) — ${e.reversed ? '↓ Ngược' : '↑ Xuôi'}<div class="pz-hist-meaning">${e.reversed ? c.rev : c.up}</div></div>`;
+              }).join('')}
+            </div>
+          </details>
+        `).join('')}
+      </div>
+      <div style="text-align:center;margin-top:10px;">
+        <button type="button" class="pz-btn" id="pzTarotHistClear" style="font-size:11.5px;padding:5px 12px;">🗑️ Xóa nhật ký</button>
+      </div>
+    `;
+    const clearBtn = inner.querySelector('#pzTarotHistClear');
+    if (clearBtn) {
+      clearBtn.addEventListener('click', () => {
+        if (!window.confirm('Xóa toàn bộ nhật ký Tarot? (Album 78 lá vẫn được giữ nguyên)')) return;
+        plaza.tarotHistory = [];
+        savePlaza();
+        playPlazaSfx('tap');
+        renderTarotTab(body);
+      });
+    }
+  }
+
+  function summarizeSpreadEnergy(cards) {
+    if (!cards || cards.length < 3) return '';
+    const counts = { major: 0, wands: 0, cups: 0, swords: 0, pentacles: 0 };
+    let revCount = 0;
+    cards.forEach(entry => {
+      const c = getTarotCard(entry.id);
+      counts[c.suit] = (counts[c.suit] || 0) + 1;
+      if (entry.reversed) revCount++;
+    });
+
+    const parts = Object.entries(counts)
+      .filter(([, n]) => n > 0)
+      .map(([k, n]) => `${TAROT_SUITS[k].icon} ${n} ${TAROT_SUITS[k].short}`);
+
+    let insight = '';
+    if (counts.major >= Math.ceil(cards.length / 2)) {
+      insight = 'Nhiều <b>Ẩn Chính</b> xuất hiện — đây là giai đoạn có bước ngoặt hoặc bài học quan trọng, đừng xem nhẹ trực giác lúc này.';
+    } else if (counts.swords >= 2) {
+      insight = 'Năng lượng <b>Bộ Kiếm (Khí)</b> nổi trội — cần tỉnh táo phân tích, nói thẳng rõ ràng và giảm suy nghĩ vòng lặp.';
+    } else if (counts.cups >= 2) {
+      insight = 'Năng lượng <b>Bộ Cúp (Nước)</b> dẫn dắt — cảm xúc, mối quan hệ và trực giác đang là chìa khóa của vấn đề.';
+    } else if (counts.wands >= 2) {
+      insight = 'Năng lượng <b>Bộ Gậy (Lửa)</b> bùng nổ — cực hợp để hành động nhanh, khởi xướng ý tưởng và bứt tốc.';
+    } else if (counts.pentacles >= 2) {
+      insight = 'Năng lượng <b>Bộ Tiền (Đất)</b> chiếm ưu thế — tập trung vào kết quả thực tế, kỷ luật học tập và quản lý tài chính.';
+    } else {
+      insight = 'Các nguyên tố cân bằng hài hòa — kết hợp cả lý trí, cảm xúc lẫn hành động thực tế sẽ cho kết quả đẹp nhất.';
+    }
+
+    if (revCount >= Math.ceil(cards.length * 0.6)) {
+      insight += ' <i>(Nhiều lá Ngược nhắc bạn nhìn vào bên trong hoặc tháo nút thắt còn tắc trước khi vội tiến tới.)</i>';
+    }
+
+    return `
+      <div class="pz-energy-box">
+        <div style="color:#F5E1A4;font-weight:800;margin-bottom:3px;">✨ Tổng quan năng lượng: ${parts.join(' • ')}</div>
+        <div>${insight}</div>
+      </div>`;
   }
 
   function renderTarotTab(body) {
     const freeLeft = plaza.lastFreeTarotDate !== getTodayStr();
     const unlockedCount = plaza.tarotUnlocked.length;
+    const totalCards = TAROT_DECK.length;
 
     body.innerHTML = `
       <div class="pz-tarot-table">
         <div class="pz-tarot-subtabs">
-          <button type="button" class="${tarotSubTab === 'draw' ? 'active' : ''}" data-tsub="draw">🌙 Rút Quẻ Hôm Nay</button>
-          <button type="button" class="${tarotSubTab === 'album' ? 'active' : ''}" data-tsub="album">📖 Album 22 Lá (${unlockedCount}/22)</button>
+          <button type="button" class="${tarotSubTab === 'draw' ? 'active' : ''}" data-tsub="draw">🌙 Rút Quẻ (78 Lá)</button>
+          <button type="button" class="${tarotSubTab === 'album' ? 'active' : ''}" data-tsub="album">📖 Album (${unlockedCount}/${totalCards})</button>
+          <button type="button" class="${tarotSubTab === 'history' ? 'active' : ''}" data-tsub="history">📜 Nhật ký (${(plaza.tarotHistory || []).length})</button>
         </div>
         <div id="pzTarotInner"></div>
       </div>
@@ -1857,36 +3129,54 @@
       const reading = plaza.lastReading;
       inner.innerHTML = `
         <div style="text-align:center;">
-          <div style="font-size:12px;color:#C7D6E8;margin-bottom:10px;line-height:1.4;">
-            Hít sâu một hơi, nghĩ về điều bạn muốn hỏi hôm nay rồi chọn kiểu trải bài (tự lưu vào Album 22 Lá Ẩn Chính):
+          <div style="font-size:12px;color:#C7D6E8;margin-bottom:8px;line-height:1.4;">
+            Trọn bộ chuẩn <b>78 lá Tarot</b> (22 Ẩn Chính + 56 Ẩn Phụ: Gậy, Cúp, Kiếm, Tiền). Tập trung vào câu hỏi rồi chọn trải bài:
           </div>
-          <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-bottom:10px;">
+          <input type="text" id="pzTarotQuestionInput" class="pz-tarot-q-input" maxlength="90"
+                 placeholder="Nhập câu hỏi bạn muốn hỏi (không bắt buộc)..."
+                 value="${esc(tarotQuestionDraft)}" />
+          <div style="display:flex;gap:7px;justify-content:center;flex-wrap:wrap;margin-bottom:10px;">
             <button type="button" class="pz-btn gold" id="pzTarotDraw1">
-              ${freeLeft ? '✨ Rút 1 Lá (Miễn phí hôm nay)' : '🔮 Rút thêm 1 Lá (25 xu)'}
+              ${freeLeft ? '✨ Rút 1 Lá (Free hôm nay)' : '🔮 Rút 1 Lá (25 xu)'}
             </button>
             <button type="button" class="pz-btn" id="pzTarotDraw3" style="background:#1F3459;color:#F6EFE0;border-color:#E5C169;">
-              🌙 Trải 3 Lá Sâu (40 xu)
+              🌙 Trải 3 Lá (40 xu)
+            </button>
+            <button type="button" class="pz-btn" id="pzTarotDraw5" style="background:#2E1B4B;color:#F6EFE0;border-color:#C084FC;">
+              ✨ Trải 5 Lá Toàn Cảnh (65 xu)
             </button>
           </div>
           <div id="pzTarotSpreadArea"></div>
         </div>
       `;
 
+      const qInput = inner.querySelector('#pzTarotQuestionInput');
+      if (qInput) {
+        qInput.addEventListener('input', () => { tarotQuestionDraft = qInput.value; });
+      }
+
       const area = inner.querySelector('#pzTarotSpreadArea');
 
-      const renderSpread = (cards) => {
+      const renderSpread = (readObj) => {
+        const cards = readObj && readObj.cards;
         if (!cards || cards.length === 0) {
           area.innerHTML = `
             <div style="padding:20px 10px;border:1.5px dashed rgba(229,193,105,0.45);border-radius:14px;color:#B4C7DC;font-size:12.5px;">
-              ✦ Bàn trải bài đang chờ lá đầu tiên của bạn ✦
+              ✦ Bộ bài 78 lá đã xào xong — đang chờ bạn rút lá đầu tiên ✦
             </div>`;
           return;
         }
 
+        const qBanner = readObj.question
+          ? `<div style="font-size:12px;color:#F5E1A4;margin-bottom:8px;font-style:italic;">🔮 Câu hỏi: “${esc(readObj.question)}”</div>`
+          : '';
+
         area.innerHTML = `
+          ${qBanner}
           <div class="pz-tarot-spread">
             ${cards.map((entry, idx) => {
-              const card = MAJOR_ARCANA[entry.id];
+              const card = getTarotCard(entry.id);
+              const suit = getTarotSuitInfo(card.suit);
               return `
                 <div class="pz-tcard-wrap flipped" data-cidx="${idx}">
                   <div class="pz-tcard-inner">
@@ -1894,13 +3184,13 @@
                       <div style="font-size:24px;">🌙</div>
                       <div style="font-size:10px;letter-spacing:1.2px;margin-top:4px;">INKDAY TAROT</div>
                     </div>
-                    <div class="pz-tcard-face ${entry.reversed ? 'reversed' : ''}">
-                      <div style="font-size:10px;color:#E5C169;font-weight:800;">${entry.pos}</div>
-                      <div style="font-size:11px;opacity:0.85;margin-top:1px;">${card.num}</div>
+                    <div class="pz-tcard-face ${entry.reversed ? 'reversed' : ''}" style="background:${suit.bg};border-color:${suit.border};">
+                      <div style="font-size:9.5px;color:${suit.accent};font-weight:800;">${esc(entry.pos)}</div>
+                      <div style="font-size:9.5px;opacity:0.9;margin-top:1px;">${suit.icon} ${card.num}</div>
                       <div class="pz-tcard-sym">${card.sym}</div>
-                      <div style="font-family:'Mali',sans-serif;font-size:11.5px;font-weight:800;line-height:1.2;">${card.vi}</div>
-                      <div style="font-size:9.5px;color:#A9BDD3;">${card.en}</div>
-                      <div style="font-size:9.5px;margin-top:3px;color:${entry.reversed ? '#FDA4AF' : '#86EFAC'};font-weight:700;">
+                      <div style="font-family:'Mali',sans-serif;font-size:11px;font-weight:800;line-height:1.15;">${card.vi}</div>
+                      <div style="font-size:8.8px;color:#CBD5E1;line-height:1.15;">${card.en}</div>
+                      <div style="font-size:9px;margin-top:3px;color:${entry.reversed ? '#FDA4AF' : '#86EFAC'};font-weight:700;">
                         ${entry.reversed ? '↓ Ngược' : '↑ Xuôi'} ${entry.isNew ? '• MỚI!' : ''}
                       </div>
                     </div>
@@ -1910,16 +3200,19 @@
             }).join('')}
           </div>
 
+          ${summarizeSpreadEnergy(cards)}
+
           <div style="text-align:left;display:flex;flex-direction:column;gap:8px;">
             ${cards.map(entry => {
-              const card = MAJOR_ARCANA[entry.id];
+              const card = getTarotCard(entry.id);
+              const suit = getTarotSuitInfo(card.suit);
               return `
-                <div style="background:rgba(255,255,255,0.06);border:1.5px solid rgba(229,193,105,0.5);border-radius:12px;padding:9px 11px;font-size:12.5px;line-height:1.45;">
-                  <div style="color:#F5E1A4;font-weight:800;margin-bottom:2px;">
-                    ${card.sym} ${entry.pos}: ${card.num}. ${card.vi} (${entry.reversed ? 'Lá Ngược' : 'Lá Xuôi'}) ${entry.isNew ? '✨ MỞ ALBUM' : ''}
+                <div style="background:rgba(255,255,255,0.06);border:1.5px solid ${suit.border};border-radius:12px;padding:9px 11px;font-size:12.5px;line-height:1.45;">
+                  <div style="color:${suit.accent};font-weight:800;margin-bottom:2px;">
+                    ${card.sym} ${esc(entry.pos)}: ${card.vi} (${card.en} • ${suit.name}) — ${entry.reversed ? '↓ Lá Ngược' : '↑ Lá Xuôi'} ${entry.isNew ? '✨ MỚI' : ''}
                   </div>
                   <div>${entry.reversed ? card.rev : card.up}</div>
-                  <div style="color:#8FBDB3;font-size:11.5px;margin-top:3px;">💡 Gợi ý hôm nay: ${card.tip}</div>
+                  <div style="color:#8FBDB3;font-size:11.5px;margin-top:3px;">💡 Gợi ý: ${card.tip}</div>
                 </div>
               `;
             }).join('')}
@@ -1927,37 +3220,20 @@
         `;
       };
 
-      renderSpread(reading ? reading.cards : null);
+      renderSpread(reading);
 
-      inner.querySelector('#pzTarotDraw1').addEventListener('click', () => {
-        const isFree = plaza.lastFreeTarotDate !== getTodayStr();
-        if (!isFree) {
-          if (getCoins() < 25) {
-            toast(`Cần 25 xu để rút thêm 1 lá (hiện có ${getCoins()} xu)!`);
+      const triggerDraw = (count, cost, isFreeDaily = false) => {
+        if (!isFreeDaily) {
+          if (getCoins() < cost) {
+            toast(`Cần ${cost} xu cho trải ${count} lá (còn thiếu ${cost - getCoins()} xu)!`);
             return;
           }
-          addCoins(-25);
+          addCoins(-cost);
         } else {
           plaza.lastFreeTarotDate = getTodayStr();
         }
-        const drawn = drawTarotCards(1);
-        playPlazaSfx('tarot');
-        renderTarotTab(body);
-        const newArea = body.querySelector('#pzTarotSpreadArea');
-        if (newArea) {
-          newArea.querySelectorAll('.pz-tcard-wrap').forEach(el => el.classList.remove('flipped'));
-          setTimeout(() => newArea.querySelectorAll('.pz-tcard-wrap').forEach(el => el.classList.add('flipped')), 80);
-        }
-        if (drawn[0].isNew) toast(`🔮 Đã mở khóa lá mới: ${MAJOR_ARCANA[drawn[0].id].vi} vào Album!`);
-      });
-
-      inner.querySelector('#pzTarotDraw3').addEventListener('click', () => {
-        if (getCoins() < 40) {
-          toast(`Cần 40 xu để trải bài 3 lá sâu (còn thiếu ${40 - getCoins()} xu)!`);
-          return;
-        }
-        addCoins(-40);
-        const drawn = drawTarotCards(3);
+        const qText = qInput ? qInput.value.trim() : tarotQuestionDraft;
+        const drawn = drawTarotCards(count, qText);
         playPlazaSfx('tarot');
         renderTarotTab(body);
         const newArea = body.querySelector('#pzTarotSpreadArea');
@@ -1965,25 +3241,63 @@
           newArea.querySelectorAll('.pz-tcard-wrap').forEach(el => el.classList.remove('flipped'));
           setTimeout(() => {
             newArea.querySelectorAll('.pz-tcard-wrap').forEach((el, idx) => {
-              setTimeout(() => el.classList.add('flipped'), idx * 260);
+              setTimeout(() => el.classList.add('flipped'), idx * 210);
             });
           }, 80);
         }
         const newCnt = drawn.filter(d => d.isNew).length;
-        if (newCnt > 0) toast(`✨ Trải 3 lá mở khóa thêm ${newCnt} lá mới vào Album!`);
+        if (newCnt === 1) {
+          const c = getTarotCard(drawn.find(d => d.isNew).id);
+          toast(`🔮 Mở khóa lá mới vào Album: ${c.vi} (${c.en})!`);
+        } else if (newCnt > 1) {
+          toast(`✨ Tuyệt vời! Vừa mở khóa thêm ${newCnt} lá mới vào Album 78 lá!`);
+        }
+      };
+
+      inner.querySelector('#pzTarotDraw1').addEventListener('click', () => {
+        const isFree = plaza.lastFreeTarotDate !== getTodayStr();
+        triggerDraw(1, 25, isFree);
       });
+      inner.querySelector('#pzTarotDraw3').addEventListener('click', () => triggerDraw(3, 40, false));
+      inner.querySelector('#pzTarotDraw5').addEventListener('click', () => triggerDraw(5, 65, false));
       return;
     }
 
+    if (tarotSubTab === 'history') {
+      renderTarotHistory(inner, body);
+      return;
+    }
+
+    // SUB-TAB: ALBUM TRỌN BỘ 78 LÁ CÓ LỌC THEO BỘ
+    const suitCounts = (key) => {
+      const list = key === 'all' ? TAROT_DECK : TAROT_DECK.filter(c => c.suit === key);
+      const got = list.filter(c => plaza.tarotUnlocked.includes(c.id)).length;
+      return { got, total: list.length };
+    };
+
+    const filterBtns = [
+      { key: 'all', label: 'Tất cả' },
+      { key: 'major', label: '✨ Ẩn Chính' },
+      { key: 'wands', label: '🔥 Gậy' },
+      { key: 'cups', label: '🏆 Cúp' },
+      { key: 'swords', label: '⚔️ Kiếm' },
+      { key: 'pentacles', label: '🪙 Tiền' }
+    ];
+
+    const visibleCards = tarotSuitFilter === 'all'
+      ? TAROT_DECK
+      : TAROT_DECK.filter(c => c.suit === tarotSuitFilter);
+
     let detailHtml = '';
-    if (inspectedArcanaId !== null) {
-      const c = MAJOR_ARCANA[inspectedArcanaId];
+    if (inspectedArcanaId !== null && TAROT_DECK[inspectedArcanaId]) {
+      const c = getTarotCard(inspectedArcanaId);
+      const suit = getTarotSuitInfo(c.suit);
       const times = plaza.tarotCounts[c.id] || 1;
       detailHtml = `
-        <div style="background:rgba(229,193,105,0.14);border:1.8px solid #E5C169;border-radius:14px;padding:10px 12px;margin-bottom:11px;font-size:12.5px;line-height:1.45;">
-          <div style="display:flex;justify-content:space-between;align-items:center;">
-            <strong style="color:#F5E1A4;font-size:14px;">${c.sym} ${c.num}. ${c.vi} (${c.en})</strong>
-            <span style="font-size:11px;color:#8FBDB3;">Đã rút: ${times} lần</span>
+        <div style="background:rgba(229,193,105,0.14);border:1.8px solid ${suit.border};border-radius:14px;padding:10px 12px;margin-bottom:11px;font-size:12.5px;line-height:1.45;">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
+            <strong style="color:${suit.accent};font-size:14px;">${c.sym} ${c.vi} (${c.en})</strong>
+            <span style="font-size:11px;color:#8FBDB3;">${suit.icon} ${suit.name} • Đã rút: ${times} lần</span>
           </div>
           <div style="margin-top:5px;"><b>↑ Xuôi:</b> ${c.up}</div>
           <div style="margin-top:3px;"><b>↓ Ngược:</b> ${c.rev}</div>
@@ -1993,18 +3307,25 @@
     }
 
     inner.innerHTML = `
-      <div style="font-size:12px;color:#C7D6E8;margin-bottom:9px;text-align:center;">
-        Sưu tầm trọn bộ 22 Lá Ẩn Chính bằng cách rút bài mỗi ngày. Bấm vào lá đã mở để đọc lại ý nghĩa!
+      <div style="font-size:11.5px;color:#C7D6E8;margin-bottom:8px;text-align:center;">
+        Sưu tầm trọn bộ <b>78 lá Rider-Waite</b> (22 Ẩn Chính + 56 Ẩn Phụ). Bấm vào lá đã mở để tra cứu lại ý nghĩa!
+      </div>
+      <div class="pz-suit-filters">
+        ${filterBtns.map(fb => {
+          const sc = suitCounts(fb.key);
+          return `<button type="button" class="pz-suit-chip ${tarotSuitFilter === fb.key ? 'active' : ''}" data-tfilter="${fb.key}">${fb.label} (${sc.got}/${sc.total})</button>`;
+        }).join('')}
       </div>
       ${detailHtml}
       <div class="pz-album-grid">
-        ${MAJOR_ARCANA.map(c => {
+        ${visibleCards.map(c => {
           const unlocked = plaza.tarotUnlocked.includes(c.id);
+          const suit = getTarotSuitInfo(c.suit);
           return `
-            <div class="pz-album-slot ${unlocked ? 'unlocked' : ''}" data-aid="${c.id}">
-              <div style="font-size:10px;color:#E5C169;font-weight:800;">${c.num}</div>
-              <div style="font-size:22px;margin:2px 0;">${unlocked ? c.sym : '🔒'}</div>
-              <div style="font-size:10.5px;font-weight:700;line-height:1.2;color:${unlocked ? '#F6EFE0' : '#7B8FA8'};">
+            <div class="pz-album-slot ${unlocked ? 'unlocked' : ''}" data-aid="${c.id}" style="${unlocked ? `border-color:${suit.border};` : ''}">
+              <div style="font-size:9.5px;color:${suit.accent};font-weight:800;">${suit.icon} ${c.num}</div>
+              <div style="font-size:21px;margin:2px 0;">${unlocked ? c.sym : '🔒'}</div>
+              <div style="font-size:10px;font-weight:700;line-height:1.18;color:${unlocked ? '#F6EFE0' : '#7B8FA8'};">
                 ${unlocked ? c.vi : 'Chưa mở'}
               </div>
             </div>
@@ -2012,6 +3333,15 @@
         }).join('')}
       </div>
     `;
+
+    inner.querySelectorAll('[data-tfilter]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        tarotSuitFilter = btn.dataset.tfilter;
+        inspectedArcanaId = null;
+        playPlazaSfx('tap');
+        renderTarotTab(body);
+      });
+    });
 
     inner.querySelectorAll('.pz-album-slot.unlocked').forEach(slot => {
       slot.addEventListener('click', () => {
@@ -2117,12 +3447,16 @@
     const totalSpecies = Object.keys(BOTANICAL_DB).length;
     const curDisp = getDisplayedFlower();
     const potGridClass = plaza.pots.length === 4 ? 'pz-grid-2' : 'pz-grid-3';
+    const readyPotCount = plaza.pots.filter(p => p && Date.now() >= p.readyAt).length;
 
     body.innerHTML = `
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;flex-wrap:wrap;gap:6px;">
         <span style="font-family:'Mali',sans-serif;font-weight:800;font-size:14px;">🌱 ${plaza.pots.length} Chậu Thảo Mộc Của Bạn</span>
         <span class="pz-fav-tag" style="background:#E2D4FF;">✨ Phân Ánh Trăng (-4g): ${plaza.freeFertilizers}</span>
       </div>
+      ${readyPotCount >= 2 ? `
+        <button type="button" class="pz-btn hot" id="pzHarvestAllBtn" style="width:100%;margin-bottom:8px;font-size:12.5px;padding:7px;">🧺 Thu hoạch tất cả (${readyPotCount} chậu đã nở)</button>
+      ` : ''}
 
       <div class="${potGridClass}" style="margin-bottom:9px;">
         ${plaza.pots.map((pot, idx) => {
@@ -2312,22 +3646,11 @@
     body.querySelectorAll('[data-harvest]').forEach(btn => {
       btn.addEventListener('click', () => {
         const idx = Number(btn.dataset.harvest);
-        const pot = plaza.pots[idx];
-        if (!pot) return;
-        const seed = SEEDS.find(s => s.id === pot.seedId) || SEEDS[0];
-        const goldenChance = seed.mins >= 720 ? 0.26 : 0.20;
-        const isGolden = Math.random() < goldenChance;
-        const isFirstSpecies = !(plaza.harvested[seed.id] > 0);
-
-        plaza.pots[idx] = null;
-        plaza.harvested[seed.id] = (plaza.harvested[seed.id] || 0) + 1;
-        plaza.bondPoints += seed.bond;
-        addXp(seed.xp);
+        const res = doHarvest(idx);
+        if (!res) { renderGardenTab(body); return; }
+        const { seed, isGolden, isFirstSpecies, goldenCoins } = res;
 
         if (isGolden) {
-          const goldenCoins = Math.max(40, Math.round(seed.price * 0.65));
-          plaza.goldenHarvests += 1;
-          addCoins(goldenCoins);
           toast(`🌟 ĐỘT BIẾN HOA VÀNG ${seed.icon}! +${goldenCoins} xu, +${seed.bond} tim & +${seed.xp} XP!`);
         } else {
           toast(`🧺 Thu hoạch ${seed.icon} ${seed.name}${isFirstSpecies ? ' (MỞ KHÓA LOÀI MỚI!)' : ''} (+${seed.bond} tim, +${seed.xp} XP)!`);
@@ -2340,6 +3663,29 @@
       });
     });
 
+    const harvestAllBtn = body.querySelector('#pzHarvestAllBtn');
+    if (harvestAllBtn) {
+      harvestAllBtn.addEventListener('click', () => {
+        let count = 0, bond = 0, xp = 0, coins = 0, golden = 0, fresh = 0;
+        plaza.pots.forEach((p, i) => {
+          const res = doHarvest(i);
+          if (!res) return;
+          count++;
+          bond += res.seed.bond;
+          xp += res.seed.xp;
+          coins += res.goldenCoins;
+          if (res.isGolden) golden++;
+          if (res.isFirstSpecies) fresh++;
+        });
+        if (count === 0) { renderGardenTab(body); return; }
+        savePlaza();
+        playPlazaSfx('win');
+        if (typeof spawnDoodleBurst === 'function') spawnDoodleBurst(window.innerWidth / 2, window.innerHeight / 3, golden > 0 || fresh > 0);
+        toast(`🧺 Thu hoạch ${count} chậu: +${bond} tim, +${xp} XP${coins ? `, +${coins} xu` : ''}${golden ? ` • 🌟 ${golden} hoa vàng` : ''}${fresh ? ` • ✨ ${fresh} loài mới` : ''}!`);
+        renderGardenTab(body);
+      });
+    }
+
     body.querySelectorAll('[data-gh-id]').forEach(el => {
       el.addEventListener('click', () => {
         const fid = el.dataset.ghId;
@@ -2351,6 +3697,30 @@
         openFlowerViewer(fid);
       });
     });
+  }
+
+  /* Thu hoạch 1 chậu (không toast, không savePlaza) — dùng chung cho "Thu hoạch" và "Thu hoạch tất cả".
+     Trả về null nếu chậu trống / chưa chín. */
+  function doHarvest(idx) {
+    const pot = plaza.pots[idx];
+    if (!pot || Date.now() < pot.readyAt) return null;
+    const seed = SEEDS.find(s => s.id === pot.seedId) || SEEDS[0];
+    const goldenChance = seed.mins >= 720 ? 0.26 : 0.20;
+    const isGolden = Math.random() < goldenChance;
+    const isFirstSpecies = !(plaza.harvested[seed.id] > 0);
+    let goldenCoins = 0;
+
+    plaza.pots[idx] = null;
+    plaza.harvested[seed.id] = (plaza.harvested[seed.id] || 0) + 1;
+    awardBond(seed.bond);
+    addXp(seed.xp);
+
+    if (isGolden) {
+      goldenCoins = Math.max(40, Math.round(seed.price * 0.65));
+      plaza.goldenHarvests += 1;
+      addCoins(goldenCoins);
+    }
+    return { seed, isGolden, isFirstSpecies, goldenCoins };
   }
 
   function startGardenTimer() {
@@ -2454,6 +3824,78 @@
   /* -------------------------------------------------
      9. KHỞI CHẠY TOÀN BỘ PHỐ XU
      ------------------------------------------------- */
+  /* Bộ đếm nền (chạy kể cả khi cửa sổ Phố Xu đang đóng):
+     - gắn lại nút Phố Xu nếu khay công cụ bị dựng lại / gắn trễ
+     - cập nhật huy hiệu "!" / x2 khi hoa nở, sang ngày mới (Tarot free), hết buff
+     - báo toast khi hoa nở mà người dùng không đang xem Vườn Mini
+     - kiểm tra Khiên Giữ Chuỗi khi app mở xuyên đêm */
+  let plazaBgTickId = null;
+  let plazaBgTicks = 0;
+  let plazaBootAt = 0;
+  let plazaFirstReadyNoticeDone = false;
+  const plazaNotifiedPots = {};
+
+  function notifyReadyPots() {
+    if (!plazaFirstReadyNoticeDone && Date.now() - plazaBootAt < 3000) return;
+    const first = !plazaFirstReadyNoticeDone;
+    plazaFirstReadyNoticeDone = true;
+
+    const watchingGarden = isPlazaOpen() && activeTab === 'garden';
+    const fresh = [];
+    plaza.pots.forEach((p, i) => {
+      if (!p || Date.now() < p.readyAt) return;
+      const key = `${i}:${p.seedId}:${p.readyAt}`;
+      if (plazaNotifiedPots[key]) return;
+      plazaNotifiedPots[key] = true;
+      if (!watchingGarden) fresh.push(p);
+    });
+    if (!fresh.length) return;
+
+    if (fresh.length === 1) {
+      const seed = SEEDS.find(s => s.id === fresh[0].seedId) || SEEDS[0];
+      toast(`${seed.icon} ${seed.name} đã nở rồi! Vào 🎪 Phố Xu → Vườn Mini để thu hoạch nha.`);
+    } else {
+      toast(`🌸 ${fresh.length} chậu hoa đã nở${first ? '' : ' xong'}! Vào 🎪 Phố Xu → Vườn Mini để thu hoạch nha.`);
+    }
+  }
+
+  function plazaBackgroundTick() {
+    plazaBgTicks++;
+    injectPlazaDockButton();
+    updatePlazaBadges();
+    notifyReadyPots();
+    if (plazaBgTicks % 15 === 0) autoCheckStreakShield();
+  }
+
+  function startPlazaBackgroundTick() {
+    if (plazaBgTickId) return;
+    plazaBootAt = Date.now();
+    plazaBgTickId = setInterval(plazaBackgroundTick, 2000);
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden) {
+        autoCheckStreakShield();
+        plazaBackgroundTick();
+      }
+    });
+  }
+
+  /* Phím Esc: đóng cửa sổ ngắm hoa trước, rồi mới đóng Phố Xu */
+  function bindPlazaEscape() {
+    document.addEventListener('keydown', (e) => {
+      if (e.key !== 'Escape' || e.defaultPrevented) return;
+      const flowerModal = document.getElementById('ghFlowerModal');
+      if (flowerModal && flowerModal.classList.contains('open')) {
+        flowerModal.classList.remove('open');
+        e.preventDefault();
+        return;
+      }
+      if (isPlazaOpen()) {
+        closePlaza();
+        e.preventDefault();
+      }
+    });
+  }
+
   function bootPlaza() {
     injectStyles();
     installPersonaSystem();
@@ -2464,20 +3906,25 @@
     if (typeof window.renderBunnyMascot === 'function' && !window.renderBunnyMascot._pzVaseWrapped) {
       const prevMascot = window.renderBunnyMascot;
       window.renderBunnyMascot = function (forcedMood = null) {
-        prevMascot(forcedMood);
+        const mascotResult = prevMascot.apply(this, arguments);
         renderMascotFlowerVase();
+        return mascotResult;
       };
       window.renderBunnyMascot._pzVaseWrapped = true;
     }
 
-    if (!injectPlazaDockButton()) {
-      let tries = 0;
-      const waitDock = setInterval(() => {
-        tries++;
-        if (injectPlazaDockButton() || tries >= 15) clearInterval(waitDock);
-      }, 250);
-    }
+    injectPlazaDockButton();
+    startPlazaBackgroundTick();
+    bindPlazaEscape();
   }
+
+  /* API công khai nhỏ cho các addon khác */
+  window.InkDayPlaza = {
+    version: PLAZA_VERSION,
+    open: (tab) => openPlaza(tab || null),
+    close: closePlaza,
+    getState: () => JSON.parse(JSON.stringify(plaza))
+  };
 
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', bootPlaza);
