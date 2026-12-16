@@ -1,5 +1,5 @@
 /* ============================================================================
-   INKDAY FOUR SEASONS ADD-ON v1.0 (seasons-addon.js)
+   INKDAY FOUR SEASONS ADD-ON v2.0 (seasons-addon.js — WOW Edition: Pháo Hoa 2 Tầng, Chibi Sân Khấu Đáy & Đèn Lồng Tùy Biến)
    Hệ thống 4 Mùa (Xuân - Hạ - Thu - Đông) đồng bộ Theme chính & chế độ Pixel
    - Kỹ thuật Pre-render (Offscreen Canvas Caching) + 1 vòng lặp rAF tối ưu pin
    - Bảng tra Âm lịch Việt Nam cố định (UTC+7, 2026-2030)
@@ -9,6 +9,9 @@
    ============================================================================ */
 (function () {
   'use strict';
+
+  if (window.__INKDAY_SEASONS_LOADED) return;
+  window.__INKDAY_SEASONS_LOADED = true;
 
   var STORAGE_KEY = 'inkday_seasons_v1';
   var DATA_VERSION = 1;
@@ -148,7 +151,10 @@
         enabled: true,
         manualSeason: 'auto',
         themeMode: 'overlay',
-        artMode: 'auto'
+        artMode: 'auto',
+        showBranch: true,
+        showCornerWidget: true,
+        cornerCollapsed: false
       },
       keepsakes: {
         spring: {
@@ -216,6 +222,9 @@
         if (['auto', 'handdrawn', 'pixel'].indexOf(parsed.settings.artMode) !== -1) {
           out.settings.artMode = parsed.settings.artMode;
         }
+        out.settings.showBranch = parsed.settings.showBranch !== false;
+        out.settings.showCornerWidget = parsed.settings.showCornerWidget !== false;
+        out.settings.cornerCollapsed = Boolean(parsed.settings.cornerCollapsed);
       }
       if (parsed.keepsakes && typeof parsed.keepsakes === 'object') {
         ['spring', 'summer', 'autumn', 'winter'].forEach(function (k) {
@@ -495,10 +504,14 @@
         note(1568.0, 0.36, 0.70, 'sine', 0.028);
         noiseBurst(0.10, 0.06, 2600, 0.018, 3.0);
         noiseBurst(0.28, 0.05, 3100, 0.014, 3.2);
+      } else if (kind === 'countdown-tick') {
+        note(880, 0.00, 0.08, 'sine', 0.04, 1180);
+      } else if (kind === 'firework-launch') {
+        note(320, 0.00, 0.32, 'sine', 0.022, 1280);
       } else if (kind === 'firework') {
-        note(240, 0.00, 0.16, 'triangle', 0.05, 90);
-        noiseBurst(0.02, 0.35, 900, 0.06, 0.8);
-        noiseBurst(0.12, 0.22, 2400, 0.035, 1.8);
+        note(220, 0.00, 0.18, 'triangle', 0.055, 82);
+        noiseBurst(0.02, 0.42, 950, 0.065, 0.8);
+        noiseBurst(0.14, 0.28, 2600, 0.04, 1.7);
       } else if (kind === 'drum' || kind === 'parade-tap') {
         note(165, 0.00, 0.16, 'triangle', 0.075, 78);
         note(587.33, 0.06, 0.14, 'sine', 0.04, 880);
@@ -531,7 +544,9 @@
       close: '<path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>',
       pin: '<path d="M14.5 4.5l5 5-2 2-2-.5-3.5 3.5.5 3-1.5 1.5-3.5-3.5-3 3-.5-.5 3-3L4.5 11.5 6 10l3 .5 3.5-3.5-.5-2z" fill="currentColor" opacity="0.2" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>',
       clock: '<circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M12 7.5V12l3 2" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>',
-      sparkle: '<path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z" fill="#FACC15" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/>'
+      sparkle: '<path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z" fill="#FACC15" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/>',
+      chevRight: '<path d="M9 6l6 6-6 6" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/>',
+      chevLeft: '<path d="M15 6l-6 6 6 6" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/>'
     };
     return '<svg viewBox="0 0 24 24" width="' + s + '" height="' + s + '" fill="none" style="display:inline-block;vertical-align:middle;flex-shrink:0;">' + (p[name] || p.sparkle) + '</svg>';
   }
@@ -600,8 +615,12 @@
     style.textContent = [
       /* Canvas nền toàn màn hình: pointer-events: none để không cản vuốt/chạm app */
       '#sdSeasonsCanvas {',
-      '  position: fixed; inset: 0; width: 100vw; height: 100vh;',
+      '  position: fixed; inset: 0; width: 100%; height: 100%;',
       '  pointer-events: none; z-index: 35;',
+      '}',
+      'html.px-mode #sdSeasonsCanvas {',
+      '  image-rendering: pixelated;',
+      '  image-rendering: crisp-edges;',
       '}',
       '#sdSkyTint {',
       '  position: fixed; inset: 0; pointer-events: none; z-index: 1;',
@@ -621,6 +640,14 @@
       '}',
       '#sdWeatherBtn:active { transform: translate(1.5px, 1.5px) scale(0.96); box-shadow: none; }',
       'html.px-mode #sdWeatherBtn { border-radius: 0 !important; font-size: 16px !important; }',
+      /* Mobile Top Bar: nút mùa thu gọn thành icon vuông gọn gàng, không đẩy tràn nút Loa & Cài đặt */
+      '@media (max-width: 560px) {',
+      '  .top-bar { gap: 5px !important; }',
+      '  #sdWeatherBtn { width: 34px !important; height: 34px !important; padding: 0 !important; gap: 0 !important; }',
+      '  #sdWeatherBtn span { display: none !important; }',
+      '  #pxModeBtn { height: 34px !important; padding: 0 7px !important; font-size: 11px !important; }',
+      '  html.px-mode #pxModeBtn { font-size: 14px !important; padding: 0 6px !important; }',
+      '}',
 
       /* Chế độ HÒA QUYỆN (Overlay) — giữ màu gốc theme, chỉ thêm chất liệu từng mùa */
       'html[data-season="spring"].sd-enabled:not(.px-mode) .sketch-card,',
@@ -704,33 +731,56 @@
       '  --accent-2: #FCD34D; --accent-3: #DBEAFE; --shadow-color: #1E3A8A;',
       '}',
 
-      /* Widget góc tương tác (Cây Tết / Ly nước / Lọ đom đóm / Tách trà / Người tuyết / Kỷ vật ghim) */
+      /* Widget góc tương tác: gọn gàng trên mobile, nằm sát dưới mép phải & có nút thu gọn vào cạnh */
       '#sdCornerDock {',
-      '  position: fixed; right: 12px; bottom: calc(132px + env(safe-area-inset-bottom));',
-      '  z-index: 41; display: flex; flex-direction: column; align-items: flex-end; gap: 8px;',
-      '  pointer-events: none;',
+      '  position: fixed; right: 8px; bottom: calc(84px + env(safe-area-inset-bottom));',
+      '  z-index: 41; display: flex; flex-direction: column; align-items: flex-end; gap: 7px;',
+      '  pointer-events: none; transition: transform 0.2s ease;',
       '}',
       '@media (min-width: 860px) { #sdCornerDock { right: 18px; bottom: 94px; } }',
+      '.sd-corner-wrap { position: relative; pointer-events: auto; }',
       '.sd-corner-widget {',
-      '  pointer-events: auto; position: relative; width: 68px; height: 74px;',
-      '  background: rgba(255, 253, 248, 0.86);',
+      '  pointer-events: auto; position: relative; width: 64px; height: 68px;',
+      '  background: rgba(255, 253, 248, 0.90);',
       '  backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);',
       '  border: 2px solid var(--ink, #221A26); border-radius: 16px;',
       '  box-shadow: 2.5px 2.5px 0px var(--shadow-color, #221A26);',
       '  cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center;',
       '  padding: 2px; transition: transform 0.14s ease;',
       '}',
+      '@media (max-width: 560px) {',
+      '  .sd-corner-widget { width: 52px; height: 54px; border-radius: 13px; }',
+      '  .sd-corner-widget canvas { width: 42px !important; height: 42px !important; }',
+      '  .sd-corner-widget.sd-pinned { width: 44px; height: 46px; }',
+      '  .sd-corner-widget.sd-pinned canvas { width: 34px !important; height: 34px !important; }',
+      '}',
       '.sd-corner-widget:active { transform: scale(0.93); }',
-      'html.px-mode .sd-corner-widget { border-radius: 0 !important; }',
+      'html.px-mode .sd-corner-widget, html.px-mode .sd-corner-tag, html.px-mode .sd-corner-hide-btn, html.px-mode .sd-corner-tab-btn { border-radius: 0 !important; }',
       '.sd-corner-tag {',
       '  position: absolute; bottom: -7px; left: 50%; transform: translateX(-50%);',
       '  background: var(--accent-3, #FFF099); color: var(--ink, #221A26);',
       '  border: 1.4px solid var(--ink, #221A26); border-radius: 99px;',
-      '  font-size: 9px; font-weight: 800; padding: 1px 6px; white-space: nowrap;',
+      '  font-size: 8.8px; font-weight: 800; padding: 1px 5px; white-space: nowrap;',
       '  font-family: var(--font-body, sans-serif);',
       '}',
-      'html.px-mode .sd-corner-tag { border-radius: 0 !important; }',
-      '.sd-corner-widget.sd-pinned { width: 54px; height: 58px; opacity: 0.94; }',
+      '.sd-corner-hide-btn {',
+      '  position: absolute; top: -7px; left: -7px; width: 20px; height: 20px;',
+      '  border-radius: 99px; border: 1.6px solid var(--ink, #221A26);',
+      '  background: var(--surface, #FFFFFF); color: var(--ink, #221A26);',
+      '  display: inline-flex; align-items: center; justify-content: center;',
+      '  padding: 0; cursor: pointer; z-index: 3;',
+      '  box-shadow: 1.5px 1.5px 0px var(--shadow-color, #221A26);',
+      '}',
+      '.sd-corner-tab-btn {',
+      '  pointer-events: auto; display: inline-flex; align-items: center; justify-content: center; gap: 2px;',
+      '  height: 38px; padding: 0 5px 0 6px; margin-right: -8px;',
+      '  background: rgba(255, 253, 248, 0.92); color: var(--ink, #221A26);',
+      '  backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);',
+      '  border: 2px solid var(--ink, #221A26); border-right: none;',
+      '  border-radius: 12px 0 0 12px; cursor: pointer;',
+      '  box-shadow: -2px 2px 0px var(--shadow-color, #221A26);',
+      '}',
+      '.sd-corner-widget.sd-pinned { width: 50px; height: 54px; opacity: 0.94; }',
 
       /* Bảng đếm ngược 10 giây mini không che nội dung chính */
       '#sdCountdownPill {',
@@ -743,7 +793,11 @@
       '  align-items: center; gap: 10px; pointer-events: none;',
       '}',
       '#sdCountdownPill.show { display: inline-flex; }',
-      '.sd-cd-num { font-size: 24px; line-height: 1; min-width: 28px; text-align: center; }',
+      '.sd-cd-num { font-size: 24px; line-height: 1; min-width: 28px; text-align: center; display: inline-block; }',
+      '.sd-cd-pop { animation: sdCdPop 0.38s cubic-bezier(0.34, 1.56, 0.64, 1); }',
+      '@keyframes sdCdPop { 0% { transform: scale(1.65); color: #FFFFFF; } 100% { transform: scale(1); color: #FEF08A; } }',
+      '.sd-jar-pulse { animation: sdJarPulse 0.65s ease-out; }',
+      '@keyframes sdJarPulse { 0% { box-shadow: 0 0 0 0 rgba(250, 204, 21, 0.85); transform: scale(1.09); } 100% { box-shadow: 0 0 22px 10px rgba(250, 204, 21, 0); transform: scale(1); } }',
 
       /* Bảng thoại bong bóng chúc Tết / phản ứng thú cưng */
       '#sdFloatingBubble {',
@@ -781,7 +835,7 @@
       '.sd-modal-box, .sd-modal-box * { box-sizing: border-box; }',
       '.sd-modal-box {',
       '  width: 100%; max-width: min(520px, calc(100vw - 20px));',
-      '  max-height: 88vh; overflow-y: auto; overflow-x: hidden;',
+      '  max-height: 88vh; max-height: 88dvh; overflow-y: auto; overflow-x: hidden;',
       '  -webkit-overflow-scrolling: touch;',
       '  background: #FFFDF7; color: #221A26; border: 3px solid #221A26;',
       '  border-radius: 22px; box-shadow: 6px 6px 0px #221A26; padding: 14px;',
@@ -838,6 +892,14 @@
   /* ==========================================================================
      PHẦN 6: BỘ PRE-RENDER OFFSCREEN CANVAS (CACHING + ĐỒNG BỘ HANDDRAWN/PIXEL)
      ========================================================================== */
+  function setCanvasSmoothing(context2d, enabled) {
+    if (!context2d) return;
+    context2d.imageSmoothingEnabled = enabled;
+    context2d.webkitImageSmoothingEnabled = enabled;
+    context2d.mozImageSmoothingEnabled = enabled;
+    context2d.msImageSmoothingEnabled = enabled;
+  }
+
   var spriteCache = Object.create(null);
 
   function clearSpriteCache() {
@@ -859,7 +921,7 @@
       c.width = pw;
       c.height = ph;
       var g = c.getContext('2d');
-      g.imageSmoothingEnabled = false;
+      setCanvasSmoothing(g, false);
       g.save();
       g.scale(pw / w, ph / h);
       drawFn(g, w, h, dark === 'd', true);
@@ -946,6 +1008,51 @@
     g.moveTo(0, r * 1.06);
     g.lineTo(0, r * 1.65);
     g.stroke();
+    g.restore();
+  }
+
+  function drawCustomAutumnLantern(g, x, y, sc, cfgObj) {
+    var col = (cfgObj && cfgObj.lanternColor) || '#E53935';
+    var shape = (cfgObj && cfgObj.lanternShape) || 'star';
+    var lit = !cfgObj || cfgObj.lit !== false;
+    var ink = '#221A26';
+    g.save();
+    g.translate(x, y);
+    g.scale(sc, sc);
+    if (lit) {
+      var lg = g.createRadialGradient(0, 12, 2, 0, 12, 26);
+      lg.addColorStop(0, 'rgba(253, 224, 71, 0.62)');
+      lg.addColorStop(1, 'rgba(253, 224, 71, 0)');
+      g.fillStyle = lg;
+      g.beginPath(); g.arc(0, 12, 26, 0, Math.PI * 2); g.fill();
+    }
+    g.strokeStyle = ink; g.lineWidth = 1.6;
+    g.beginPath(); g.moveTo(0, -6); g.lineTo(0, 3); g.stroke();
+    g.fillStyle = col;
+    if (shape === 'star') {
+      g.beginPath();
+      for (var si = 0; si < 5; si++) {
+        var sa = (si * 4 * Math.PI) / 5 - Math.PI / 2;
+        var sx = Math.cos(sa) * 14; var sy = 13 + Math.sin(sa) * 14;
+        if (si === 0) g.moveTo(sx, sy); else g.lineTo(sx, sy);
+      }
+      g.closePath(); g.fill(); g.stroke();
+    } else if (shape === 'carp') {
+      g.beginPath(); g.ellipse(2, 13, 14, 9, 0, 0, Math.PI * 2); g.fill(); g.stroke();
+      g.beginPath(); g.moveTo(-12, 13); g.lineTo(-20, 6); g.lineTo(-19, 20); g.closePath(); g.fill(); g.stroke();
+      g.fillStyle = '#FFFFFF'; g.beginPath(); g.arc(9, 11, 2.4, 0, Math.PI * 2); g.fill(); g.stroke();
+    } else if (shape === 'rabbit') {
+      g.beginPath(); g.ellipse(-4, 0, 3.2, 8, -0.15, 0, Math.PI * 2); g.ellipse(4, 0, 3.2, 8, 0.15, 0, Math.PI * 2); g.fill(); g.stroke();
+      g.beginPath(); g.arc(0, 14, 11, 0, Math.PI * 2); g.fill(); g.stroke();
+    } else {
+      g.fillRect(-10, 3, 20, 22); g.strokeRect(-10, 3, 20, 22);
+      g.fillStyle = '#FACC15'; g.fillRect(-12, 1, 24, 3.5); g.strokeRect(-12, 1, 24, 3.5);
+      g.fillRect(-12, 24, 24, 3.5); g.strokeRect(-12, 24, 24, 3.5);
+    }
+    g.fillStyle = '#FEF08A';
+    g.beginPath(); g.arc(0, 13, 2.5, 0, Math.PI * 2); g.fill();
+    g.strokeStyle = '#F59E0B'; g.lineWidth = 1.6;
+    g.beginPath(); g.moveTo(0, 27); g.lineTo(0, 35); g.stroke();
     g.restore();
   }
 
@@ -1202,6 +1309,15 @@
           [148, 22, 13], [145, 64, 12], [176, 114, 13], [192, 72, 11],
           [222, 38, 12], [214, 78, 10], [66, 20, 9], [168, 90, 9]
         ];
+        // Vân sáng vỏ gỗ & nụ hoa chớm nở cho có chiều sâu
+        g.strokeStyle = 'rgba(255, 241, 214, 0.35)';
+        g.lineWidth = 2.6;
+        g.beginPath(); g.moveTo(-4, 15); g.bezierCurveTo(55, 21, 128, 39, 210, 72); g.stroke();
+        var buds = [[44, 34], [122, 34], [164, 52], [202, 48]];
+        buds.forEach(function (bd) {
+          g.fillStyle = petalA; g.strokeStyle = ink; g.lineWidth = 1.1;
+          g.beginPath(); g.arc(bd[0], bd[1], 4.2, 0, Math.PI * 2); g.fill(); g.stroke();
+        });
         blooms.forEach(function (b, idx) {
           drawFlower5(g, b[0], b[1], b[2], idx % 2 === 0 ? petalA : petalB, centerC, ink);
         });
@@ -1294,46 +1410,106 @@
         drawGinkgo(202, 54, 15, 0.1);
 
       } else {
-        // Mùa Đông: Cành thông xanh phủ tuyết trắng + dây đèn vàng ấm nhấp nháy
-        g.strokeStyle = ink; g.lineWidth = 11; g.lineCap = 'round';
-        g.beginPath(); g.moveTo(-6, 16); g.bezierCurveTo(64, 24, 138, 42, 224, 70); g.stroke();
-        g.strokeStyle = '#5C4033'; g.lineWidth = 7; g.stroke();
-        // Tán lá kim thông xanh đậm + lớp tuyết đọng phía trên
-        var tufts = [[34, 26], [70, 38], [108, 42], [148, 52], [186, 62], [218, 70], [88, 76], [164, 90]];
-        tufts.forEach(function (tf) {
-          g.save(); g.translate(tf[0], tf[1]);
-          g.fillStyle = '#15803D'; g.strokeStyle = ink; g.lineWidth = 1.5;
+        // Mùa Đông: Cành thông gỗ liền mạch có nhánh phụ + tán kim thông xếp lớp phủ tuyết + đèn dây ấm
+        var drawPineCluster = function (cx, cy, ang, scaleC) {
+          g.save();
+          g.translate(cx, cy);
+          g.rotate(ang);
+          g.scale(scaleC, scaleC);
+          // Lớp lá kim xanh đậm nền sau
+          g.fillStyle = '#166534';
+          g.strokeStyle = ink;
+          g.lineWidth = 1.5;
           g.beginPath();
-          g.moveTo(-22, 6); g.lineTo(0, -18); g.lineTo(22, 6); g.lineTo(14, 16); g.lineTo(-14, 16); g.closePath();
-          g.fill(); g.stroke();
-          // Mũ tuyết trắng cong phủ phía trên tán thông
-          g.fillStyle = '#FFFFFF'; g.strokeStyle = '#93C5FD'; g.lineWidth = 1.3;
+          g.moveTo(-20, 0);
+          g.lineTo(-10, -14); g.lineTo(-4, -8);
+          g.lineTo(4, -17); g.lineTo(10, -8);
+          g.lineTo(20, -11); g.lineTo(26, 2);
+          g.lineTo(14, 12); g.lineTo(4, 8);
+          g.lineTo(-8, 13); g.lineTo(-20, 4);
+          g.closePath();
+          g.fill();
+          g.stroke();
+          // Lớp lá kim xanh tươi nổi khối phía trước
+          g.fillStyle = '#22C55E';
           g.beginPath();
-          g.moveTo(-14, -4); g.quadraticCurveTo(0, -21, 14, -4); g.quadraticCurveTo(6, 1, 0, -2); g.quadraticCurveTo(-7, 2, -14, -4);
-          g.fill(); g.stroke();
+          g.moveTo(-14, 1);
+          g.lineTo(-4, -9); g.lineTo(6, -4);
+          g.lineTo(16, -6); g.lineTo(12, 6);
+          g.lineTo(-6, 7);
+          g.closePath();
+          g.fill();
+          // Tuyết trắng phủ cong tự nhiên bám sát trên mép trên tán thông
+          g.fillStyle = '#FFFFFF';
+          g.strokeStyle = '#93C5FD';
+          g.lineWidth = 1.3;
+          g.beginPath();
+          g.moveTo(-15, -4);
+          g.quadraticCurveTo(-6, -16, 4, -14);
+          g.quadraticCurveTo(14, -14, 21, -5);
+          g.quadraticCurveTo(12, -1, 4, -4);
+          g.quadraticCurveTo(-5, 0, -15, -4);
+          g.closePath();
+          g.fill();
+          g.stroke();
           g.restore();
+        };
+
+        // 1. Cành gỗ chính & 2 nhánh phụ nối liền từ góc trên trái
+        g.strokeStyle = ink; g.lineWidth = 12; g.lineCap = 'round';
+        g.beginPath(); g.moveTo(-8, 22); g.bezierCurveTo(56, 24, 128, 36, 218, 58); g.stroke();
+        g.strokeStyle = bark; g.lineWidth = 7.5; g.stroke();
+
+        var wtwigs = [
+          [48, 28, 92, 72],
+          [116, 38, 162, 82],
+          [144, 42, 194, 26]
+        ];
+        wtwigs.forEach(function (t) {
+          g.strokeStyle = ink; g.lineWidth = 6.5;
+          g.beginPath(); g.moveTo(t[0], t[1]); g.lineTo(t[2], t[3]); g.stroke();
+          g.strokeStyle = bark; g.lineWidth = 3.8; g.stroke();
         });
-        // Dây đèn vàng ấm quấn quanh cành thông
-        g.strokeStyle = '#334155'; g.lineWidth = 1.6;
+
+        // 2. Xếp lớp tán lá thông ôm khít dọc thân cành & 2 nhánh phụ (không bị rời)
+        drawPineCluster(24, 24, 0.12, 1.05);
+        drawPineCluster(64, 30, 0.18, 1.02);
+        drawPineCluster(86, 62, 0.55, 0.88);
+        drawPineCluster(108, 36, 0.14, 1.04);
+        drawPineCluster(148, 44, 0.22, 1.0);
+        drawPineCluster(156, 74, 0.52, 0.84);
+        drawPineCluster(186, 34, -0.18, 0.85);
+        drawPineCluster(198, 56, 0.24, 0.94);
+
+        // Quả thông nhỏ xinh treo dưới nhánh
+        g.fillStyle = '#92400E'; g.strokeStyle = ink; g.lineWidth = 1.4;
+        g.beginPath(); g.ellipse(66, 54, 5.5, 8, 0.18, 0, Math.PI * 2); g.fill(); g.stroke();
+        g.beginPath(); g.ellipse(134, 64, 5, 7.2, -0.15, 0, Math.PI * 2); g.fill(); g.stroke();
+
+        // 3. Dây đèn vàng ấm rủ nhẹ dọc cành thông
+        g.strokeStyle = '#334155'; g.lineWidth = 1.7;
         g.beginPath();
-        g.moveTo(8, 22); g.quadraticCurveTo(50, 56, 94, 42); g.quadraticCurveTo(136, 78, 178, 62); g.quadraticCurveTo(202, 86, 226, 72);
+        g.moveTo(6, 26); g.quadraticCurveTo(44, 50, 86, 38);
+        g.quadraticCurveTo(126, 62, 168, 50);
+        g.quadraticCurveTo(194, 68, 218, 58);
         g.stroke();
-        var bulbs = [[38, 42], [74, 48], [116, 56], [156, 68], [198, 76], [134, 42]];
+
+        var bulbs = [[34, 41], [68, 45], [108, 49], [146, 56], [186, 60], [212, 60]];
         var bright = (variant === 'lit');
         bulbs.forEach(function (bl) {
           if (bright) {
-            var grd = g.createRadialGradient(bl[0], bl[1], 1, bl[0], bl[1], 14);
-            grd.addColorStop(0, 'rgba(252, 211, 77, 0.9)');
+            var grd = g.createRadialGradient(bl[0], bl[1], 1, bl[0], bl[1], 13);
+            grd.addColorStop(0, 'rgba(252, 211, 77, 0.92)');
             grd.addColorStop(1, 'rgba(252, 211, 77, 0)');
             g.fillStyle = grd;
-            g.beginPath(); g.arc(bl[0], bl[1], 14, 0, Math.PI * 2); g.fill();
+            g.beginPath(); g.arc(bl[0], bl[1], 13, 0, Math.PI * 2); g.fill();
           }
           g.fillStyle = bright ? '#FDE047' : '#F59E0B';
-          g.strokeStyle = ink; g.lineWidth = 1.2;
+          g.strokeStyle = ink; g.lineWidth = 1.3;
           g.beginPath(); g.arc(bl[0], bl[1], 4.2, 0, Math.PI * 2); g.fill(); g.stroke();
         });
       }
-    }, 3.2);
+    }, 2.1);
   }
 
   /* --- 6C. PRE-RENDER CÁC HẠT THỜI TIẾT & VẬT PHẨM RƠI --- */
@@ -1885,7 +2061,7 @@
     work.width = isPx ? 42 : baseW * 2;
     work.height = isPx ? 42 : baseH * 2;
     var wg = work.getContext('2d');
-    wg.imageSmoothingEnabled = !isPx;
+    setCanvasSmoothing(wg, !isPx);
     wg.save();
     wg.scale(work.width / baseW, work.height / baseH);
     drawKeepsakeArtwork(wg, season, cfgObj || store.keepsakes[season], baseW, baseH);
@@ -1898,7 +2074,7 @@
         wg.putImageData(img, 0, 0);
       } catch (e) {}
     }
-    g.imageSmoothingEnabled = !isPx;
+    setCanvasSmoothing(g, !isPx);
     g.drawImage(work, 0, 0, w, h);
   }
 
@@ -2161,23 +2337,43 @@
 
   var particles = [];
   var fireflies = [];
+  var rockets = [];      // Pháo phóng từ dưới lên có đuôi sao chổi rồi nổ 2 tầng
   var fireworks = [];
   var clouds = [];
+  var skyStars = [];     // Các vì sao lấp lánh dịu ở bầu trời đêm
   var collectibles = []; // Bao lì xì rơi, hộp quà Giáng sinh, thư Cú Tuyết
   var parades = [];      // Các đội thú cưng đang đi qua màn hình
 
   var treeSwayAngle = 0;
   var treeSwayVel = 0;
   var lastWindSec = 0;
-  var lastParadeSec = -38; // Xuất hiện đợt đầu sau khoảng 7 giây cho sinh động
+  var lastParadeSec = -39; // Xuất hiện đợt đầu sau khoảng 6 giây cho sinh động
   var paradeCounter = 0;
   var fireworkBurstUntil = 0;
   var triggeredMung1Date = '';
+  var triggeredSolarNYDate = '';
   var lastNewYear11Burst = 0;
   var lastXmasSleighSec = -25;
   var lastThemeDark = null;
   var lastArtStyle = null;
   var lastActiveSeason = '';
+  var lastWidgetSig = '';
+  var lastCountdownShown = -1;
+  var modalClockTimer = null;
+
+  // Đo chính xác mép trên của thanh đáy (.bottom-dock) để đoàn chibi đi ngay trên nó như sân khấu
+  function getGroundY() {
+    try {
+      var dock = document.querySelector('.bottom-dock');
+      if (dock) {
+        var r = dock.getBoundingClientRect();
+        if (r && r.top > 180 && r.top < viewH + 20) {
+          return Math.round(r.top + 6);
+        }
+      }
+    } catch (e) {}
+    return viewH - (viewW < 560 ? 86 : 64);
+  }
 
   // Trạng thái nhân vật thức khuya (00:30 - 04:00)
   var lateNightState = {
@@ -2389,24 +2585,57 @@
     }
   }
 
-  function spawnFireworkExplosion(x, y) {
-    var colors = ['#F43F5E', '#FACC15', '#38BDF8', '#A855F7', '#4ADE80', '#FB923C', '#FFFFFF'];
+  function spawnFireworkExplosion(x, y, instant) {
+    var colors = ['#F43F5E', '#FACC15', '#38BDF8', '#A855F7', '#4ADE80', '#FB923C', '#FFFDF7'];
     var mainCol = pickOne(colors);
     var subCol = pickOne(colors);
+
+    if (!instant) {
+      rockets.push({
+        x: x + randBetween(-26, 26),
+        y: viewH - 20,
+        targetX: x,
+        targetY: y,
+        col: mainCol,
+        subCol: subCol,
+        t: 0,
+        dur: randBetween(0.42, 0.62),
+        startX: x + randBetween(-26, 26),
+        startY: viewH - 20,
+        trail: []
+      });
+      playSeasonalAudio('firework-launch');
+      return;
+    }
+
     var bits = [];
-    var total = 24;
-    for (var i = 0; i < total; i++) {
-      var ang = (Math.PI * 2 * i) / total + randBetween(-0.08, 0.08);
-      var spd = randBetween(55, 135);
+    // Tầng ngoài rực rỡ (24 tia)
+    for (var i = 0; i < 24; i++) {
+      var ang = (Math.PI * 2 * i) / 24 + randBetween(-0.06, 0.06);
+      var spd = randBetween(78, 148);
       bits.push({
         x: x, y: y,
         vx: Math.cos(ang) * spd,
         vy: Math.sin(ang) * spd,
         col: i % 2 === 0 ? mainCol : subCol,
-        size: randBetween(2.5, 4.5)
+        size: randBetween(2.6, 4.6),
+        sparkle: i % 3 === 0
       });
     }
-    fireworks.push({ life: 0, maxLife: 1.35, bits: bits });
+    // Tầng lõi nhụy vàng lấp lánh (12 tia)
+    for (var j = 0; j < 12; j++) {
+      var ang2 = (Math.PI * 2 * j) / 12 + 0.12;
+      var spd2 = randBetween(32, 64);
+      bits.push({
+        x: x, y: y,
+        vx: Math.cos(ang2) * spd2,
+        vy: Math.sin(ang2) * spd2,
+        col: '#FEF08A',
+        size: randBetween(2.2, 3.6),
+        sparkle: true
+      });
+    }
+    fireworks.push({ life: 0, maxLife: 1.55, cx: x, cy: y, col: mainCol, bits: bits });
     playSeasonalAudio('firework');
   }
 
@@ -2438,7 +2667,7 @@
     var rareId = pickRareGuestId(seasonCtx);
     var teamId = 'rare-' + rareId;
     var isSky = (rareId === 'whale' || rareId === 'owl');
-    var yPos = isSky ? randBetween(72, 128) : (viewH - 96);
+    var yPos = isSky ? randBetween(72, 128) : (getGroundY() - 78);
     var dir = Math.random() < 0.5 ? 1 : -1;
     var startX = dir === 1 ? -115 : (viewW + 115);
 
@@ -2496,7 +2725,7 @@
       teamId: teamId,
       isRare: false,
       x: startX,
-      y: viewH - 92,
+      y: getGroundY() - 76,
       w: 148,
       h: 82,
       dir: dir,
@@ -2576,6 +2805,11 @@
       applySeasonBodyAttributes(sctx);
       refreshCornerWidgets();
     }
+    var curWidgetSig = sctx.season + '|' + (sctx.isSummerNight ? 'n' : 'd') + '|' + (sctx.isTetWindow ? 't' : 's') + '|' + (sctx.isPostChristmasWinter ? 'p' : 'x');
+    if (curWidgetSig !== lastWidgetSig) {
+      lastWidgetSig = curWidgetSig;
+      refreshCornerWidgets();
+    }
 
     // 2. Cập nhật Sky Tint (Giao thừa 5/2 theo từng khung giờ + Tết Dương + Đêm hè)
     updateSkyAndCountdownDom(now, sctx);
@@ -2586,10 +2820,19 @@
       triggerMidnightCelebration();
     }
 
+    // 3b. Sự kiện đúng 00:00 Tết Dương lịch 1/1 (ngay sau đếm ngược 31/12)
+    if (sctx.isNewYearDay && now.hour === 0 && now.minute < 15 && triggeredSolarNYDate !== now.dateKey) {
+      triggeredSolarNYDate = now.dateKey;
+      fireworkBurstUntil = elapsedSec + 18;
+      spawnFireworkExplosion(viewW * 0.28, viewH * 0.22, false);
+      spawnFireworkExplosion(viewW * 0.72, viewH * 0.25, false);
+      showBubbleAt(viewW * 0.5, 110, 'Chúc mừng năm mới ' + now.year + '! Khởi đầu thật rực rỡ nhé!', 4200);
+    }
+
     // 4. Sự kiện 1/1 Tết Dương lịch: pháo hoa mini thỉnh thoảng bung nhẹ
     if (sctx.isNewYearDay && sctx.season === 'spring' && elapsedSec - lastNewYear11Burst > 9) {
       lastNewYear11Burst = elapsedSec;
-      spawnFireworkExplosion(randBetween(viewW * 0.2, viewW * 0.8), randBetween(60, viewH * 0.28));
+      spawnFireworkExplosion(randBetween(viewW * 0.2, viewW * 0.8), randBetween(60, viewH * 0.28), false);
     }
 
     // 5. Sự kiện pháo hoa 30 giây Giao thừa
@@ -2767,8 +3010,16 @@
       ff.phase += dt * 3.4;
       if (ff.catching) {
         ff.catchT += dt * 1.9;
-        var targetX = viewW - 46;
-        var targetY = viewH - 165;
+        var targetX = viewW - 38;
+        var targetY = viewH - 110;
+        var jarEl = document.getElementById('sdCornerDock');
+        if (jarEl) {
+          var jr = jarEl.getBoundingClientRect();
+          if (jr && jr.width > 0) {
+            targetX = jr.left + jr.width / 2;
+            targetY = jr.top + jr.height / 2;
+          }
+        }
         var t = Math.min(1, ff.catchT);
         var ease = 1 - Math.pow(1 - t, 3);
         ff.x = ff.startX + (targetX - ff.startX) * ease;
@@ -2782,6 +3033,12 @@
           store.keepsakes.summer.fireflies = Math.min(12, (store.keepsakes.summer.fireflies || 0) + 1);
           safeSaveStore();
           refreshCornerWidgets();
+          var jarWidget = document.querySelector('#sdCornerDock .sd-corner-widget');
+          if (jarWidget) {
+            jarWidget.classList.remove('sd-jar-pulse');
+            void jarWidget.offsetWidth;
+            jarWidget.classList.add('sd-jar-pulse');
+          }
           playSeasonalAudio('firefly-catch');
         }
       } else {
@@ -2789,6 +3046,22 @@
         ff.y += (ff.vy + Math.cos(ff.phase * 0.8) * 8) * dt;
         if (ff.x < 16 || ff.x > viewW - 16) ff.vx *= -1;
         if (ff.y < 60 || ff.y > viewH - 120) ff.vy *= -1;
+      }
+    }
+
+    // Cập nhật tên lửa pháo hoa bay vút lên rồi bung nở 2 tầng
+    for (var rki = rockets.length - 1; rki >= 0; rki--) {
+      var rk = rockets[rki];
+      rk.t += dt / rk.dur;
+      var et = Math.min(1, rk.t);
+      var easeOut = 1 - Math.pow(1 - et, 2.2);
+      rk.x = rk.startX + (rk.targetX - rk.startX) * et;
+      rk.y = rk.startY + (rk.targetY - rk.startY) * easeOut;
+      rk.trail.push({ x: rk.x, y: rk.y });
+      if (rk.trail.length > 9) rk.trail.shift();
+      if (rk.t >= 1) {
+        rockets.splice(rki, 1);
+        spawnFireworkExplosion(rk.targetX, rk.targetY, true);
       }
     }
 
@@ -2812,7 +3085,9 @@
       co.life += dt;
       co.x += (co.vx + Math.sin(co.life * 2.5 + co.phase) * 16) * dt;
       co.y += co.vy * dt;
-      if (co.y > viewH - 72) {
+      var gFloor = getGroundY() - 20;
+      if (co.y > gFloor) {
+        co.y = gFloor;
         co.vy = 0;
         co.vx = 0;
       }
@@ -2875,6 +3150,24 @@
       if (pr.pose === 'trip' || pr.pose === 'sip') curSpeed = 4;
       else if (pr.pose === 'turbo' || pr.pose === 'slide' || pr.pose === 'snowball') curSpeed = pr.speed * 2.1;
       else if (pr.pose === 'snap') curSpeed = pr.speed * 1.4;
+      // Giữ các đội mặt đất luôn bám đúng đỉnh thanh đáy khi người dùng xoay máy/resize
+      if (pr.teamId !== 'xmas-sleigh' && pr.rareId !== 'whale' && pr.rareId !== 'owl') {
+        pr.y = getGroundY() - (pr.isRare ? 78 : 76);
+      }
+      // Hạt tuyết tung lên khi chim cánh cụt trượt bụng & bọt sóng khi hải cẩu lướt ván
+      if ((pr.teamId === 'winter-penguin' && (pr.pose === 'slide' || pr.pose === 'snowball')) && Math.random() < dt * 11) {
+        particles.push({
+          kind: 'snow', x: pr.x + 48, y: pr.y + 66,
+          vx: -pr.dir * randBetween(18, 42), vy: randBetween(-38, -14),
+          gravity: 110, scale: randBetween(0.35, 0.62), alpha: 0.9, life: 0, maxLife: 0.75
+        });
+      } else if (pr.teamId === 'summer-surf' && Math.random() < dt * 9) {
+        particles.push({
+          kind: 'bubble-cool', x: pr.x + 34, y: pr.y + 64,
+          vx: -pr.dir * randBetween(14, 32), vy: randBetween(-26, -10),
+          gravity: 65, scale: randBetween(0.35, 0.58), alpha: 0.85, life: 0, maxLife: 0.7
+        });
+      }
       pr.x += pr.dir * curSpeed * dt;
       pr.progress = Math.max(0, Math.min(1, (pr.x + 120) / (viewW + 240)));
 
@@ -2891,37 +3184,53 @@
     if (!store.settings.enabled) return;
 
     var isPx = getArtStyle() === 'pixel';
-    ctx.imageSmoothingEnabled = !isPx;
+    setCanvasSmoothing(ctx, !isPx);
 
     // 1. Vẽ nền đặc biệt theo ngày lễ ở góc trên (Mặt trời Hạ chí / Trăng rằm Trung Thu / Ruy-băng 1/1 / Mây Xuân)
     drawSpecialHeaderBackdrop(sctx);
 
-    // 2. Vẽ Cành cây neo góc trên trái (có dao động lò xo khi gió thổi / tay chạm)
-    var branchVariant = 'sakura';
-    if (sctx.season === 'spring') {
-      branchVariant = sctx.springTreeMode === 'tet'
-        ? (store.keepsakes.spring.treeType === 'mai' ? 'mai' : 'dao')
-        : 'sakura';
-    } else if (sctx.season === 'winter') {
-      branchVariant = (Math.floor(elapsedSec * 1.8) % 2 === 0) ? 'lit' : 'dim';
-    }
-    var branchWarmGlow = (sctx.giaoThuaPhase === 'afternoon');
-    var branchImg = getBranchSprite(sctx.season, branchVariant, branchWarmGlow);
-    var branchScale = viewW < 460 ? 0.84 : 1.05;
-    ctx.save();
-    ctx.translate(-6, -4);
-    ctx.rotate(treeSwayAngle * 0.08 + Math.sin(elapsedSec * 0.85) * 0.015);
-    ctx.drawImage(branchImg, 0, 0, 260 * branchScale, 170 * branchScale);
-    ctx.restore();
-
-    // Treo đèn lồng Mùa Thu ngay dưới cành phong ở góc trên trái
-    if (sctx.season === 'autumn') {
+    // 2. Vẽ Cành cây neo góc trên trái (thu gọn vừa vặn trên điện thoại để không che nút Top Bar)
+    var branchScale = viewW < 540 ? 0.58 : (viewW < 820 ? 0.82 : 1.05);
+    if (store.settings.showBranch !== false) {
+      var branchVariant = 'sakura';
+      if (sctx.season === 'spring') {
+        branchVariant = sctx.springTreeMode === 'tet'
+          ? (store.keepsakes.spring.treeType === 'mai' ? 'mai' : 'dao')
+          : 'sakura';
+      } else if (sctx.season === 'winter') {
+        branchVariant = (Math.floor(elapsedSec * 1.8) % 2 === 0) ? 'lit' : 'dim';
+      }
+      var branchWarmGlow = (sctx.giaoThuaPhase === 'afternoon');
+      var branchImg = getBranchSprite(sctx.season, branchVariant, branchWarmGlow);
       ctx.save();
-      ctx.translate(106 * branchScale, 82 * branchScale);
-      ctx.rotate(Math.sin(elapsedSec * 1.6) * 0.09 + treeSwayAngle * 0.14);
-      var lCol = store.keepsakes.autumn.lanternColor || '#E53935';
-      drawRedLantern(ctx, 0, 14, 11, store.keepsakes.autumn.lit !== false, lCol);
+      setCanvasSmoothing(ctx, !isPx);
+      ctx.globalAlpha = viewW < 540 ? 0.94 : 1;
+      ctx.translate(viewW < 540 ? -4 : -6, viewW < 540 ? -2 : -4);
+      ctx.rotate(treeSwayAngle * 0.08 + Math.sin(elapsedSec * 0.85) * 0.015);
+      ctx.drawImage(branchImg, 0, 0, Math.round(260 * branchScale), Math.round(170 * branchScale));
       ctx.restore();
+
+      // Treo bao lì xì mini đung đưa dưới cành Mai/Đào dịp Tết (23 Chạp -> Mùng 5)
+      if (sctx.season === 'spring' && sctx.isTetWindow) {
+        ctx.save();
+        ctx.translate(114 * branchScale, 62 * branchScale);
+        ctx.rotate(Math.sin(elapsedSec * 1.9) * 0.1 + treeSwayAngle * 0.18);
+        ctx.strokeStyle = '#FACC15'; ctx.lineWidth = 1.4;
+        ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, 10); ctx.stroke();
+        ctx.fillStyle = '#DC2626'; ctx.strokeStyle = '#FACC15'; ctx.lineWidth = 1.4;
+        ctx.fillRect(-6, 10, 12, 16); ctx.strokeRect(-6, 10, 12, 16);
+        ctx.fillStyle = '#FACC15'; ctx.beginPath(); ctx.arc(0, 17, 2.2, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+      }
+
+      // Treo đèn lồng Mùa Thu ĐÚNG HÌNH DÁNG người dùng tự làm ngay dưới cành phong
+      if (sctx.season === 'autumn') {
+        ctx.save();
+        ctx.translate(108 * branchScale, 76 * branchScale);
+        ctx.rotate(Math.sin(elapsedSec * 1.6) * 0.09 + treeSwayAngle * 0.15);
+        drawCustomAutumnLantern(ctx, 0, 4, viewW < 540 ? 0.68 : 0.88, store.keepsakes.autumn);
+        ctx.restore();
+      }
     }
 
     // Dây đèn lồng đỏ Đêm Giao thừa (hoàng hôn lấp ló, đêm 20h-23h58 treo dây đèn đung đưa)
@@ -2957,6 +3266,7 @@
       var pt = particles[pi];
       var pImg = getParticleSprite(pt.kind);
       ctx.save();
+      setCanvasSmoothing(ctx, !isPx);
       ctx.globalAlpha = pt.alpha;
       ctx.translate(pt.x, pt.y);
       if (pt.rot) ctx.rotate(pt.rot);
@@ -2980,21 +3290,47 @@
       }
     }
 
-    // 5. Vẽ pháo hoa (Giao thừa & 1/1)
+    // 5. Vẽ tên lửa pháo hoa & hoa đăng nổ 2 tầng (Giao thừa & 1/1)
+    for (var rki = 0; rki < rockets.length; rki++) {
+      var rk = rockets[rki];
+      ctx.save();
+      for (var ti = 0; ti < rk.trail.length; ti++) {
+        var tr = rk.trail[ti];
+        var ta = (ti + 1) / rk.trail.length;
+        ctx.globalAlpha = ta * 0.85;
+        ctx.fillStyle = ti === rk.trail.length - 1 ? '#FFFFFF' : '#FEF08A';
+        if (isPx) {
+          ctx.fillRect(Math.round(tr.x) - 1, Math.round(tr.y) - 1, 3, 3);
+        } else {
+          ctx.beginPath(); ctx.arc(tr.x, tr.y, 1.4 + ta * 1.8, 0, Math.PI * 2); ctx.fill();
+        }
+      }
+      ctx.restore();
+    }
     for (var fwi = 0; fwi < fireworks.length; fwi++) {
       var fw = fireworks[fwi];
-      var alpha = Math.max(0, 1 - fw.life / fw.maxLife);
+      var prog = fw.life / fw.maxLife;
+      var alpha = Math.max(0, 1 - prog);
       ctx.save();
-      ctx.globalAlpha = alpha;
+      // Hào quang bùng sáng ngay khoảnh khắc vừa nổ
+      if (prog < 0.25 && typeof fw.cx === 'number') {
+        var fg = ctx.createRadialGradient(fw.cx, fw.cy, 2, fw.cx, fw.cy, 44 * (1 - prog * 2));
+        fg.addColorStop(0, 'rgba(255, 253, 240, ' + (0.65 * (1 - prog * 4)) + ')');
+        fg.addColorStop(1, 'rgba(255, 253, 240, 0)');
+        ctx.fillStyle = fg;
+        ctx.beginPath(); ctx.arc(fw.cx, fw.cy, 44, 0, Math.PI * 2); ctx.fill();
+      }
       for (var bi = 0; bi < fw.bits.length; bi++) {
         var b = fw.bits[bi];
+        var twinkle = b.sparkle ? (0.55 + 0.45 * Math.sin(elapsedSec * 28 + bi)) : 1;
+        ctx.globalAlpha = alpha * twinkle;
         ctx.fillStyle = b.col;
         if (isPx) {
           var sz = Math.max(3, Math.round(b.size));
           ctx.fillRect(Math.round(b.x), Math.round(b.y), sz, sz);
         } else {
           ctx.beginPath();
-          ctx.arc(b.x, b.y, b.size * 0.65, 0, Math.PI * 2);
+          ctx.arc(b.x, b.y, b.size * 0.68, 0, Math.PI * 2);
           ctx.fill();
         }
       }
@@ -3017,21 +3353,34 @@
       var pr = parades[pri];
       var spImg = getParadeSprite(pr.teamId, pr.frame, pr.pose);
       ctx.save();
+      setCanvasSmoothing(ctx, !isPx);
       ctx.translate(pr.x + pr.w / 2, pr.y + pr.h / 2 + pr.jumpY);
       if (pr.dir === -1) ctx.scale(-1, 1);
+      // Bóng mềm dưới chân các đội mặt đất tạo cảm giác đứng thật trên mép thanh đáy
+      if (pr.teamId !== 'xmas-sleigh' && pr.rareId !== 'whale' && pr.rareId !== 'owl') {
+        ctx.save();
+        ctx.fillStyle = 'rgba(34, 26, 38, 0.16)';
+        ctx.beginPath();
+        ctx.ellipse(0, pr.h * 0.42 - pr.jumpY * 0.6, pr.w * 0.34, 5, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
       ctx.drawImage(spImg, -pr.w / 2, -pr.h / 2, pr.w, pr.h);
-      // Quả cầu tuyết của Đợt 3 Mùa Đông lớn dần theo hành trình đi ngang màn hình
+      // Quả cầu tuyết của Đợt 3 Mùa Đông vừa lớn dần vừa lăn xoay tròn thật!
       if (pr.teamId === 'winter-snowball') {
         var extraR = Math.round(pr.progress * 11);
-        if (extraR > 1) {
-          ctx.fillStyle = '#FFFFFF';
-          ctx.strokeStyle = '#60A5FA';
-          ctx.lineWidth = 2;
-          ctx.beginPath();
-          ctx.arc(40, 14 - extraR * 0.4, 15 + extraR, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.stroke();
-        }
+        var ballR = 15 + extraR;
+        var ballY = 14 - extraR * 0.45;
+        ctx.save();
+        ctx.translate(40, ballY);
+        ctx.rotate(pr.progress * Math.PI * 6);
+        ctx.fillStyle = '#FFFFFF';
+        ctx.strokeStyle = '#60A5FA';
+        ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(0, 0, ballR, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#BAE6FD';
+        ctx.beginPath(); ctx.arc(-ballR * 0.35, -ballR * 0.2, 3.2, 0, Math.PI * 2); ctx.arc(ballR * 0.3, ballR * 0.25, 2.4, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
       }
       ctx.restore();
     }
@@ -3086,15 +3435,41 @@
       ctx.fillText('HAPPY ' + getNow().year, 43, 15);
       ctx.restore();
     }
-    // 21/6 Hạ chí: Tia nắng vàng rực rỡ hơn góc trên phải vào ban ngày
+    // 21/6 Hạ chí & Ban ngày Mùa Hạ: Nắng vàng + tia sáng xuyên tán dừa (god-rays)
     if (sctx.season === 'summer' && !sctx.isSummerNight) {
-      var sunAlpha = sctx.isSummerSolstice ? 0.34 : 0.16;
-      var sunR = sctx.isSummerSolstice ? 165 : 115;
+      var sunAlpha = sctx.isSummerSolstice ? 0.36 : 0.18;
+      var sunR = sctx.isSummerSolstice ? 175 : 120;
       var sg = ctx.createRadialGradient(viewW - 20, 20, 10, viewW - 20, 20, sunR);
       sg.addColorStop(0, 'rgba(253, 224, 71, ' + sunAlpha + ')');
       sg.addColorStop(1, 'rgba(253, 224, 71, 0)');
       ctx.fillStyle = sg;
       ctx.beginPath(); ctx.arc(viewW - 20, 20, sunR, 0, Math.PI * 2); ctx.fill();
+
+      // Tia nắng xiên lấp lánh nhẹ xuyên qua tán dừa góc trên trái
+      var rayPulse = (sctx.isSummerSolstice ? 0.14 : 0.08) * (0.75 + 0.25 * Math.sin(elapsedSec * 1.4));
+      ctx.save();
+      ctx.fillStyle = 'rgba(254, 240, 138, ' + rayPulse.toFixed(3) + ')';
+      ctx.beginPath(); ctx.moveTo(28, 0); ctx.lineTo(74, 0); ctx.lineTo(155, 165); ctx.lineTo(92, 165); ctx.closePath(); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(96, 0); ctx.lineTo(126, 0); ctx.lineTo(220, 150); ctx.lineTo(182, 150); ctx.closePath(); ctx.fill();
+      ctx.restore();
+    }
+
+    // Bầu trời đêm (Giao thừa tối, Đêm hè sau 18h, Đêm Trung Thu): Rải vài vì sao lấp lánh dịu
+    var isNightSky = (sctx.giaoThuaPhase === 'night' || sctx.isMung1Midnight || sctx.isSummerNight || (sctx.season === 'autumn' && sctx.isTrungThuWeek));
+    if (isNightSky) {
+      if (skyStars.length === 0) {
+        for (var st = 0; st < 16; st++) {
+          skyStars.push({ rx: (st * 0.067 + 0.05) % 0.94 + 0.03, ry: 0.04 + ((st * 19) % 24) * 0.008, p: st * 1.1, r: (st % 3 === 0) ? 2.1 : 1.3 });
+        }
+      }
+      ctx.save();
+      for (var sti = 0; sti < skyStars.length; sti++) {
+        var ss = skyStars[sti];
+        ctx.globalAlpha = 0.25 + 0.55 * Math.abs(Math.sin(elapsedSec * 1.6 + ss.p));
+        ctx.fillStyle = '#FEF9C3';
+        ctx.beginPath(); ctx.arc(ss.rx * viewW, ss.ry * viewH, ss.r, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.restore();
     }
     // Trung Thu (10/8 - 16/8 Âm): Trăng rằm to tròn phát sáng góc trên phải
     if (sctx.season === 'autumn' && sctx.isTrungThuWeek) {
@@ -3129,18 +3504,28 @@
     var slide = 1;
     if (t < 0.8) slide = t / 0.8;
     else if (t > dur - 0.9) slide = Math.max(0, (dur - t) / 0.9);
-    var y = viewH - 68 * slide + 30;
-    var x = 62;
+    var groundY = getGroundY();
+    var y = groundY - 38 * slide + 16;
+    var x = 58;
+    lateNightState.hitX = x;
+    lateNightState.hitY = y;
     if (lateNightState.kind === 'dog') {
-      drawChibiDog(g, x, y, 1.02, 'corgi', 0, { nightcap: true, sleepy: true });
+      drawChibiDog(g, x, y, 1.0, 'corgi', 0, { nightcap: true, sleepy: true });
     } else {
-      drawChibiCat(g, x, y, 1.05, '#FFFDF7', '#60A5FA', 0, { nightcap: true, sleepy: true, yawn: (t > 1.2 && t < 3.6) });
+      drawChibiCat(g, x, y, 1.02, '#FFFDF7', '#60A5FA', 0, { nightcap: true, sleepy: true, yawn: (t > 1.2 && t < 3.6) });
     }
+    // Chữ zZ nhỏ bay lên nhè nhẹ
+    g.save();
+    g.fillStyle = '#60A5FA';
+    g.font = 'bold 12px sans-serif';
+    g.globalAlpha = 0.55 + 0.45 * Math.sin(elapsedSec * 3);
+    g.fillText('zZ', x + 16, y - 24 - (elapsedSec * 10) % 14);
+    g.restore();
     if (slide > 0.75) {
       g.save();
-      var bx = x + 32;
-      var by = y - 56;
-      var bw = Math.min(230, viewW - bx - 14);
+      var bx = x + 30;
+      var by = y - 54;
+      var bw = Math.min(226, viewW - bx - 14);
       g.fillStyle = '#FFFDF7'; g.strokeStyle = '#221A26'; g.lineWidth = 2;
       g.beginPath();
       g.roundRect ? g.roundRect(bx, by, bw, 46, 12) : g.rect(bx, by, bw, 46);
@@ -3181,8 +3566,13 @@
     if (pill) {
       if (store.settings.enabled && sctx.countdownSec > 0) {
         pill.classList.add('show');
-        pill.innerHTML = '<span>' + escHtml(sctx.countdownTitle) + '</span><span class="sd-cd-num">' + sctx.countdownSec + '</span>';
+        if (sctx.countdownSec !== lastCountdownShown) {
+          lastCountdownShown = sctx.countdownSec;
+          pill.innerHTML = '<span>' + escHtml(sctx.countdownTitle) + '</span><span class="sd-cd-num sd-cd-pop">' + sctx.countdownSec + '</span>';
+          playSeasonalAudio('countdown-tick');
+        }
       } else {
+        lastCountdownShown = -1;
         pill.classList.remove('show');
       }
     }
@@ -3209,6 +3599,13 @@
     // Hiệu ứng gợn sóng nước mùa Hạ khi chạm nhẹ
     if (sctx.season === 'summer') {
       spawnSummerRipple(x, y);
+    }
+
+    // 0. Hit-test nhân vật nhắc thức khuya -> chạm để cho bé chui xuống sớm
+    if (lateNightState.active && Math.hypot(x - (lateNightState.hitX || 58), y - (lateNightState.hitY || viewH - 80)) <= 44) {
+      lateNightState.timer = Math.max(lateNightState.timer, lateNightState.duration - 0.9);
+      showBubbleAt(x, y, 'Hứa ngủ sớm đó nha, chúc ngủ ngon!', 2000);
+      return;
     }
 
     // 1. Hit-test vật phẩm rơi (Bao lì xì / Quà Giáng sinh / Thư Cú Tuyết)
@@ -3248,8 +3645,8 @@
     }
 
     // 4. Hit-test Cành cây góc trên trái (chạm phát rung bần bật rụng hạt đúng chỗ chạm)
-    var bScale = viewW < 460 ? 0.84 : 1.05;
-    if (x <= 245 * bScale && y <= 158 * bScale) {
+    var bScale = viewW < 540 ? 0.58 : (viewW < 820 ? 0.82 : 1.05);
+    if (store.settings.showBranch !== false && x <= 245 * bScale && y <= 158 * bScale) {
       spawnTreeBurst(sctx, x, y, 7, true);
     }
   }
@@ -3260,8 +3657,8 @@
     if (isEventInsideInteractiveUi(e.target)) return;
     var x = e.clientX;
     var y = e.clientY;
-    var bScale = viewW < 460 ? 0.84 : 1.05;
-    if (x <= 235 * bScale && y <= 148 * bScale) {
+    var bScale = viewW < 540 ? 0.58 : (viewW < 820 ? 0.82 : 1.05);
+    if (store.settings.showBranch !== false && x <= 235 * bScale && y <= 148 * bScale) {
       var t = Date.now();
       if (t - lastTreeSwipeTs > 420) {
         lastTreeSwipeTs = t;
@@ -3378,7 +3775,7 @@
       document.body.appendChild(dock);
     }
     dock.innerHTML = '';
-    if (!store.settings.enabled) return;
+    if (!store.settings.enabled || store.settings.showCornerWidget === false) return;
 
     var now = getNow();
     var sctx = getSeasonContext(now);
@@ -3391,6 +3788,22 @@
       safeSaveStore();
     }
 
+    // Nếu người dùng đã bấm thu gọn -> chỉ hiện 1 tai nhỏ áp sát mép phải, không che Lịch
+    if (store.settings.cornerCollapsed) {
+      var expandBtn = document.createElement('button');
+      expandBtn.type = 'button';
+      expandBtn.className = 'sd-corner-tab-btn';
+      expandBtn.title = 'Mở lại vật phẩm góc mùa ' + SEASON_LABELS[s];
+      expandBtn.innerHTML = svgIcon('chevLeft', 13) + svgIcon(s, 14);
+      expandBtn.addEventListener('click', function () {
+        store.settings.cornerCollapsed = false;
+        safeSaveStore();
+        refreshCornerWidgets();
+      });
+      dock.appendChild(expandBtn);
+      return;
+    }
+
     // 1. Hiển thị kỷ vật ghim nếu người dùng ghim kỷ vật của mùa khác
     if (store.pinnedKeepsake && store.pinnedKeepsake !== s) {
       var pinCard = document.createElement('button');
@@ -3399,7 +3812,7 @@
       pinCard.title = 'Kỷ vật đã ghim (' + SEASON_LABELS[store.pinnedKeepsake] + ')';
       var pc = document.createElement('canvas');
       pc.width = 96; pc.height = 96;
-      pc.style.cssText = 'width:46px;height:46px;';
+      pc.style.cssText = 'width:42px;height:42px;';
       renderKeepsakeToCanvas(pc, store.pinnedKeepsake, store.keepsakes[store.pinnedKeepsake]);
       pinCard.appendChild(pc);
       var ptag = document.createElement('span');
@@ -3412,7 +3825,7 @@
       dock.appendChild(pinCard);
     }
 
-    // 2. Hiển thị vật phẩm tương tác chính của mùa đang chạy
+    // 2. Hiển thị vật phẩm tương tác chính của mùa đang chạy (kèm nút thu gọn › vào mép phải)
     var showMainWidget = true;
     var tagText = '';
     if (s === 'spring') {
@@ -3428,16 +3841,30 @@
 
     if (!showMainWidget) return;
 
+    var wrap = document.createElement('div');
+    wrap.className = 'sd-corner-wrap';
+
+    var hideBtn = document.createElement('button');
+    hideBtn.type = 'button';
+    hideBtn.className = 'sd-corner-hide-btn';
+    hideBtn.title = 'Thu gọn vào mép màn hình để khỏi che lịch';
+    hideBtn.innerHTML = svgIcon('chevRight', 12);
+    hideBtn.addEventListener('click', function (ev) {
+      ev.stopPropagation();
+      store.settings.cornerCollapsed = true;
+      safeSaveStore();
+      refreshCornerWidgets();
+    });
+
     var mainBtn = document.createElement('button');
     mainBtn.type = 'button';
     mainBtn.className = 'sd-corner-widget';
     mainBtn.title = 'Chạm để tương tác hoặc trang trí trong Xưởng Mùa';
     var mc = document.createElement('canvas');
     mc.width = 120; mc.height = 120;
-    mc.style.cssText = 'width:58px;height:58px;';
+    mc.style.cssText = 'width:52px;height:52px;';
     var renderObj = store.keepsakes[s];
     if (s === 'winter' && sctx.isPostChristmasWinter) {
-      // Sau Noel (tháng 1), tự ưu tiên giữ người tuyết + đèn dây ấm để không bị lỗi thời
       renderObj = Object.assign({}, store.keepsakes.winter, { buildMode: 'snowman' });
     }
     renderKeepsakeToCanvas(mc, s, renderObj);
@@ -3448,7 +3875,7 @@
     tag.textContent = tagText;
     mainBtn.appendChild(tag);
 
-    mainBtn.addEventListener('click', function (ev) {
+    mainBtn.addEventListener('click', function () {
       var rect = mainBtn.getBoundingClientRect();
       var cx = rect.left + rect.width / 2;
       var cy = rect.top;
@@ -3489,7 +3916,9 @@
       }
     });
 
-    dock.appendChild(mainBtn);
+    wrap.appendChild(hideBtn);
+    wrap.appendChild(mainBtn);
+    dock.appendChild(wrap);
   }
 
   /* ==========================================================================
@@ -3544,6 +3973,13 @@
     }
   }
 
+  function closeControlModal() {
+    var modal = document.getElementById('sdControlModal');
+    if (modal) modal.classList.remove('open');
+    clearInterval(modalClockTimer);
+    modalClockTimer = null;
+  }
+
   function openControlModal(tab) {
     if (tab) activeModalTab = tab;
     var modal = document.getElementById('sdControlModal');
@@ -3551,12 +3987,28 @@
       modal = document.createElement('div');
       modal.id = 'sdControlModal';
       modal.addEventListener('click', function (e) {
-        if (e.target === modal) modal.classList.remove('open');
+        if (e.target === modal) closeControlModal();
       });
       document.body.appendChild(modal);
     }
     renderControlModalContent(modal);
     modal.classList.add('open');
+    clearInterval(modalClockTimer);
+    modalClockTimer = setInterval(function () {
+      var mEl = document.getElementById('sdControlModal');
+      if (!mEl || !mEl.classList.contains('open')) {
+        clearInterval(modalClockTimer);
+        modalClockTimer = null;
+        return;
+      }
+      var line = document.getElementById('sdLiveClockLine');
+      if (line) {
+        var n = getNow();
+        var l = n.lunar;
+        var sum = n.day + '/' + n.month + '/' + n.year + ' (' + n.timeText + ' UTC+7) • Âm lịch: ' + l.day + '/' + l.month + (l.yearName ? ' ' + l.yearName : '');
+        line.innerHTML = '<b>Lịch hiện tại:</b> ' + escHtml(sum) + (n.isPreview ? ' <span style="color:#EC2B7A;font-weight:800;">[Đang xem trước]</span>' : '');
+      }
+    }, 1000);
   }
 
   function renderControlModalContent(modal) {
@@ -3580,7 +4032,7 @@
           '<h3 class="sd-m-title">' + svgIcon(sctx.season, 20) + '<span>Thần Thời Tiết 4 Mùa</span></h3>' +
           '<button type="button" class="sd-m-close" id="sdModalCloseBtn" aria-label="Đóng">' + svgIcon('close', 16) + '</button>' +
         '</div>' +
-        '<div style="font-size:11px;color:#5C5268;background:#FFF7ED;border:1.5px dashed #221A26;border-radius:10px;padding:6px 9px;margin-bottom:10px;">' +
+        '<div id="sdLiveClockLine" style="font-size:11px;color:#5C5268;background:#FFF7ED;border:1.5px dashed #221A26;border-radius:10px;padding:6px 9px;margin-bottom:10px;">' +
           '<b>Lịch hiện tại:</b> ' + escHtml(dateSummary) +
           (now.isPreview ? ' <span style="color:#EC2B7A;font-weight:800;">[Đang xem trước]</span>' : '') +
         '</div>' +
@@ -3644,6 +4096,14 @@
         '<div class="sd-row">' +
           '<span>Hiệu ứng thời tiết &amp; thú cưng:</span>' +
           '<button type="button" class="sd-switch ' + (store.settings.enabled ? 'on' : '') + '" id="sdToggleEnabled">' + (store.settings.enabled ? 'ĐANG BẬT' : 'ĐÃ TẮT') + '</button>' +
+        '</div>' +
+        '<div class="sd-row">' +
+          '<span>Cành cây trang trí góc trên:</span>' +
+          '<button type="button" class="sd-switch ' + (store.settings.showBranch !== false ? 'on' : '') + '" id="sdToggleBranch">' + (store.settings.showBranch !== false ? 'HIỆN' : 'ẨN') + '</button>' +
+        '</div>' +
+        '<div class="sd-row">' +
+          '<span>Vật phẩm góc (Người tuyết / Ly nước...):</span>' +
+          '<button type="button" class="sd-switch ' + (store.settings.showCornerWidget !== false ? 'on' : '') + '" id="sdToggleCorner">' + (store.settings.showCornerWidget !== false ? 'HIỆN' : 'ẨN') + '</button>' +
         '</div>' +
         '<div class="sd-row">' +
           '<span>Âm thanh mùa (mặc định tắt khi mở app):</span>' +
@@ -3827,9 +4287,7 @@
   }
 
   function bindControlModalEvents(modal, now, sctx) {
-    modal.querySelector('#sdModalCloseBtn').addEventListener('click', function () {
-      modal.classList.remove('open');
-    });
+    modal.querySelector('#sdModalCloseBtn').addEventListener('click', closeControlModal);
 
     modal.querySelectorAll('[data-sdtab]').forEach(function (btn) {
       btn.addEventListener('click', function () {
@@ -3855,7 +4313,7 @@
       var sp = getParadeSprite('rare-' + rid, 0, 'walk');
       var cg = cv.getContext('2d');
       cg.clearRect(0, 0, cv.width, cv.height);
-      cg.imageSmoothingEnabled = getArtStyle() !== 'pixel';
+      setCanvasSmoothing(cg, getArtStyle() !== 'pixel');
       cg.drawImage(sp, 0, 0, cv.width, cv.height);
       if (!seen) {
         // Phủ bóng đen dấu hỏi chấm cho khách chưa từng gặp
@@ -3906,6 +4364,24 @@
         renderControlModalContent(modal);
       });
     }
+    var tBr = modal.querySelector('#sdToggleBranch');
+    if (tBr) {
+      tBr.addEventListener('click', function () {
+        store.settings.showBranch = !(store.settings.showBranch !== false);
+        safeSaveStore();
+        renderControlModalContent(modal);
+      });
+    }
+    var tCor = modal.querySelector('#sdToggleCorner');
+    if (tCor) {
+      tCor.addEventListener('click', function () {
+        store.settings.showCornerWidget = !(store.settings.showCornerWidget !== false);
+        if (store.settings.showCornerWidget) store.settings.cornerCollapsed = false;
+        safeSaveStore();
+        refreshCornerWidgets();
+        renderControlModalContent(modal);
+      });
+    }
     var tSnd = modal.querySelector('#sdToggleSound');
     if (tSnd) {
       tSnd.addEventListener('click', function () {
@@ -3926,9 +4402,9 @@
     var aFw = modal.querySelector('#sdActFirework');
     if (aFw) aFw.addEventListener('click', function () {
       fireworkBurstUntil = elapsedSec + 8;
-      spawnFireworkExplosion(viewW * 0.35, viewH * 0.24);
-      spawnFireworkExplosion(viewW * 0.65, viewH * 0.28);
-      modal.classList.remove('open');
+      spawnFireworkExplosion(viewW * 0.32, viewH * 0.22, false);
+      spawnFireworkExplosion(viewW * 0.68, viewH * 0.26, false);
+      closeControlModal();
     });
 
     modal.querySelectorAll('[data-sd-preset]').forEach(function (b) {
@@ -4092,6 +4568,13 @@
     window.addEventListener('resize', resizeCanvas, { passive: true });
     window.addEventListener('pointerdown', handleCanvasPointerDown, { passive: true });
     window.addEventListener('pointermove', handleCanvasPointerMove, { passive: true });
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape') {
+        closeControlModal();
+        var wp = document.getElementById('sdWishPopup');
+        if (wp) wp.classList.remove('open');
+      }
+    });
     document.addEventListener('visibilitychange', function () {
       if (document.hidden) stopLoop();
       else startLoop();
