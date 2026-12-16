@@ -26,7 +26,6 @@
   'use strict';
 
   if (window.__INKDAY_SEKAI_STAGE_PACK_LOADED__) return;
-  if (!document.querySelector('.app-shell')) return;
   window.__INKDAY_SEKAI_STAGE_PACK_LOADED__ = true;
   // Tự vô hiệu hóa mọi bản SEKAI cũ nếu còn sót thẻ script trong index.html -> 0 xung đột!
   window.__INKDAY_SEKAI_V2_LOADED__ = true;
@@ -1372,12 +1371,31 @@
         font-family: "Quicksand", "Nunito", ui-rounded, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif !important;
         letter-spacing: 0.1px !important;
       }
+      html.sekai-active,
+      html.sekai-active.px-mode,
       html.sekai-active body,
       html.sekai-active.px-mode body {
-        background: linear-gradient(150deg, var(--sk-bg-1), var(--sk-bg-2) 52%, var(--sk-bg-3)) fixed !important;
-        background-image: linear-gradient(150deg, var(--sk-bg-1), var(--sk-bg-2) 52%, var(--sk-bg-3)) !important;
+        background: transparent !important;
+        background-image: none !important;
       }
-      html.sekai-active .app-shell { position: relative; z-index: 2; }
+      html.sekai-active .app-shell {
+        position: relative;
+        z-index: 2;
+        background: transparent !important;
+      }
+      /* Khung nổi dự phòng tự bật nếu trang không có .control-strip */
+      #sekaiFloatHost {
+        position: fixed;
+        top: calc(10px + env(safe-area-inset-top));
+        right: 10px;
+        z-index: 10060;
+        max-width: min(360px, calc(100vw - 20px));
+        padding: 6px 8px;
+        border-radius: 18px;
+        border: 2px solid #7A6799;
+        background: rgba(255, 255, 255, 0.94);
+        box-shadow: 0 6px 20px rgba(53, 39, 77, 0.22);
+      }
 
       /* Card Pastel mượt — KHÔNG dùng backdrop-filter trên 10 card để 0% lag GPU! */
       html.sekai-active .sketch-card,
@@ -2175,8 +2193,18 @@
      8. THANH CHUYỂN 2 THẾ GIỚI (CHỈ VẼ 1 LẦN — KHÔNG BAO GIỜ PHÁ NÚT KHI BẤM!)
      ========================================================================== */
   function ensureDualSwitcher() {
-    var strip = document.querySelector('.control-strip');
-    if (!strip) return;
+    var strip = document.querySelector('.control-strip') || document.getElementById('sekaiFloatHost');
+    if (!strip) {
+      strip = document.getElementById('sekaiFloatHost');
+      if (!strip) {
+        strip = document.createElement('div');
+        strip.id = 'sekaiFloatHost';
+        document.body.appendChild(strip);
+      }
+    } else {
+      var oldFloat = document.getElementById('sekaiFloatHost');
+      if (oldFloat) oldFloat.remove();
+    }
 
     withDomGuard(function () {
       var dot = strip.querySelector('.theme-dot');
@@ -3637,7 +3665,7 @@
   });
 
   window.InkDaySekai = {
-    version: '1.0-stage-pack',
+    version: '1.1-stage-pack-standalone',
     openHub: openHub,
     openDuo: function () { openHub('duo'); },
     openWardrobe: function () { openHub('wardrobe'); },
