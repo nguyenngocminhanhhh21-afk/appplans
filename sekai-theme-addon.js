@@ -1,63 +1,143 @@
 /* ============================================================================
-   INKDAY × COLORFUL SEKAI OVERHAUL ADD-ON v1.0 (sekai-theme-addon.js)
-   Chuyển đổi TOÀN BỘ app InkDay gốc (index.html) sang phong cách & cách vận hành
-   của tựa game "Project SEKAI: Colorful Stage!" — đồng bộ 100% Lịch, Việc, Xu,
-   Streak, Tủ Đồ và Khay Tiện Ích gốc.
+   INKDAY × PROJECT SEKAI: COLORFUL STAGE! — UNIFIED EDITION v3.0
+   File duy nhất: sekai-theme-addon.js (Thay thế cả bản cũ & sekai-immersion-addon.js)
 
-   TÍNH NĂNG ĐẦY ĐỦ:
-   1. Thanh chuyển 2 Thế Giới tự rút gọn ngay trong .control-strip:
-      - Ô 1 [📓 InkDay]: Hiển thị các ô theme gốc, 4 Mùa & Pixel nguyên bản.
-      - Ô 2 [✦ SEKAI]: Ẩn sạch lớp 4 Mùa (0 đè nhau), lột xác toàn bộ UI sang
-        Japanese Game Pastel Glass (kể cả khi đang bật Pixel 100%) + 5 SEKAI:
-        Stage / School / Empty / Wonderland / Street (nền động 60fps).
-   2. Nét vẽ Chibi Anime Illustration (flat cartoon + cel shading + soft colored
-      lineart + die-cut white sticker) cho 4 bé Chibi ngồi vắt chân ngay trên
-      góc khung Lịch (.calendar-card) + thanh cửa sổ retro "_ □ ×" hoạt động thật.
-      Hỗ trợ thả ảnh PNG tách nền nhân vật game yêu thích tự bọc viền sticker.
-   3. Cách vận hành chuẩn Colorful Stage!:
-      - Hoàn thành việc trên lịch -> bung chữ "PERFECT!" / "★ FULL COMBO! ★" +
-        hòa âm synth + sao 4 cánh & pha lê tung tóe + Chibi nhảy ăn mừng!
-      - Thẻ Linh vật thêm 2 Thanh Danh Hiệu dài (★★★/★★★★) & thanh LIVE SCORE
-        (C -> B -> A -> S) đồng bộ trực tiếp theo tiến độ việc hôm nay.
-      - Nút "Vào trận" tự biến thành "🎤 Stage" (và "Túi mù" -> "💎 Gacha",
-        "Boss" -> "⚡ Show Live"); hoàn nguyên 100% khi quay về InkDay gốc.
-      - Bấm "🎤 Stage" mở Sân Khấu 4 tab: Setlist Hôm Nay (tick việc đồng bộ),
-        Live Focus Pomodoro + Vẫy Lightstick (+15 xu), Crystal Gacha 4★ (dùng xu
-        thật + 1 lượt miễn phí/ngày) và Studio Chibi + Thẻ 10 Icon xuất PNG.
-   Chuẩn ES2017 sạch 100% cho Safari iOS, chống nạp trùng, 0 lỗi cú pháp.
+   ĐẠI TU HIỆU NĂNG & SỬA TRIỆT ĐỂ LỖI KHỰNG / BẤM KHÔNG ĂN / KHÔNG ĐỔI ĐƯỢC 2 BÉ LỊCH:
+   1. Loại bỏ 100% vòng lặp MutationObserver vô hạn (nguyên nhân gây khựng & mất click).
+      Mọi thao tác cập nhật DOM đều có khóa chống lặp (isUpdatingOwnDom) và chỉ vẽ
+      lại đúng chỗ nào có dữ liệu thay đổi thật sự.
+   2. Gỡ bỏ toàn bộ backdrop-filter: blur() đè lên canvas 60fps -> mượt êm 0% giật lag
+      trên cả laptop lẫn iPhone Safari. Canvas đuôi chuột tự ngủ (0% CPU) khi đứng yên.
+   3. Hợp nhất toàn bộ 6 nhân vật Colorful Stage (Hatsune Miku, Empty Miku, Emu Otori,
+      Kagamine Rin, Ichika Hoshino, Kohane Azusawa) theo đúng 1 nét vẽ đồng bộ:
+      Chibi anime illustration + flat cartoon + cel shading + soft colored lineart
+      (#3D2F52) + viền trắng die-cut sticker — dùng cho CẢ Linh vật chính lẫn 2 bé
+      ngồi góc Lịch (.calendar-card), đổi từng bé Trái/Phải hoặc thả PNG riêng cực dễ!
+   4. Đồng bộ 100% với app InkDay gốc (Lịch tháng, Việc, Xu, Streak, Tủ Đồ, Khay Tiện Ích):
+      - Thanh chuyển 2 Thế Giới tự rút gọn: [📓 InkDay] <-> [✦ SEKAI] (5 Thế giới).
+      - Chuyển cảnh lóe sáng pha lê "Untitled", ẩn sạch 4 Mùa & đè sạch font Pixel 100%.
+      - Con trỏ chuột Prism Star + dải sáng Slide Note + vòng sóng Tap Note + Glossy UI.
+      - "Vào trận" -> "🎤 Stage", "Tủ đồ" -> "👗 Tủ SEKAI", tích hợp gọn toàn bộ icon
+        SEKAI vào khay ✨ Tiện ích (#tidyItems).
+      - Hoàn thành việc -> PERFECT! / ★ FULL COMBO! ★ + Kizuna Rank + SUPER FEVER x2 xu.
+      - Gacha Fake-out 4★ Cầu Vồng + Mảnh Ước Nguyện + Stamp Chibi đóng lên Lịch tháng
+        + Bộ 10 Profile Icons 5th Anniversary xuất PNG nét căng.
+   Chuẩn ES2017 sạch 100% cho Safari iOS & PC, không đụng dữ liệu lịch cũ.
    ============================================================================ */
 (function () {
   'use strict';
 
-  if (window.__INKDAY_SEKAI_V2_LOADED__) return;
+  if (window.__INKDAY_SEKAI_V3_LOADED__) return;
   if (!document.querySelector('.app-shell')) return;
-  window.__INKDAY_SEKAI_V2_LOADED__ = true;
+  window.__INKDAY_SEKAI_V3_LOADED__ = true;
+  // Tự vô hiệu hóa file sekai-immersion-addon.js cũ nếu chưa kịp gỡ khỏi index.html -> 0 xung đột!
+  window.__INKDAY_SEKAI_IMMERSION_V1__ = true;
 
-  var STORAGE_KEY = 'inkday_sekai_v2';
+  var STORE_KEY = 'inkday_sekai_unified_v3';
 
+  /* ==========================================================================
+     1. DỮ LIỆU GỐC (5 THẾ GIỚI, 6 NHÂN VẬT, TỦ ĐỒ, STAMP, DANH HIỆU, 10 ICONS)
+     ========================================================================== */
   var WORLDS = [
-    { id: 'stage',      name: 'Stage',      icon: '🌸', title: 'STAGE SEKAI // 5TH PASTEL',  duo: [0, 1], grad: ['#D6F0FF', '#FFE1F1', '#EAE3FF'], bar: ['#B7E6FF', '#FFCEE7'], dark: false },
-    { id: 'school',     name: 'School',     icon: '🎸', title: 'SCHOOL SEKAI // TWILIGHT',   duo: [0, 3], grad: ['#FFE3C8', '#FBD0E8', '#DED5FF'], bar: ['#FDBA74', '#F9A8D4'], dark: false },
-    { id: 'empty',      name: 'Empty',      icon: '💠', title: 'EMPTY SEKAI // NIGHT PRISM', duo: [1, 3], grad: ['#161B30', '#212542', '#2B2246'], bar: ['#303A66', '#4A376E'], dark: true  },
-    { id: 'wonderland', name: 'Wonderland', icon: '🎪', title: 'WONDERLAND // SHOWTIME',     duo: [2, 0], grad: ['#FEF3A6', '#FFD0E6', '#C4ECFF'], bar: ['#FDE047', '#FF85B8'], dark: false },
-    { id: 'street',     name: 'Street',     icon: '🎧', title: 'STREET SEKAI // VIVID NEON', duo: [3, 2], grad: ['#10182E', '#201A47', '#132E47'], bar: ['#0EA5E9', '#EC4899'], dark: true  }
+    { id: 'stage',      name: 'Stage',      icon: '🌸', title: 'STAGE SEKAI // 5TH PASTEL',  duo: ['miku-stage', 'miku-empty'],    grad: ['#D6F0FF', '#FFE1F1', '#EAE3FF'], bar: ['#B7E6FF', '#FFCEE7'], dark: false },
+    { id: 'school',     name: 'School',     icon: '🎸', title: 'SCHOOL SEKAI // TWILIGHT',   duo: ['ichika-school', 'miku-stage'], grad: ['#FFE3C8', '#FBD0E8', '#DED5FF'], bar: ['#FDBA74', '#F9A8D4'], dark: false },
+    { id: 'empty',      name: 'Empty',      icon: '💠', title: 'EMPTY SEKAI // NIGHT PRISM', duo: ['miku-empty', 'ichika-school'], grad: ['#161B30', '#212542', '#2B2246'], bar: ['#303A66', '#4A376E'], dark: true  },
+    { id: 'wonderland', name: 'Wonderland', icon: '🎪', title: 'WONDERLAND // SHOWTIME',     duo: ['emu-wonder', 'rin-stage'],     grad: ['#FEF3A6', '#FFD0E6', '#C4ECFF'], bar: ['#FDE047', '#FF85B8'], dark: false },
+    { id: 'street',     name: 'Street',     icon: '🎧', title: 'STREET SEKAI // VIVID NEON', duo: ['kohane-street', 'miku-stage'], grad: ['#10182E', '#201A47', '#132E47'], bar: ['#0EA5E9', '#EC4899'], dark: true  }
   ];
 
-  var CHIBI_ROSTER = [
-    { id: 0, name: 'Mint Idol',     tag: 'STAGE // 01',  hair: '#6CE5DA', tip: '#FF8FC4', eye: '#35B8B0', bg: '#E0F7FA' },
-    { id: 1, name: 'Silver Prism',  tag: 'EMPTY // 02',  hair: '#E3E7F7', tip: '#C4B5FD', eye: '#6EC8F5', bg: '#EEF2FF' },
-    { id: 2, name: 'Peach Show',    tag: 'WONDER // 03', hair: '#FF9EC7', tip: '#FFD166', eye: '#FF75A0', bg: '#FFF0F6' },
-    { id: 3, name: 'Indigo Beat',   tag: 'STREET // 04', hair: '#4C568F', tip: '#38BDF8', eye: '#F59E0B', bg: '#EFF6FF' }
+  var CHARACTERS = [
+    {
+      id: 'miku-stage', name: 'Hatsune Miku', shortName: 'Miku', unit: 'VIRTUAL SINGER', unitCol: '#38D0C8',
+      hairTop: '#8FF0E6', hairMid: '#58D6CD', hairTip: '#FF8FC4', hairShade: '#35AAA3',
+      hl: '#ECFFFD', eyeTop: '#2E436E', eyeMid: '#3FD0C6', eyeBot: '#C8FFF8',
+      skin: '#FFF3EA', style: 'twintail', defaultOutfit: 'idol-stage', defaultHead: 'miku-ribbon', defaultProp: 'mic'
+    },
+    {
+      id: 'miku-empty', name: 'Empty Miku', shortName: '25:00 Miku', unit: '25-ji, Nightcord de.', unitCol: '#8B7AE0',
+      hairTop: '#F8F7FF', hairMid: '#DDE4F7', hairTip: '#C4B5FD', hairShade: '#ABB5DA',
+      hl: '#FFFFFF', eyeTop: '#4A5585', eyeMid: '#7DD3FC', eyeBot: '#E8F6FF',
+      skin: '#FFF5F2', style: 'longtwin', defaultOutfit: 'empty-white', defaultHead: 'none', defaultProp: 'prism'
+    },
+    {
+      id: 'emu-wonder', name: 'Emu Otori', shortName: 'Emu', unit: 'Wonderlands×Showtime', unitCol: '#FF6EA6',
+      hairTop: '#FFC2DC', hairMid: '#FF8DBE', hairTip: '#FFE08A', hairShade: '#E0679D',
+      hl: '#FFF2F8', eyeTop: '#6A345C', eyeMid: '#FF6CA6', eyeBot: '#FFD9EC',
+      skin: '#FFF2E8', style: 'bob', defaultOutfit: 'wonder-show', defaultHead: 'star-crown', defaultProp: 'lightstick'
+    },
+    {
+      id: 'rin-stage', name: 'Kagamine Rin', shortName: 'Rin', unit: 'VIRTUAL SINGER', unitCol: '#F5B82E',
+      hairTop: '#FFF099', hairMid: '#FFD95A', hairTip: '#FFA97A', hairShade: '#E2AC33',
+      hl: '#FFFDE8', eyeTop: '#2B5387', eyeMid: '#55B4F5', eyeBot: '#D8F3FF',
+      skin: '#FFF3EA', style: 'rinbob', defaultOutfit: 'idol-stage', defaultHead: 'big-bow', defaultProp: 'lightstick'
+    },
+    {
+      id: 'ichika-school', name: 'Ichika Hoshino', shortName: 'Ichika', unit: 'Leo/need', unitCol: '#4B6EE8',
+      hairTop: '#5664A8', hairMid: '#3B457C', hairTip: '#7DD3FC', hairShade: '#28305E',
+      hl: '#D4E6FF', eyeTop: '#283B6E', eyeMid: '#4FA8F5', eyeBot: '#D8F2FF',
+      skin: '#FFF3EB', style: 'longstraight', defaultOutfit: 'school-sailor', defaultHead: 'sakura-clip', defaultProp: 'guitar'
+    },
+    {
+      id: 'kohane-street', name: 'Kohane Azusawa', shortName: 'Kohane', unit: 'Vivid BAD SQUAD', unitCol: '#FF6B9D',
+      hairTop: '#FDE89D', hairMid: '#F2C572', hairTip: '#FBA674', hairShade: '#D49E48',
+      hl: '#FFF9DF', eyeTop: '#6E3C24', eyeMid: '#E68443', eyeBot: '#FFE5B4',
+      skin: '#FFF3EA', style: 'sidepony', defaultOutfit: 'street-hoodie', defaultHead: 'neon-headphones', defaultProp: 'matcha'
+    }
   ];
+
+  var WARDROBE = {
+    outfits: [
+      { id: 'idol-stage',    name: 'Váy Idol Stage',    cost: 0,  body: '#485478', shade: '#343D5C', acc: '#FF78B4', acc2: '#FFE066' },
+      { id: 'empty-white',   name: 'Váy Trắng 25:00',   cost: 0,  body: '#FFFFFF', shade: '#DCE4FA', acc: '#93C5FD', acc2: '#C4B5FD' },
+      { id: 'wonder-show',   name: 'Váy Showtime',      cost: 25, body: '#FFF1A6', shade: '#FAD46B', acc: '#FF6EA6', acc2: '#6EE7B7' },
+      { id: 'school-sailor', name: 'Đồng Phục School',  cost: 25, body: '#3B4A78', shade: '#2A355A', acc: '#F472B6', acc2: '#FFFFFF' },
+      { id: 'street-hoodie', name: 'Hoodie Vivid Neon', cost: 35, body: '#38BDF8', shade: '#1E8DC4', acc: '#F472B6', acc2: '#FEF08A' },
+      { id: 'sakura-gown',   name: 'Váy Sakura 5th',    cost: 45, body: '#FFD6EA', shade: '#F7A8D0', acc: '#7DD3FC', acc2: '#FFF08A' }
+    ],
+    heads: [
+      { id: 'none',            name: 'Không phụ kiện', cost: 0 },
+      { id: 'miku-ribbon',     name: 'Nơ Đôi Hồng',    cost: 0 },
+      { id: 'big-bow',         name: 'Nơ Trắng Lớn',   cost: 0 },
+      { id: 'star-crown',      name: 'Vương Miện Sao', cost: 20 },
+      { id: 'sakura-clip',     name: 'Kẹp Hoa Sakura', cost: 15 },
+      { id: 'neon-headphones', name: 'Tai Nghe Neon',  cost: 30 },
+      { id: 'bunny-band',      name: 'Băng Đô Tai Thỏ',cost: 25 }
+    ],
+    props: [
+      { id: 'none',       name: 'Tay không',      cost: 0 },
+      { id: 'mic',        name: 'Micro Sân Khấu', cost: 0 },
+      { id: 'lightstick', name: 'Lightstick 4★',  cost: 0 },
+      { id: 'prism',      name: 'Pha Lê SEKAI',   cost: 15 },
+      { id: 'matcha',     name: 'Ly Uji Matcha',  cost: 20 },
+      { id: 'guitar',     name: 'Guitar Mini',    cost: 30 }
+    ],
+    auras: [
+      { id: 'stars',  name: 'Sao 4 Cánh',    cost: 0 },
+      { id: 'prisms', name: 'Mảnh Pha Lê',   cost: 0 },
+      { id: 'notes',  name: 'Nốt Nhạc Bay',  cost: 20 },
+      { id: 'sakura', name: 'Cánh Hoa Hồng', cost: 25 }
+    ]
+  };
 
   var TITLE_CATALOG = [
-    { id: 't-debut',   text: 'Tân Binh Sân Khấu SEKAI', stars: 2, r4: false },
-    { id: 't-sniper',  text: 'Chiến Thần Sát Giờ',      stars: 3, r4: false },
-    { id: 't-prism',   text: 'Người Giữ Mảnh Pha Lê',   stars: 4, r4: true  },
-    { id: 't-2500',    text: 'Cú Đêm 25:00 Empty',      stars: 4, r4: true  },
-    { id: 't-fc',      text: 'Idol Sổ Tay Full Combo',  stars: 4, r4: true  },
-    { id: 't-matcha',  text: 'Hệ Chill Thưởng Matcha',  stars: 3, r4: false },
-    { id: 't-wonder',  text: 'Wonderhoy! Toàn Năng',    stars: 4, r4: true  }
+    { id: 't-debut',  text: 'Tân Binh Sân Khấu SEKAI', stars: 2, r4: false },
+    { id: 't-sniper', text: 'Chiến Thần Sát Giờ',      stars: 3, r4: false },
+    { id: 't-prism',  text: 'Người Giữ Mảnh Pha Lê',   stars: 4, r4: true  },
+    { id: 't-2500',   text: 'Cú Đêm 25:00 Empty',      stars: 4, r4: true  },
+    { id: 't-fc',     text: 'Idol Sổ Tay Full Combo',  stars: 4, r4: true  },
+    { id: 't-matcha', text: 'Hệ Chill Thưởng Matcha',  stars: 3, r4: false },
+    { id: 't-wonder', text: 'Wonderhoy! Toàn Năng',    stars: 4, r4: true  }
+  ];
+
+  var STAMPS = [
+    { id: 'wonderhoy', label: 'Wonderhoy!',  bg: '#FFE4F1', ring: '#FF6EA6', charId: 'emu-wonder',    expr: 'happy' },
+    { id: 'perfect',   label: 'Full Combo!', bg: '#DCFCE7', ring: '#10B981', charId: 'miku-stage',    expr: 'wink'  },
+    { id: 'save-me',   label: 'Cứu tui...',  bg: '#EEF2FF', ring: '#818CF8', charId: 'miku-empty',    expr: 'sweat' },
+    { id: 'matcha',    label: 'Uống Matcha', bg: '#ECFCCB', ring: '#65A30D', charId: 'kohane-street', expr: 'smile' },
+    { id: 'sleep25',   label: 'Ngủ đi 25:00',bg: '#E0E7FF', ring: '#6366F1', charId: 'miku-empty',    expr: 'calm'  },
+    { id: 'encore',    label: 'ENCORE ♪',    bg: '#FEF9C3', ring: '#F59E0B', charId: 'rin-stage',     expr: 'star'  },
+    { id: 'study',     label: 'Cày bài thôi',bg: '#E0F2FE', ring: '#0EA5E9', charId: 'ichika-school', expr: 'smile' },
+    { id: 'clear',     label: 'ALL CLEAR★',  bg: '#FCE7F3', ring: '#EC2B7A', charId: 'miku-stage',    expr: 'happy' }
   ];
 
   var PROFILE_ICONS = [
@@ -73,49 +153,78 @@
     { hair: '#60A5FA', tip: '#38BDF8', eye: '#2563EB', bg: '#EFF6FF', expr: 'calm',  tag: 'HARU // 10' }
   ];
 
-  function createDefaultCfg() {
+  /* ==========================================================================
+     2. QUẢN LÝ STATE & LƯU TRỮ (TỰ KẾ THỪA DỮ LIỆU TỪ BẢN v2 NẾU ĐÃ CÓ)
+     ========================================================================== */
+  function defaultCfg() {
     return {
       enabled: false,
       world: 'stage',
       panelCollapsed: false,
-      chibiDuo: [0, 1],
+      activeChar: 'miku-stage',
+      outfit: 'idol-stage',
+      head: 'miku-ribbon',
+      prop: 'mic',
+      aura: 'stars',
+      customMascotPng: null,
+      calDuo: ['miku-stage', 'miku-empty'],
       autoDuoByWorld: true,
-      customChibi: [null, null],
+      customCalPng: [null, null],
       equippedTitles: ['t-debut', 't-prism'],
       unlockedTitles: ['t-debut', 't-sniper', 't-prism'],
+      ownedItems: ['idol-stage', 'empty-white', 'none', 'miku-ribbon', 'big-bow', 'mic', 'lightstick', 'stars', 'prisms'],
+      ownedStamps: ['wonderhoy', 'perfect', 'save-me', 'study'],
+      calendarStamps: {},
       holoSlots: { 1: true, 4: true, 8: true },
       iconExprs: {},
       customIcons: {},
-      lastFreePullDate: '',
-      totalPulls: 0,
+      wishPieces: 15,
+      kizunaXp: 12,
+      superFeverCharges: 0,
+      lastFreePullDay: '',
       lightstickColor: '#5EEAD4',
       pomoMinutes: 25
     };
   }
 
   function loadCfg() {
-    var def = createDefaultCfg();
+    var def = defaultCfg();
     try {
-      var raw = localStorage.getItem(STORAGE_KEY);
-      if (!raw) return def;
-      var p = JSON.parse(raw);
-      if (!p || typeof p !== 'object') return def;
-      if (typeof p.enabled === 'boolean') def.enabled = p.enabled;
-      if (typeof p.world === 'string' && WORLDS.some(function (w) { return w.id === p.world; })) def.world = p.world;
-      if (typeof p.panelCollapsed === 'boolean') def.panelCollapsed = p.panelCollapsed;
-      if (Array.isArray(p.chibiDuo) && p.chibiDuo.length === 2) def.chibiDuo = p.chibiDuo;
-      if (typeof p.autoDuoByWorld === 'boolean') def.autoDuoByWorld = p.autoDuoByWorld;
-      if (Array.isArray(p.customChibi) && p.customChibi.length === 2) def.customChibi = p.customChibi;
-      if (Array.isArray(p.equippedTitles) && p.equippedTitles.length === 2) def.equippedTitles = p.equippedTitles;
-      if (Array.isArray(p.unlockedTitles)) def.unlockedTitles = p.unlockedTitles;
-      if (p.holoSlots && typeof p.holoSlots === 'object') def.holoSlots = p.holoSlots;
-      if (p.iconExprs && typeof p.iconExprs === 'object') def.iconExprs = p.iconExprs;
-      if (p.customIcons && typeof p.customIcons === 'object') def.customIcons = p.customIcons;
-      if (typeof p.lastFreePullDate === 'string') def.lastFreePullDate = p.lastFreePullDate;
-      def.totalPulls = Number(p.totalPulls) || 0;
-      if (typeof p.lightstickColor === 'string') def.lightstickColor = p.lightstickColor;
-      if (Number(p.pomoMinutes) > 0) def.pomoMinutes = Number(p.pomoMinutes);
+      var raw = localStorage.getItem(STORE_KEY);
+      if (raw) {
+        var p = JSON.parse(raw);
+        if (p && typeof p === 'object') {
+          Object.keys(def).forEach(function (k) {
+            if (typeof p[k] !== 'undefined' && p[k] !== null) def[k] = p[k];
+          });
+        }
+      } else {
+        // Kế thừa nhẹ từ bản cũ nếu có
+        var oldV2 = JSON.parse(localStorage.getItem('inkday_sekai_v2') || 'null');
+        var oldIm = JSON.parse(localStorage.getItem('inkday_sekai_immersion_v1') || 'null');
+        if (oldV2) {
+          if (typeof oldV2.enabled === 'boolean') def.enabled = oldV2.enabled;
+          if (oldV2.world) def.world = oldV2.world;
+          if (Array.isArray(oldV2.unlockedTitles)) def.unlockedTitles = oldV2.unlockedTitles;
+          if (Array.isArray(oldV2.equippedTitles) && oldV2.equippedTitles.length === 2) def.equippedTitles = oldV2.equippedTitles;
+        }
+        if (oldIm) {
+          if (oldIm.activeChar) def.activeChar = oldIm.activeChar;
+          if (oldIm.outfit) def.outfit = oldIm.outfit;
+          if (oldIm.head) def.head = oldIm.head;
+          if (oldIm.prop) def.prop = oldIm.prop;
+          if (oldIm.aura) def.aura = oldIm.aura;
+          if (Array.isArray(oldIm.ownedItems)) def.ownedItems = oldIm.ownedItems;
+          if (Array.isArray(oldIm.ownedStamps)) def.ownedStamps = oldIm.ownedStamps;
+          if (oldIm.calendarStamps) def.calendarStamps = oldIm.calendarStamps;
+          if (typeof oldIm.wishPieces === 'number') def.wishPieces = oldIm.wishPieces;
+          if (typeof oldIm.kizunaXp === 'number') def.kizunaXp = oldIm.kizunaXp;
+        }
+      }
     } catch (_) {}
+    if (!WORLDS.some(function (w) { return w.id === def.world; })) def.world = 'stage';
+    if (!Array.isArray(def.calDuo) || def.calDuo.length !== 2) def.calDuo = ['miku-stage', 'miku-empty'];
+    if (!Array.isArray(def.customCalPng) || def.customCalPng.length !== 2) def.customCalPng = [null, null];
     return def;
   }
 
@@ -123,28 +232,32 @@
 
   function saveCfg() {
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(cfg));
+      localStorage.setItem(STORE_KEY, JSON.stringify(cfg));
       return true;
     } catch (_) {
-      safeToast('⚠️ Bộ nhớ trình duyệt đã đầy — hãy khôi phục bớt ảnh cũ nha!');
+      safeToast('⚠️ Bộ nhớ trình duyệt đầy, hãy dùng ảnh nhẹ hơn hoặc khôi phục bớt nha!');
       return false;
     }
   }
 
-  /* --------------------------------------------------------------------------
-     1. HÀM TIỆN ÍCH & GIAO TIẾP AN TOÀN VỚI STATE GỐC CỦA INKDAY
-     -------------------------------------------------------------------------- */
-  function escHtml(str) {
-    return String(str === null || typeof str === 'undefined' ? '' : str)
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;');
+  /* ==========================================================================
+     3. HÀM TIỆN ÍCH & GIAO TIẾP AN TOÀN VỚI INKDAY GỐC
+     ========================================================================== */
+  var isUpdatingOwnDom = false;
+
+  function withDomGuard(fn) {
+    isUpdatingOwnDom = true;
+    try { fn(); } finally {
+      setTimeout(function () { isUpdatingOwnDom = false; }, 0);
+    }
   }
 
-  function pad2(n) {
-    return n < 10 ? '0' + n : '' + n;
+  function escHtml(s) {
+    return String(s === null || typeof s === 'undefined' ? '' : s)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   }
+
+  function pad2(n) { return n < 10 ? '0' + n : '' + n; }
 
   function todayYmd() {
     var d = new Date();
@@ -167,14 +280,14 @@
     return { tasks: [], coins: 0, maxStreak: 0, soundOn: true };
   }
 
-  function safeSaveHost() {
+  function saveHost() {
     try {
       if (typeof saveState === 'function') saveState();
       else if (typeof window.saveState === 'function') window.saveState();
     } catch (_) {}
   }
 
-  function safeRenderHost() {
+  function renderHost() {
     try {
       if (typeof renderAll === 'function') renderAll();
       else if (typeof window.renderAll === 'function') window.renderAll();
@@ -194,11 +307,18 @@
     } catch (_) {}
   }
 
-  function getTodayTaskStats() {
+  function getChar(id) {
+    return CHARACTERS.find(function (c) { return c.id === id; }) || CHARACTERS[0];
+  }
+
+  function getWorld(id) {
+    return WORLDS.find(function (w) { return w.id === id; }) || WORLDS[0];
+  }
+
+  function getTodayStats() {
     var st = getHostState();
     var day = getSelectedDateSafe();
-    var all = Array.isArray(st.tasks) ? st.tasks : [];
-    var list = all.filter(function (t) { return t && t.date === day; });
+    var list = (Array.isArray(st.tasks) ? st.tasks : []).filter(function (t) { return t && t.date === day; });
     var done = list.filter(function (t) { return t.done; }).length;
     var pct = list.length > 0 ? Math.round((done / list.length) * 100) : 0;
     var rank = 'C';
@@ -208,247 +328,294 @@
     return { day: day, list: list, done: done, total: list.length, pct: pct, rank: rank };
   }
 
-  /* --------------------------------------------------------------------------
-     2. WEB AUDIO SYNTH — ÂM THANH CHUẨN GAME NHẬT COLORFUL STAGE
-     -------------------------------------------------------------------------- */
-  var synthCtx = null;
+  function getKizunaLevel() {
+    return Math.floor((Number(cfg.kizunaXp) || 0) / 20) + 1;
+  }
 
-  function playSekaiSfx(kind) {
+  /* ==========================================================================
+     4. WEB AUDIO SYNTH (ÂM THANH CHUẨN PROJECT SEKAI — NHẸ, 0 LAG)
+     ========================================================================== */
+  var audioCtx = null;
+
+  function playSfx(kind) {
     try {
       var st = getHostState();
       if (st && st.soundOn === false) return;
       var AC = window.AudioContext || window.webkitAudioContext;
       if (!AC) return;
-      if (!synthCtx) synthCtx = new AC();
-      if (synthCtx.state === 'suspended') synthCtx.resume();
-      var now = synthCtx.currentTime;
+      if (!audioCtx) audioCtx = new AC();
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+      var now = audioCtx.currentTime;
 
-      var note = function (freq, delay, dur, type, vol) {
-        var osc = synthCtx.createOscillator();
-        var g = synthCtx.createGain();
-        osc.type = type || 'triangle';
-        osc.frequency.setValueAtTime(freq, now + delay);
-        g.gain.setValueAtTime(0.0001, now + delay);
-        g.gain.linearRampToValueAtTime(vol || 0.045, now + delay + 0.012);
-        g.gain.exponentialRampToValueAtTime(0.0001, now + delay + (dur || 0.2));
-        osc.connect(g);
-        g.connect(synthCtx.destination);
-        osc.start(now + delay);
-        osc.stop(now + delay + (dur || 0.2) + 0.02);
+      var note = function (f, dly, dur, tp, vol) {
+        var o = audioCtx.createOscillator();
+        var g = audioCtx.createGain();
+        o.type = tp || 'triangle';
+        o.frequency.setValueAtTime(f, now + dly);
+        g.gain.setValueAtTime(0.0001, now + dly);
+        g.gain.linearRampToValueAtTime(vol || 0.04, now + dly + 0.012);
+        g.gain.exponentialRampToValueAtTime(0.0001, now + dly + (dur || 0.2));
+        o.connect(g); g.connect(audioCtx.destination);
+        o.start(now + dly); o.stop(now + dly + (dur || 0.2) + 0.02);
       };
 
       if (kind === 'tap') {
-        note(784, 0, 0.08, 'sine', 0.032);
-        note(1174, 0.02, 0.09, 'sine', 0.024);
+        note(880, 0, 0.07, 'sine', 0.028);
+        note(1174, 0.02, 0.08, 'sine', 0.02);
+      } else if (kind === 'untitled') {
+        [523.25, 659.25, 783.99, 987.77, 1318.5, 1567.98].forEach(function (f, i) {
+          note(f, i * 0.045, 0.36, 'sine', 0.034);
+        });
       } else if (kind === 'perfect') {
-        note(880, 0, 0.14, 'triangle', 0.048);
-        note(1318.5, 0.03, 0.18, 'sine', 0.042);
-        note(1760, 0.06, 0.22, 'sine', 0.032);
+        note(880, 0, 0.14, 'triangle', 0.045);
+        note(1318.5, 0.03, 0.18, 'sine', 0.04);
+        note(1760, 0.06, 0.22, 'sine', 0.03);
       } else if (kind === 'fullcombo') {
         [523.25, 659.25, 783.99, 1046.5, 1318.5, 1567.98].forEach(function (f, i) {
-          note(f, i * 0.065, 0.34, 'triangle', 0.045);
+          note(f, i * 0.06, 0.34, 'triangle', 0.044);
         });
-      } else if (kind === 'gacha') {
-        [440, 554.37, 659.25, 880, 1108.73].forEach(function (f, i) {
-          note(f, i * 0.09, 0.25, 'sine', 0.042);
+      } else if (kind === 'fakeout') {
+        note(440, 0, 0.22, 'sine', 0.034);
+        note(554.37, 0.14, 0.22, 'sine', 0.034);
+        note(659.25, 0.28, 0.26, 'triangle', 0.038);
+        [783.99, 987.77, 1174.66, 1318.5, 1567.98, 2093].forEach(function (f, i) {
+          note(f, 0.9 + i * 0.048, 0.42, 'triangle', 0.046);
         });
-      } else if (kind === 'rainbow') {
-        [523.25, 659.25, 783.99, 987.77, 1046.5, 1318.5, 1567.98].forEach(function (f, i) {
-          note(f, i * 0.055, 0.42, 'triangle', 0.05);
-        });
-      } else if (kind === 'world') {
-        note(587.33, 0, 0.15, 'sine', 0.035);
-        note(880, 0.07, 0.22, 'triangle', 0.04);
+      } else if (kind === 'stamp') {
+        note(659.25, 0, 0.09, 'triangle', 0.04);
+        note(987.77, 0.05, 0.14, 'sine', 0.038);
       }
     } catch (_) {}
   }
 
-  /* --------------------------------------------------------------------------
-     3. HỆ THỐNG NÉT VẼ CHIBI ANIME ILLUSTRATION (FLAT CARTOON + CEL SHADING
-        + SOFT COLORED LINEART + DIE-CUT WHITE STICKER — 4 NHÂN VẬT CHUẨN GAME)
-     -------------------------------------------------------------------------- */
-  function buildChibiStickerSvg(charId, slotSuffix, exprOverride) {
-    var uid = 'sk' + charId + '_' + slotSuffix;
-    var expr = exprOverride || 'default';
+  /* ==========================================================================
+     5. BỘ VẼ CHIBI ANIME ĐỒNG NHẤT 100% (FLAT CARTOON + CEL SHADING +
+        SOFT HAND-DRAWN COLORED LINEART + DIE-CUT WHITE STICKER)
+        Dùng chung cho: Linh vật chính, 2 bé ngồi góc Lịch, Stamp & 10 Icons!
+     ========================================================================== */
+  function buildChibiSvg(charId, opts) {
+    var ch = getChar(charId);
+    var o = opts || {};
+    var out = WARDROBE.outfits.find(function (x) { return x.id === (o.outfit || ch.defaultOutfit); }) || WARDROBE.outfits[0];
+    var headId = typeof o.head === 'string' ? o.head : ch.defaultHead;
+    var propId = typeof o.prop === 'string' ? o.prop : ch.defaultProp;
+    var auraId = typeof o.aura === 'string' ? o.aura : 'none';
+    var expr = o.expr || 'default';
+    var tilt = typeof o.tilt === 'number' ? o.tilt : 0;
+    var uid = (o.uid || 'c') + '_' + ch.id.replace(/[^a-z0-9]/gi, '');
     var ink = '#3D2F52';
 
-    // Bảng màu & cấu hình 4 nhân vật chuẩn phong cách Project SEKAI 5th Anniversary
-    var palettes = {
-      0: { // Mint-Teal & Coral-Pink Twin-tails (Virtual Singer — Stage/School)
-        tilt: -5,
-        hairTop: '#8FF0E6', hairMid: '#58D6CD', hairTip: '#FF8FC4', hairShade: '#38AFA8',
-        hl: '#E6FFFC', eyeTop: '#334770', eyeMid: '#43C9C0', eyeBot: '#C8FFF8',
-        dress: '#475275', dressShade: '#353D5C', accent: '#FF78B4', accent2: '#FFE066',
-        sock: '#FFFFFF', shoe: '#3D2F52', hairStyle: 'twintail'
-      },
-      1: { // Silver-White & Lavender Flowing Twin-tails (Empty SEKAI)
-        tilt: 4,
-        hairTop: '#F8F7FF', hairMid: '#DEE5F8', hairTip: '#C4B5FD', hairShade: '#AEB9DC',
-        hl: '#FFFFFF', eyeTop: '#4A5585', eyeMid: '#7DD3FC', eyeBot: '#E6F5FF',
-        dress: '#FFFFFF', dressShade: '#DFE6FA', accent: '#93C5FD', accent2: '#C4B5FD',
-        sock: '#F1F5F9', shoe: '#5A678A', hairStyle: 'longtwin'
-      },
-      2: { // Peach-Pink Fluffy Bob + Ahoge (Wonderland SEKAI)
-        tilt: 6,
-        hairTop: '#FFC2DC', hairMid: '#FF8FBE', hairTip: '#FFD97D', hairShade: '#E86CA2',
-        hl: '#FFF0F7', eyeTop: '#6B365E', eyeMid: '#FF6EA6', eyeBot: '#FFD6E9',
-        dress: '#FFF4B8', dressShade: '#FDE07A', accent: '#6EE7B7', accent2: '#FF78B4',
-        sock: '#FFFFFF', shoe: '#FF78B4', hairStyle: 'bob'
-      },
-      3: { // Indigo & Neon-Cyan Side-Ponytail + Hoodie (Street SEKAI)
-        tilt: -4,
-        hairTop: '#6371B3', hairMid: '#454F85', hairTip: '#38BDF8', hairShade: '#313863',
-        hl: '#C7E8FF', eyeTop: '#4D3A24', eyeMid: '#F59E0B', eyeBot: '#FEF08A',
-        dress: '#38BDF8', dressShade: '#229AD1', accent: '#F472B6', accent2: '#FEF08A',
-        sock: '#334155', shoe: '#EC4899', hairStyle: 'sidepony'
-      }
-    };
-    var p = palettes[charId] || palettes[0];
-
-    // Hình dáng tóc sau & silhouette viền trắng die-cut theo kiểu tóc
-    var backHairSilhouette = '';
-    var backHairDraw = '';
-    var hairRibbons = '';
-    if (p.hairStyle === 'twintail') {
-      backHairSilhouette =
-        '<path d="M35 36 C11 39, 5 74, 15 103 C23 99, 30 85, 34 67 Z"/>' +
-        '<path d="M101 36 C125 39, 131 74, 121 103 C113 99, 106 85, 102 67 Z"/>';
-      backHairDraw =
-        '<path d="M36 37 C12 40, 6 74, 16 102 C24 98, 31 84, 35 66 Z" fill="url(#' + uid + 'H)" stroke="' + ink + '" stroke-width="2.1" stroke-linejoin="round"/>' +
-        '<path d="M22 57 C16 72, 16 88, 19 98 C25 92, 30 81, 33 66 Z" fill="' + p.hairShade + '" opacity="0.34"/>' +
-        '<path d="M100 37 C124 40, 130 74, 120 102 C112 98, 105 84, 101 66 Z" fill="url(#' + uid + 'H)" stroke="' + ink + '" stroke-width="2.1" stroke-linejoin="round"/>' +
-        '<path d="M114 57 C120 72, 120 88, 117 98 C111 92, 106 81, 103 66 Z" fill="' + p.hairShade + '" opacity="0.34"/>';
-      hairRibbons =
-        '<path d="M28 33 L39 36 L34 46 L25 40 Z" fill="' + p.accent + '" stroke="' + ink + '" stroke-width="1.8" stroke-linejoin="round"/>' +
-        '<path d="M108 33 L97 36 L102 46 L111 40 Z" fill="' + p.accent + '" stroke="' + ink + '" stroke-width="1.8" stroke-linejoin="round"/>';
-    } else if (p.hairStyle === 'longtwin') {
-      backHairSilhouette =
-        '<path d="M36 38 C16 46, 11 86, 21 112 C30 104, 36 88, 39 68 Z"/>' +
-        '<path d="M100 38 C120 46, 125 86, 115 112 C106 104, 100 88, 97 68 Z"/>';
-      backHairDraw =
-        '<path d="M36 39 C17 47, 12 86, 22 110 C30 103, 36 87, 39 68 Z" fill="url(#' + uid + 'H)" stroke="' + ink + '" stroke-width="2.1" stroke-linejoin="round"/>' +
-        '<path d="M100 39 C119 47, 124 86, 114 110 C106 103, 100 87, 97 68 Z" fill="url(#' + uid + 'H)" stroke="' + ink + '" stroke-width="2.1" stroke-linejoin="round"/>';
-      hairRibbons =
-        '<circle cx="34" cy="40" r="5" fill="' + p.accent + '" stroke="' + ink + '" stroke-width="1.8"/>' +
-        '<circle cx="102" cy="40" r="5" fill="' + p.accent + '" stroke="' + ink + '" stroke-width="1.8"/>';
-    } else if (p.hairStyle === 'bob') {
-      backHairSilhouette =
-        '<path d="M30 48 C22 68, 26 88, 38 92 L98 92 C110 88, 114 68, 106 48 Z"/>' +
-        '<path d="M68 18 C72 6, 84 8, 78 20"/>';
-      backHairDraw =
-        '<path d="M31 48 C23 68, 27 87, 39 91 L97 91 C109 87, 113 68, 105 48 Z" fill="url(#' + uid + 'H)" stroke="' + ink + '" stroke-width="2.1" stroke-linejoin="round"/>' +
-        '<path d="M68 19 C72 7, 84 9, 77 20" stroke="' + ink + '" stroke-width="2.4" fill="none" stroke-linecap="round"/>';
-      hairRibbons =
-        '<path d="M88 30 L90 34.5 L95 35 L91.2 38.2 L92.3 43 L88 40.3 L83.7 43 L84.8 38.2 L81 35 L86 34.5 Z" fill="#FFF08A" stroke="' + ink + '" stroke-width="1.4" stroke-linejoin="round"/>';
-    } else {
-      backHairSilhouette =
-        '<path d="M98 36 C122 40, 128 74, 117 100 C109 94, 103 82, 99 66 Z"/>' +
-        '<path d="M34 50 C28 66, 30 82, 40 87 L96 87 Z"/>';
-      backHairDraw =
-        '<path d="M98 37 C121 41, 127 74, 116 99 C108 93, 102 81, 98 66 Z" fill="url(#' + uid + 'H)" stroke="' + ink + '" stroke-width="2.1" stroke-linejoin="round"/>' +
-        '<path d="M34 50 C29 66, 31 81, 41 86 L95 86 Z" fill="url(#' + uid + 'H)" stroke="' + ink + '" stroke-width="2.1"/>';
-      hairRibbons =
-        '<rect x="93" y="34" width="11" height="6" rx="3" transform="rotate(20 98 37)" fill="' + p.accent + '" stroke="' + ink + '" stroke-width="1.7"/>';
+    var auraSvg = '';
+    if (auraId === 'stars') {
+      auraSvg =
+        '<g opacity="0.88">' +
+          '<path d="M18 32 L21 24 L24 32 L32 35 L24 38 L21 46 L18 38 L10 35 Z" fill="#FFF08A"/>' +
+          '<path d="M132 26 L134.5 19 L137 26 L144 28.5 L137 31 L134.5 38 L132 31 L125 28.5 Z" fill="#8FF0E6"/>' +
+          '<path d="M130 112 L132 106 L134 112 L140 114 L134 116 L132 122 L130 116 L124 114 Z" fill="#FF9CC8"/>' +
+        '</g>';
+    } else if (auraId === 'prisms') {
+      auraSvg =
+        '<g opacity="0.72">' +
+          '<polygon points="22,22 33,40 11,40" fill="#7DD3FC" stroke="#FFFFFF" stroke-width="1.6"/>' +
+          '<polygon points="134,34 146,52 122,52" fill="#F9A8D4" stroke="#FFFFFF" stroke-width="1.6"/>' +
+          '<polygon points="24,112 34,126 14,126" fill="#C4B5FD" stroke="#FFFFFF" stroke-width="1.6"/>' +
+        '</g>';
+    } else if (auraId === 'notes') {
+      auraSvg =
+        '<g fill="#FF78B4" font-family="sans-serif" font-weight="900" font-size="16" opacity="0.88">' +
+          '<text x="14" y="40">♪</text><text x="128" y="34" fill="#38BDF8">♫</text><text x="130" y="114" fill="#F59E0B">♪</text>' +
+        '</g>';
+    } else if (auraId === 'sakura') {
+      auraSvg =
+        '<g fill="#FFB8DC" stroke="#FFFFFF" stroke-width="1.3" opacity="0.9">' +
+          '<ellipse cx="22" cy="36" rx="7" ry="4.2" transform="rotate(-25 22 36)"/>' +
+          '<ellipse cx="134" cy="40" rx="7" ry="4.2" transform="rotate(30 134 40)"/>' +
+          '<ellipse cx="26" cy="112" rx="6" ry="3.8" transform="rotate(20 26 112)"/>' +
+        '</g>';
     }
 
-    // Biểu cảm mắt (hỗ trợ nhấp nhảy đổi biểu cảm!)
-    var eyesMarkup = '';
-    var mouthMarkup = '<path d="M64.5 72 Q66.5 74.8 68 72.5 Q69.5 74.8 71.5 72" stroke="#6E495C" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>';
-    if (expr === 'happy' || charId === 2) {
-      eyesMarkup =
-        '<path d="M47 61 C50.5 54, 58.5 54, 61.5 61" stroke="' + ink + '" stroke-width="3.2" stroke-linecap="round"/>' +
-        '<path d="M74.5 61 C77.5 54, 85.5 54, 89 61" stroke="' + ink + '" stroke-width="3.2" stroke-linecap="round"/>' +
-        '<path d="M46 58 L43 56.5 M90 58 L93 56.5" stroke="' + ink + '" stroke-width="2" stroke-linecap="round"/>';
-      mouthMarkup = '<path d="M63.5 71 Q68 77.5 72.5 71 Z" fill="#FF8FA3" stroke="#6E495C" stroke-width="1.7" stroke-linejoin="round"/>';
-    } else if (expr === 'wink' || charId === 0) {
-      eyesMarkup =
-        // Mắt trái long lanh 3 tầng cel-shading
-        '<path d="M46 56 C49.5 50.5, 57.5 50.5, 61 56" stroke="' + ink + '" stroke-width="3.2" stroke-linecap="round"/>' +
-        '<ellipse cx="53.5" cy="61.5" rx="6.4" ry="7.6" fill="url(#' + uid + 'E)"/>' +
-        '<ellipse cx="53.5" cy="60.3" rx="3.4" ry="4.3" fill="' + p.eyeTop + '"/>' +
-        '<path d="M49 65.5 C51.5 68.5, 55.5 68.5, 58 65.5" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" opacity="0.88"/>' +
-        '<circle cx="50.6" cy="57.4" r="2.6" fill="#FFFFFF"/>' +
-        '<circle cx="56.4" cy="64.6" r="1.2" fill="#FFFFFF"/>' +
-        // Mắt phải nháy tinh nghịch
-        '<path d="M74.5 61 C78 55, 86 55, 89.5 61" stroke="' + ink + '" stroke-width="3" stroke-linecap="round"/>' +
-        '<path d="M87 58.5 L91.5 57" stroke="' + ink + '" stroke-width="2" stroke-linecap="round"/>';
+    var backSil = '', backDraw = '';
+    if (ch.style === 'twintail') {
+      backSil =
+        '<path d="M45 40 C16 44, 10 86, 23 118 C33 112, 40 94, 45 74 Z"/>' +
+        '<path d="M111 40 C140 44, 146 86, 133 118 C123 112, 116 94, 111 74 Z"/>';
+      backDraw =
+        '<path d="M46 41 C17 45, 11 86, 24 117 C34 111, 41 93, 46 73 Z" fill="url(#' + uid + 'H)" stroke="' + ink + '" stroke-width="2.1" stroke-linejoin="round"/>' +
+        '<path d="M29 63 C22 80, 22 98, 26 111 C33 104, 38 90, 42 74 Z" fill="' + ch.hairShade + '" opacity="0.34"/>' +
+        '<path d="M110 41 C139 45, 145 86, 132 117 C122 111, 115 93, 110 73 Z" fill="url(#' + uid + 'H)" stroke="' + ink + '" stroke-width="2.1" stroke-linejoin="round"/>' +
+        '<path d="M127 63 C134 80, 134 98, 130 111 C123 104, 118 90, 114 74 Z" fill="' + ch.hairShade + '" opacity="0.34"/>';
+    } else if (ch.style === 'longtwin') {
+      backSil =
+        '<path d="M46 42 C24 52, 18 96, 30 126 C40 116, 46 98, 50 74 Z"/>' +
+        '<path d="M110 42 C132 52, 138 96, 126 126 C116 116, 110 98, 106 74 Z"/>';
+      backDraw =
+        '<path d="M46 43 C25 53, 19 96, 31 124 C40 115, 46 97, 50 74 Z" fill="url(#' + uid + 'H)" stroke="' + ink + '" stroke-width="2.1" stroke-linejoin="round"/>' +
+        '<path d="M110 43 C131 53, 137 96, 125 124 C116 115, 110 97, 106 74 Z" fill="url(#' + uid + 'H)" stroke="' + ink + '" stroke-width="2.1" stroke-linejoin="round"/>';
+    } else if (ch.style === 'longstraight') {
+      backSil = '<path d="M42 46 C34 84, 34 114, 44 128 L112 128 C122 114, 122 84, 114 46 Z"/>';
+      backDraw =
+        '<path d="M43 46 C35 84, 35 113, 45 127 L111 127 C121 113, 121 84, 113 46 Z" fill="url(#' + uid + 'H)" stroke="' + ink + '" stroke-width="2.1" stroke-linejoin="round"/>' +
+        '<path d="M46 96 L110 96 L111 127 L45 127 Z" fill="' + ch.hairShade + '" opacity="0.28"/>';
+    } else if (ch.style === 'sidepony') {
+      backSil =
+        '<path d="M108 42 C134 48, 140 84, 127 110 C118 103, 112 90, 108 72 Z"/>' +
+        '<path d="M44 54 C36 74, 40 94, 52 98 L104 98 Z"/>';
+      backDraw =
+        '<path d="M108 43 C133 49, 139 84, 126 109 C117 102, 111 89, 108 72 Z" fill="url(#' + uid + 'H)" stroke="' + ink + '" stroke-width="2.1" stroke-linejoin="round"/>' +
+        '<path d="M45 54 C37 74, 41 93, 52 97 L104 97 Z" fill="url(#' + uid + 'H)" stroke="' + ink + '" stroke-width="2.1"/>';
     } else {
-      eyesMarkup =
-        '<path d="M46 56 C49.5 51, 57.5 51, 61 56" stroke="' + ink + '" stroke-width="3" stroke-linecap="round"/>' +
-        '<ellipse cx="53.5" cy="61.5" rx="6.2" ry="7.3" fill="url(#' + uid + 'E)"/>' +
-        '<ellipse cx="53.5" cy="60.3" rx="3.3" ry="4.1" fill="' + p.eyeTop + '"/>' +
-        '<path d="M49 65.5 C51.5 68.2, 55.5 68.2, 58 65.5" stroke="#FFFFFF" stroke-width="1.9" stroke-linecap="round" opacity="0.85"/>' +
-        '<circle cx="50.7" cy="57.5" r="2.5" fill="#FFFFFF"/>' +
-        '<circle cx="56.2" cy="64.4" r="1.2" fill="#FFFFFF"/>' +
+      backSil = '<path d="M40 54 C32 76, 36 96, 50 100 L106 100 C120 96, 124 76, 116 54 Z"/>';
+      backDraw = '<path d="M41 54 C33 76, 37 95, 50 99 L106 99 C119 95, 123 76, 115 54 Z" fill="url(#' + uid + 'H)" stroke="' + ink + '" stroke-width="2.1" stroke-linejoin="round"/>';
+    }
 
-        '<path d="M75 56 C78.5 51, 86.5 51, 90 56" stroke="' + ink + '" stroke-width="3" stroke-linecap="round"/>' +
-        '<ellipse cx="82.5" cy="61.5" rx="6.2" ry="7.3" fill="url(#' + uid + 'E)"/>' +
-        '<ellipse cx="82.5" cy="60.3" rx="3.3" ry="4.1" fill="' + p.eyeTop + '"/>' +
-        '<path d="M78 65.5 C80.5 68.2, 84.5 68.2, 87 65.5" stroke="#FFFFFF" stroke-width="1.9" stroke-linecap="round" opacity="0.85"/>' +
-        '<circle cx="79.7" cy="57.5" r="2.5" fill="#FFFFFF"/>' +
-        '<circle cx="85.2" cy="64.4" r="1.2" fill="#FFFFFF"/>';
-      mouthMarkup = '<path d="M64.5 72.5 Q68 75.3 71.5 72.5" stroke="#6E495C" stroke-width="1.9" stroke-linecap="round"/>';
+    var headAcc = '';
+    if (headId === 'miku-ribbon') {
+      headAcc =
+        '<path d="M36 37 L49 41 L43 52 L33 45 Z" fill="#FF78B4" stroke="' + ink + '" stroke-width="1.8" stroke-linejoin="round"/>' +
+        '<path d="M120 37 L107 41 L113 52 L123 45 Z" fill="#FF78B4" stroke="' + ink + '" stroke-width="1.8" stroke-linejoin="round"/>';
+    } else if (headId === 'big-bow') {
+      headAcc =
+        '<path d="M78 24 L56 12 L52 30 Z M78 24 L100 12 L104 30 Z" fill="#FFFFFF" stroke="' + ink + '" stroke-width="2" stroke-linejoin="round"/>' +
+        '<circle cx="78" cy="24" r="5" fill="#FFE066" stroke="' + ink + '" stroke-width="1.8"/>';
+    } else if (headId === 'star-crown') {
+      headAcc =
+        '<path d="M62 24 L66 11 L74 19 L78 8 L82 19 L90 11 L94 24 Z" fill="#FFE066" stroke="' + ink + '" stroke-width="1.8" stroke-linejoin="round"/>' +
+        '<circle cx="78" cy="19" r="2.2" fill="#FF78B4"/>';
+    } else if (headId === 'sakura-clip') {
+      headAcc =
+        '<g transform="translate(99,36)">' +
+          '<circle cx="0" cy="-4" r="4.2" fill="#FFB8DC" stroke="' + ink + '" stroke-width="1.3"/>' +
+          '<circle cx="4" cy="1" r="4.2" fill="#FFB8DC" stroke="' + ink + '" stroke-width="1.3"/>' +
+          '<circle cx="-4" cy="1" r="4.2" fill="#FFB8DC" stroke="' + ink + '" stroke-width="1.3"/>' +
+          '<circle cx="0" cy="0" r="2.4" fill="#FFF08A"/>' +
+        '</g>';
+    } else if (headId === 'neon-headphones') {
+      headAcc =
+        '<path d="M40 58 C40 16, 116 16, 116 58" stroke="#38BDF8" stroke-width="4.5" fill="none" stroke-linecap="round"/>' +
+        '<rect x="34" y="54" width="10" height="20" rx="5" fill="#FF75B5" stroke="' + ink + '" stroke-width="1.8"/>' +
+        '<rect x="112" y="54" width="10" height="20" rx="5" fill="#FF75B5" stroke="' + ink + '" stroke-width="1.8"/>';
+    } else if (headId === 'bunny-band') {
+      headAcc =
+        '<ellipse cx="64" cy="12" rx="6.5" ry="15" transform="rotate(-12 64 12)" fill="#FFFFFF" stroke="' + ink + '" stroke-width="1.9"/>' +
+        '<ellipse cx="64" cy="13" rx="3" ry="9" transform="rotate(-12 64 13)" fill="#FFB8DC"/>' +
+        '<ellipse cx="92" cy="12" rx="6.5" ry="15" transform="rotate(12 92 12)" fill="#FFFFFF" stroke="' + ink + '" stroke-width="1.9"/>' +
+        '<ellipse cx="92" cy="13" rx="3" ry="9" transform="rotate(12 92 13)" fill="#FFB8DC"/>';
+    }
+
+    var faceEyes = '';
+    var mouth = '<path d="M74 78.5 Q76 81.2 78 79 Q80 81.2 82 78.5" stroke="#6E495C" stroke-width="1.9" stroke-linecap="round"/>';
+    if (expr === 'happy') {
+      faceEyes =
+        '<path d="M56 67 C60 60, 68 60, 71 67" stroke="' + ink + '" stroke-width="3.2" stroke-linecap="round"/>' +
+        '<path d="M85 67 C88 60, 96 60, 100 67" stroke="' + ink + '" stroke-width="3.2" stroke-linecap="round"/>';
+      mouth = '<path d="M73 77 Q78 84 83 77 Z" fill="#FF8FA3" stroke="#6E495C" stroke-width="1.7" stroke-linejoin="round"/>';
+    } else if (expr === 'wink') {
+      faceEyes =
+        '<path d="M55 62 C59 56.5, 67 56.5, 70.5 62" stroke="' + ink + '" stroke-width="3.2" stroke-linecap="round"/>' +
+        '<ellipse cx="63" cy="67.5" rx="6.5" ry="7.8" fill="url(#' + uid + 'E)"/>' +
+        '<ellipse cx="63" cy="66.2" rx="3.4" ry="4.4" fill="' + ch.eyeTop + '"/>' +
+        '<path d="M58.5 72 C61 75, 65 75, 67.5 72" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" opacity="0.88"/>' +
+        '<circle cx="60" cy="63.4" r="2.7" fill="#FFFFFF"/>' +
+        '<circle cx="66" cy="70.6" r="1.2" fill="#FFFFFF"/>' +
+        '<path d="M85 67.5 C88.5 61, 96.5 61, 100 67.5" stroke="' + ink + '" stroke-width="3.1" stroke-linecap="round"/>';
+    } else {
+      faceEyes =
+        '<path d="M55 62 C59 56.5, 67 56.5, 70.5 62" stroke="' + ink + '" stroke-width="3.2" stroke-linecap="round"/>' +
+        '<ellipse cx="63" cy="67.5" rx="6.4" ry="7.6" fill="url(#' + uid + 'E)"/>' +
+        '<ellipse cx="63" cy="66.2" rx="3.4" ry="4.3" fill="' + ch.eyeTop + '"/>' +
+        '<path d="M58.5 72 C61 74.8, 65 74.8, 67.5 72" stroke="#FFFFFF" stroke-width="1.9" stroke-linecap="round" opacity="0.85"/>' +
+        '<circle cx="60" cy="63.4" r="2.6" fill="#FFFFFF"/>' +
+        '<circle cx="66" cy="70.5" r="1.2" fill="#FFFFFF"/>' +
+        '<path d="M85.5 62 C89.5 56.5, 97.5 56.5, 101 62" stroke="' + ink + '" stroke-width="3.2" stroke-linecap="round"/>' +
+        '<ellipse cx="93" cy="67.5" rx="6.4" ry="7.6" fill="url(#' + uid + 'E)"/>' +
+        '<ellipse cx="93" cy="66.2" rx="3.4" ry="4.3" fill="' + ch.eyeTop + '"/>' +
+        '<path d="M88.5 72 C91 74.8, 95 74.8, 97.5 72" stroke="#FFFFFF" stroke-width="1.9" stroke-linecap="round" opacity="0.85"/>' +
+        '<circle cx="90" cy="63.4" r="2.6" fill="#FFFFFF"/>' +
+        '<circle cx="96" cy="70.5" r="1.2" fill="#FFFFFF"/>';
+    }
+
+    var propSvg = '';
+    if (propId === 'mic') {
+      propSvg =
+        '<g transform="translate(106,96) rotate(22)">' +
+          '<rect x="-2.5" y="0" width="5" height="17" rx="2.5" fill="#475569" stroke="' + ink + '" stroke-width="1.6"/>' +
+          '<circle cx="0" cy="-2" r="6.5" fill="#FF75B5" stroke="' + ink + '" stroke-width="1.7"/>' +
+          '<path d="M-5 -2 L5 -2" stroke="#FFFFFF" stroke-width="1.5"/>' +
+        '</g>';
+    } else if (propId === 'lightstick') {
+      propSvg =
+        '<g transform="translate(108,88) rotate(18)">' +
+          '<rect x="-3" y="14" width="6" height="14" rx="2" fill="#E2E8F0" stroke="' + ink + '" stroke-width="1.5"/>' +
+          '<rect x="-5" y="-12" width="10" height="27" rx="5" fill="#5EEAD4" stroke="' + ink + '" stroke-width="1.6"/>' +
+          '<circle cx="0" cy="-4" r="2.5" fill="#FFFFFF"/>' +
+        '</g>';
+    } else if (propId === 'prism') {
+      propSvg =
+        '<g transform="translate(110,96)">' +
+          '<polygon points="0,-12 11,8 -11,8" fill="#7DD3FC" stroke="' + ink + '" stroke-width="1.7" stroke-linejoin="round"/>' +
+          '<polygon points="0,-12 4,8 -4,8" fill="#FFFFFF" opacity="0.55"/>' +
+        '</g>';
+    } else if (propId === 'matcha') {
+      propSvg =
+        '<g transform="translate(108,96)">' +
+          '<path d="M-7 -6 L7 -6 L5 12 L-5 12 Z" fill="#86EFAC" stroke="' + ink + '" stroke-width="1.6" stroke-linejoin="round"/>' +
+          '<rect x="-8" y="-9" width="16" height="4" rx="2" fill="#FFFFFF" stroke="' + ink + '" stroke-width="1.4"/>' +
+          '<line x1="2" y1="-16" x2="0" y2="-8" stroke="#15803D" stroke-width="2.2" stroke-linecap="round"/>' +
+        '</g>';
+    } else if (propId === 'guitar') {
+      propSvg =
+        '<g transform="translate(102,102) rotate(-25)">' +
+          '<rect x="-2" y="-26" width="4" height="22" fill="#78350F" stroke="' + ink + '" stroke-width="1.4"/>' +
+          '<ellipse cx="0" cy="4" rx="11" ry="13" fill="#60A5FA" stroke="' + ink + '" stroke-width="1.7"/>' +
+          '<circle cx="0" cy="2" r="3.5" fill="#FFFFFF"/>' +
+        '</g>';
     }
 
     return (
-      '<svg viewBox="0 0 136 146" width="100%" height="100%" fill="none" xmlns="http://www.w3.org/2000/svg">' +
+      '<svg viewBox="0 0 156 156" width="100%" height="100%" fill="none" xmlns="http://www.w3.org/2000/svg">' +
         '<defs>' +
-          '<linearGradient id="' + uid + 'H" x1="20" y1="16" x2="114" y2="112" gradientUnits="userSpaceOnUse">' +
-            '<stop offset="0%" stop-color="' + p.hairTop + '"/>' +
-            '<stop offset="65%" stop-color="' + p.hairMid + '"/>' +
-            '<stop offset="100%" stop-color="' + p.hairTip + '"/>' +
+          '<linearGradient id="' + uid + 'H" x1="26" y1="18" x2="130" y2="126" gradientUnits="userSpaceOnUse">' +
+            '<stop offset="0%" stop-color="' + ch.hairTop + '"/>' +
+            '<stop offset="65%" stop-color="' + ch.hairMid + '"/>' +
+            '<stop offset="100%" stop-color="' + ch.hairTip + '"/>' +
           '</linearGradient>' +
           '<linearGradient id="' + uid + 'E" x1="0" y1="0" x2="0" y2="1">' +
-            '<stop offset="0%" stop-color="' + p.eyeTop + '"/>' +
-            '<stop offset="55%" stop-color="' + p.eyeMid + '"/>' +
-            '<stop offset="100%" stop-color="' + p.eyeBot + '"/>' +
+            '<stop offset="0%" stop-color="' + ch.eyeTop + '"/>' +
+            '<stop offset="55%" stop-color="' + ch.eyeMid + '"/>' +
+            '<stop offset="100%" stop-color="' + ch.eyeBot + '"/>' +
           '</linearGradient>' +
         '</defs>' +
-
-        '<g transform="rotate(' + p.tilt + ' 68 78)">' +
-          // 1. LỚP DIE-CUT STICKER TRẮNG BAO TRỌN DÁNG NHÂN VẬT
+        auraSvg +
+        '<g transform="rotate(' + tilt + ' 78 82)">' +
           '<g stroke="#FFFFFF" stroke-width="11" stroke-linejoin="round" stroke-linecap="round">' +
-            backHairSilhouette +
-            '<path d="M36 53 C35 23, 101 23, 100 53 C100 74, 86 86, 68 86 C50 86, 36 74, 36 53 Z"/>' +
-            '<path d="M48 84 L88 84 L95 116 L41 116 Z"/>' +
-            '<path d="M49 114 L46 132 C46 136, 55 136, 57 132 L59 115 Z"/>' +
-            '<path d="M77 115 L79 132 C81 136, 90 136, 90 132 L87 114 Z"/>' +
+            backSil +
+            '<path d="M46 58 C45 27, 111 27, 110 58 C110 80, 96 92, 78 92 C60 92, 46 80, 46 58 Z"/>' +
+            '<path d="M56 90 L100 90 L108 124 L48 124 Z"/>' +
+            '<rect x="59" y="122" width="11" height="20" rx="5"/>' +
+            '<rect x="86" y="122" width="11" height="20" rx="5"/>' +
           '</g>' +
-
-          // 2. TÓC SAU + DÂY NƠ
-          backHairDraw +
-          hairRibbons +
-
-          // 3. ĐÔI CHÂN NGỒI THÕNG QUA MÉP LỊCH
-          '<path d="M50 113 L47 129 C47 134, 56 134, 58 129 L60 114 Z" fill="' + p.sock + '" stroke="' + ink + '" stroke-width="2" stroke-linejoin="round"/>' +
-          '<path d="M47 125 C47 134, 56 134, 58 126 Z" fill="' + p.shoe + '" stroke="' + ink + '" stroke-width="1.8"/>' +
-          '<path d="M76 114 L78 129 C80 134, 89 134, 89 129 L86 113 Z" fill="' + p.sock + '" stroke="' + ink + '" stroke-width="2" stroke-linejoin="round"/>' +
-          '<path d="M78 126 C80 134, 89 134, 89 125 Z" fill="' + p.shoe + '" stroke="' + ink + '" stroke-width="1.8"/>' +
-
-          // 4. TRANG PHỤC ANIME CEL-SHADED + CỔ ÁO + NƠ
-          '<path d="M48 84 L88 84 L95 115 L41 115 Z" fill="' + p.dress + '" stroke="' + ink + '" stroke-width="2.1" stroke-linejoin="round"/>' +
-          '<path d="M43 105 L93 105 L95 115 L41 115 Z" fill="' + p.dressShade + '"/>' +
-          '<path d="M53 84 L68 99 L83 84 Z" fill="#FFFFFF" stroke="' + ink + '" stroke-width="1.8" stroke-linejoin="round"/>' +
-          '<path d="M68 95 L61 91 L61 100 Z M68 95 L75 91 L75 100 Z" fill="' + p.accent + '" stroke="' + ink + '" stroke-width="1.6" stroke-linejoin="round"/>' +
-          '<circle cx="68" cy="95.5" r="2.7" fill="' + p.accent2 + '" stroke="' + ink + '" stroke-width="1.4"/>' +
-
-          // Hai tay chống nhẹ lên mép cửa sổ
-          '<path d="M48 89 C40 95, 39 105, 45 109 C49 110, 52 105, 51 99" fill="#FFF3EA" stroke="' + ink + '" stroke-width="1.9" stroke-linecap="round"/>' +
-          '<path d="M88 89 C96 95, 97 105, 91 109 C87 110, 84 105, 85 99" fill="#FFF3EA" stroke="' + ink + '" stroke-width="1.9" stroke-linecap="round"/>' +
-
-          // 5. KHUÔN MẶT CHIBI MÁ PHÚNG PHÍNH + BÓNG CEL DƯỚI MÁI
-          '<path d="M38 54 C38 29, 98 29, 98 54 C98 74, 85 85.5, 68 85.5 C51 85.5, 38 74, 38 54 Z" fill="#FFF3EA" stroke="' + ink + '" stroke-width="2.1"/>' +
-          '<path d="M40 50 C49 58, 87 58, 96 50 C92 41, 44 41, 40 50 Z" fill="#F2C4BB" opacity="0.42"/>' +
-
-          // 6. MẮT, MÁ HỒNG & MIỆNG
-          eyesMarkup +
-          '<ellipse cx="45" cy="70" rx="5.5" ry="3.1" fill="#FFA4C8" opacity="0.62"/>' +
-          '<ellipse cx="91" cy="70" rx="5.5" ry="3.1" fill="#FFA4C8" opacity="0.62"/>' +
-          mouthMarkup +
-
-          // 7. TÓC MÁI NHIỀU LỚP + DẢI HIGHLIGHT ANIME
-          '<path d="M35 55 C33 24, 53 15, 68 16 C83 15, 103 24, 101 55 C98 64, 95 71, 93 76 C94 63, 93 53, 89 45 C86 53, 81 57, 77 60 C78 52, 75 45, 71 40 C69 50, 65 56, 60 60 C61 51, 59 44, 54 41 C52 49, 48 54, 44 57 C43 52, 43 48, 42 45 C40 55, 41 65, 43 76 C40 70, 36 63, 35 55 Z" fill="url(#' + uid + 'H)" stroke="' + ink + '" stroke-width="2.1" stroke-linejoin="round"/>' +
-          '<path d="M46 34 Q54 29 62 33 Q68 29 75 33 Q83 29 90 34" stroke="' + p.hl + '" stroke-width="3.2" stroke-linecap="round" opacity="0.86"/>' +
+          backDraw +
+          '<rect x="59" y="122" width="11" height="20" rx="5" fill="#FFFFFF" stroke="' + ink + '" stroke-width="2"/>' +
+          '<path d="M59 134 L70 134 L70 138 C70 142, 59 142, 59 138 Z" fill="' + out.acc + '" stroke="' + ink + '" stroke-width="1.8"/>' +
+          '<rect x="86" y="122" width="11" height="20" rx="5" fill="#FFFFFF" stroke="' + ink + '" stroke-width="2"/>' +
+          '<path d="M86 134 L97 134 L97 138 C97 142, 86 142, 86 138 Z" fill="' + out.acc + '" stroke="' + ink + '" stroke-width="1.8"/>' +
+          '<path d="M56 90 L100 90 L108 124 L48 124 Z" fill="' + out.body + '" stroke="' + ink + '" stroke-width="2.1" stroke-linejoin="round"/>' +
+          '<path d="M50 113 L106 113 L108 124 L48 124 Z" fill="' + out.shade + '"/>' +
+          '<path d="M62 90 L78 106 L94 90 Z" fill="#FFFFFF" stroke="' + ink + '" stroke-width="1.8" stroke-linejoin="round"/>' +
+          '<path d="M78 102 L70 97 L70 107 Z M78 102 L86 97 L86 107 Z" fill="' + out.acc + '" stroke="' + ink + '" stroke-width="1.6" stroke-linejoin="round"/>' +
+          '<circle cx="78" cy="102.5" r="2.9" fill="' + out.acc2 + '" stroke="' + ink + '" stroke-width="1.4"/>' +
+          '<path d="M56 95 C46 100, 44 110, 50 114 C54 115, 58 110, 57 104" fill="' + ch.skin + '" stroke="' + ink + '" stroke-width="1.9" stroke-linecap="round"/>' +
+          '<path d="M100 95 C109 98, 112 108, 106 113 C102 114, 99 109, 100 103" fill="' + ch.skin + '" stroke="' + ink + '" stroke-width="1.9" stroke-linecap="round"/>' +
+          '<path d="M47 60 C47 34, 109 34, 109 60 C109 80, 96 92, 78 92 C60 92, 47 80, 47 60 Z" fill="' + ch.skin + '" stroke="' + ink + '" stroke-width="2.1"/>' +
+          '<path d="M49 56 C59 64, 97 64, 107 56 C103 46, 53 46, 49 56 Z" fill="#F2C4BB" opacity="0.4"/>' +
+          faceEyes +
+          '<ellipse cx="55" cy="76" rx="5.6" ry="3.2" fill="#FFA4C8" opacity="0.62"/>' +
+          '<ellipse cx="101" cy="76" rx="5.6" ry="3.2" fill="#FFA4C8" opacity="0.62"/>' +
+          mouth +
+          '<path d="M44 61 C42 29, 62 20, 78 21 C94 20, 114 29, 112 61 C109 70, 106 78, 104 82 C105 69, 104 59, 100 50 C97 58, 92 63, 88 66 C89 58, 86 50, 81 45 C79 56, 75 62, 70 66 C71 57, 68 50, 63 46 C61 55, 57 60, 53 63 C52 58, 52 54, 51 50 C49 61, 50 71, 52 82 C49 76, 45 69, 44 61 Z" fill="url(#' + uid + 'H)" stroke="' + ink + '" stroke-width="2.1" stroke-linejoin="round"/>' +
+          '<path d="M55 39 Q64 34 72 38 Q78 34 86 38 Q94 34 101 39" stroke="' + ch.hl + '" stroke-width="3.2" stroke-linecap="round" opacity="0.86"/>' +
+          headAcc +
+          propSvg +
         '</g>' +
       '</svg>'
     );
@@ -490,13 +657,10 @@
       '<svg viewBox="0 0 100 100" width="100%" height="100%" fill="none" xmlns="http://www.w3.org/2000/svg">' +
         '<defs>' +
           '<linearGradient id="' + uid + 'H" x1="10" y1="8" x2="90" y2="85" gradientUnits="userSpaceOnUse">' +
-            '<stop offset="0%" stop-color="' + ic.hair + '"/>' +
-            '<stop offset="100%" stop-color="' + ic.tip + '"/>' +
+            '<stop offset="0%" stop-color="' + ic.hair + '"/><stop offset="100%" stop-color="' + ic.tip + '"/>' +
           '</linearGradient>' +
           '<linearGradient id="' + uid + 'E" x1="0" y1="0" x2="0" y2="1">' +
-            '<stop offset="0%" stop-color="#33416B"/>' +
-            '<stop offset="55%" stop-color="' + ic.eye + '"/>' +
-            '<stop offset="100%" stop-color="#E6FAFF"/>' +
+            '<stop offset="0%" stop-color="#33416B"/><stop offset="55%" stop-color="' + ic.eye + '"/><stop offset="100%" stop-color="#E6FAFF"/>' +
           '</linearGradient>' +
         '</defs>' +
         '<rect width="100" height="100" fill="' + ic.bg + '"/>' +
@@ -513,40 +677,77 @@
     );
   }
 
-  /* --------------------------------------------------------------------------
-     4. CSS TOÀN DIỆN (PHỦ SẠCH KỂ CẢ KHI BẬT PIXEL 100%, ZERO XUNG ĐỘT 4 MÙA)
-     -------------------------------------------------------------------------- */
+  function buildStampSvg(stObj) {
+    var ch = getChar(stObj.charId);
+    var ink = '#3D2F52';
+    var eyes = stObj.expr === 'happy'
+      ? '<path d="M26 52 C30 46, 36 46, 40 52 M60 52 C64 46, 70 46, 74 52" stroke="' + ink + '" stroke-width="3.2" stroke-linecap="round"/>'
+      : (stObj.expr === 'sweat'
+        ? '<circle cx="34" cy="52" r="4.5" fill="' + ink + '"/><circle cx="66" cy="52" r="4.5" fill="' + ink + '"/><path d="M80 34 C84 41, 84 46, 80 46 C76 46, 76 41, 80 34 Z" fill="#38BDF8"/>'
+        : '<circle cx="34" cy="52" r="5.5" fill="' + ink + '"/><circle cx="66" cy="52" r="5.5" fill="' + ink + '"/><circle cx="32" cy="50" r="2" fill="#FFFFFF"/><circle cx="64" cy="50" r="2" fill="#FFFFFF"/>');
+
+    return (
+      '<svg viewBox="0 0 100 100" width="100%" height="100%" fill="none">' +
+        '<circle cx="50" cy="50" r="46" fill="' + stObj.bg + '" stroke="' + stObj.ring + '" stroke-width="5"/>' +
+        '<circle cx="50" cy="56" r="30" fill="#FFF3EA" stroke="' + ink + '" stroke-width="2.5"/>' +
+        '<path d="M20 56 C19 26, 40 19, 50 20 C60 19, 81 26, 80 56 C74 44, 64 49, 56 42 C50 50, 40 43, 32 49 C26 45, 22 50, 20 56 Z" fill="' + ch.hairMid + '" stroke="' + ink + '" stroke-width="2.4" stroke-linejoin="round"/>' +
+        eyes +
+        '<ellipse cx="26" cy="60" rx="4.5" ry="2.5" fill="#FFA4C8" opacity="0.7"/>' +
+        '<ellipse cx="74" cy="60" rx="4.5" ry="2.5" fill="#FFA4C8" opacity="0.7"/>' +
+        '<path d="M46 64 Q50 68 54 64" stroke="#6E495C" stroke-width="2.2" stroke-linecap="round"/>' +
+      '</svg>'
+    );
+  }
+
+  /* ==========================================================================
+     6. CSS ZERO-LAG (KHÔNG BACKDROP-FILTER TRÊN CARD, ĐÈ SẠCH PIXEL FONT,
+        CON TRỎ PJSK, NÚT GLOSSY & GIAO DIỆN ĐỒNG BỘ HOÀN CHỈNH)
+     ========================================================================== */
+  var CURSOR_DEF =
+    "url(\"data:image/svg+xml;utf8," +
+    "<svg xmlns='http://www.w3.org/2000/svg' width='26' height='26' viewBox='0 0 26 26'>" +
+    "<polygon points='3,2 21,11 13,14 10,22' fill='%2356CCF2' stroke='%23FFFFFF' stroke-width='2.2' stroke-linejoin='round'/>" +
+    "<polygon points='3,2 21,11 13,14 10,22' fill='none' stroke='%233D2F52' stroke-width='1' stroke-linejoin='round'/>" +
+    "<path d='M19 16 L20.2 13.4 L21.4 16 L24 17.2 L21.4 18.4 L20.2 21 L19 18.4 L16.4 17.2 Z' fill='%23FF75B5'/>" +
+    "</svg>\") 3 2, auto";
+
+  var CURSOR_PTR =
+    "url(\"data:image/svg+xml;utf8," +
+    "<svg xmlns='http://www.w3.org/2000/svg' width='28' height='28' viewBox='0 0 28 28'>" +
+    "<path d='M12 2 L15 9 L22 12 L15 15 L12 22 L9 15 L2 12 L9 9 Z' fill='%23FF75B5' stroke='%23FFFFFF' stroke-width='2.2' stroke-linejoin='round'/>" +
+    "<circle cx='12' cy='12' r='2.8' fill='%23FFF08A'/>" +
+    "</svg>\") 12 12, pointer";
+
   function injectStyles() {
-    if (document.getElementById('inkdaySekaiV2Css')) return;
+    if (document.getElementById('inkdaySekaiV3Css')) return;
     var st = document.createElement('style');
-    st.id = 'inkdaySekaiV2Css';
+    st.id = 'inkdaySekaiV3Css';
     st.textContent = `
-      /* === THANH CHUYỂN 2 THẾ GIỚI TỰ RÚT GỌN TRONG .control-strip === */
+      /* === 1. THANH CHUYỂN 2 THẾ GIỚI TỰ RÚT GỌN TRONG .control-strip === */
       #sekaiDualBar {
         display: flex;
         align-items: center;
         justify-content: space-between;
         gap: 6px;
         width: 100%;
-        margin-bottom: 7px;
+        margin-bottom: 6px;
       }
-      .sekai-seg-group {
+      .sk-seg-group {
         display: inline-flex;
         align-items: center;
-        gap: 4px;
+        gap: 3px;
         padding: 3px;
         border-radius: 999px;
         border: 1.8px solid var(--ink, #221A26);
         background: var(--surface-soft, #FFF2F8);
       }
-      .sekai-seg-btn {
+      .sk-seg-btn {
         height: 25px;
         padding: 0 10px;
         border-radius: 999px;
         border: none;
         background: transparent;
         color: var(--ink, #221A26);
-        font-family: var(--font-hand, sans-serif);
         font-size: 11px;
         font-weight: 800;
         cursor: pointer;
@@ -554,41 +755,37 @@
         display: inline-flex;
         align-items: center;
         gap: 4px;
-        transition: background 0.16s ease, color 0.16s ease;
       }
-      .sekai-seg-btn.active-ink {
+      .sk-seg-btn.active-ink {
         background: var(--accent-3, #FEF08A);
         color: #221A26;
-        box-shadow: 0 1px 4px rgba(34, 26, 38, 0.18);
       }
-      .sekai-seg-btn.active-sekai {
+      .sk-seg-btn.active-sekai {
         background: linear-gradient(135deg, #FF75B5, #56CCF2);
         color: #FFFFFF;
-        box-shadow: 0 2px 8px rgba(86, 204, 242, 0.4);
       }
-      .sekai-collapse-btn {
+      .sk-collapse-btn {
         height: 26px;
-        padding: 0 8px;
+        padding: 0 9px;
         border-radius: 999px;
         border: 1.6px solid var(--ink, #221A26);
         background: var(--surface, #FFFFFF);
         color: var(--ink, #221A26);
-        font-family: var(--font-hand, sans-serif);
         font-size: 11px;
         font-weight: 800;
         cursor: pointer;
         white-space: nowrap;
       }
 
-      /* Ẩn hàng theme gốc khi bật SEKAI hoặc khi thu gọn */
-      html.sekai-active .sekai-orig-theme-row,
-      html.sekai-active .sekai-orig-theme-dot,
-      .sekai-themes-collapsed .sekai-orig-theme-row,
-      .sekai-themes-collapsed .sekai-orig-theme-dot {
+      /* Ẩn dải theme gốc khi bật SEKAI hoặc khi thu gọn */
+      html.sekai-active .sk-orig-theme-row,
+      html.sekai-active .sk-orig-theme-dot,
+      .sk-collapsed .sk-orig-theme-row,
+      .sk-collapsed .sk-orig-theme-dot {
         display: none !important;
       }
 
-      /* Dải chọn 5 Thế Giới SEKAI nằm thay đúng vị trí dải theme gốc */
+      /* Dải 5 Thế giới SEKAI gọn sạch (KHÔNG nhét nút phụ thừa lên đây!) */
       #sekaiWorldsStrip {
         display: none;
         flex-wrap: wrap;
@@ -596,47 +793,82 @@
         justify-content: center;
         gap: 5px;
         width: 100%;
-        margin-bottom: 7px;
+        margin-bottom: 6px;
       }
-      html.sekai-active #sekaiWorldsStrip {
-        display: flex;
-      }
-      html.sekai-active .sekai-themes-collapsed #sekaiWorldsStrip {
-        display: none !important;
-      }
-      .sekai-w-pill {
+      html.sekai-active #sekaiWorldsStrip { display: flex; }
+      html.sekai-active .sk-collapsed #sekaiWorldsStrip { display: none !important; }
+
+      .sk-pill {
         height: 26px;
-        padding: 0 9px;
+        padding: 0 10px;
         border-radius: 999px;
         border: 1.6px solid #7C6899;
-        background: rgba(255, 255, 255, 0.88);
-        color: #36284F;
-        font-family: var(--font-hand, sans-serif);
+        background: rgba(255, 255, 255, 0.94);
+        color: #35274D;
         font-size: 11px;
         font-weight: 800;
         cursor: pointer;
         white-space: nowrap;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 4px;
       }
-      .sekai-w-pill.active {
+      .sk-pill.active {
         background: linear-gradient(135deg, #FF75B5, #56CCF2);
         color: #FFFFFF;
         border-color: #FFFFFF;
-        box-shadow: 0 2px 8px rgba(255, 117, 181, 0.38);
+        box-shadow: 0 2px 8px rgba(255, 117, 181, 0.35);
       }
 
-      /* === NỀN ĐỘNG SEKAI 60FPS === */
-      #sekaiAmbientCanvas {
-        position: fixed;
-        inset: 0;
-        width: 100%;
-        height: 100%;
-        pointer-events: none;
+      /* === 2. CON TRỎ CHUỘT & LỚP CANVAS ZERO-LAG === */
+      html.sekai-active, html.sekai-active body { cursor: ` + CURSOR_DEF + ` !important; }
+      html.sekai-active a,
+      html.sekai-active button,
+      html.sekai-active [role="button"],
+      html.sekai-active .cal-cell,
+      html.sekai-active .sk-title-pill,
+      html.sekai-active .sk-cal-chibi,
+      html.sekai-active .sk-tile,
+      html.sekai-active .sk-ic-cell {
+        cursor: ` + CURSOR_PTR + ` !important;
+      }
+
+      #sekaiBgCanvas {
+        position: fixed; inset: 0;
+        width: 100%; height: 100%;
+        pointer-events: none !important;
         z-index: 0;
         display: none;
       }
-      html.sekai-active #sekaiAmbientCanvas { display: block; }
+      html.sekai-active #sekaiBgCanvas { display: block; }
 
-      /* TẠM ẨN SẠCH HỆ 4 MÙA KHI BẬT SEKAI -> 0 XUNG ĐỘT */
+      #sekaiFxCanvas {
+        position: fixed; inset: 0;
+        width: 100%; height: 100%;
+        pointer-events: none !important;
+        z-index: 10095;
+        display: none;
+      }
+      html.sekai-active #sekaiFxCanvas { display: block; }
+
+      #sekaiUntitledFlash {
+        position: fixed; inset: 0;
+        z-index: 10099;
+        pointer-events: none !important;
+        opacity: 0;
+        background: radial-gradient(circle at 50% 50%, #FFFFFF 0%, #D9F3FF 52%, #FFD6EC 100%);
+      }
+      #sekaiUntitledFlash.go {
+        animation: skUntitledFlash 0.52s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+      }
+      @keyframes skUntitledFlash {
+        0% { opacity: 0; }
+        28% { opacity: 0.88; }
+        100% { opacity: 0; }
+      }
+
+      /* Ẩn sạch 4 Mùa khi bật SEKAI -> 0 xung đột */
       html.sekai-active #sdSeasonsCanvas,
       html.sekai-active #sdCornerDock,
       html.sekai-active #sdCountdownPill,
@@ -648,21 +880,19 @@
         pointer-events: none !important;
       }
 
-      /* === PALETTE 5 SEKAI WORLDS (Ghi đè cả html.px-mode cho mượt mà) === */
+      /* === 3. BẢNG MÀU 5 THẾ GIỚI SEKAI & VÁ SẠCH FONT PIXEL 100% === */
       html.sekai-active,
       html.sekai-active.px-mode {
-        --sk-bg-1: #D6F0FF;
-        --sk-bg-2: #FFE1F1;
-        --sk-bg-3: #EAE3FF;
-        --sk-win: rgba(255, 255, 255, 0.86);
-        --sk-soft: rgba(255, 245, 252, 0.90);
+        --sk-bg-1: #D6F0FF; --sk-bg-2: #FFE1F1; --sk-bg-3: #EAE3FF;
+        --sk-win: rgba(255, 255, 255, 0.94);
+        --sk-soft: rgba(255, 245, 252, 0.96);
         --sk-bar: linear-gradient(90deg, #B7E6FF, #FFCEE7);
         --sk-line: #7A6799;
         --sk-ink: #35274D;
         --sk-muted: #766694;
         --sk-acc: #FF6DB0;
         --sk-acc2: #4AC7F5;
-        --sk-shadow: rgba(110, 84, 152, 0.22);
+        --sk-shadow: rgba(110, 84, 152, 0.18);
 
         --ink: var(--sk-ink) !important;
         --ink-muted: var(--sk-muted) !important;
@@ -680,10 +910,10 @@
       }
       html.sekai-active[data-sekai-world="empty"] {
         --sk-bg-1: #161B30; --sk-bg-2: #212542; --sk-bg-3: #2B2246;
-        --sk-win: rgba(29, 34, 62, 0.88); --sk-soft: rgba(40, 47, 82, 0.90);
+        --sk-win: rgba(29, 34, 62, 0.94); --sk-soft: rgba(40, 47, 82, 0.96);
         --sk-bar: linear-gradient(90deg, #303A66, #4A376E);
         --sk-line: #7DD3FC; --sk-ink: #F1F5F9; --sk-muted: #A4B5D0;
-        --sk-acc: #38BDF8; --sk-acc2: #C084FC; --sk-shadow: rgba(0, 0, 0, 0.45);
+        --sk-acc: #38BDF8; --sk-acc2: #C084FC; --sk-shadow: rgba(0, 0, 0, 0.36);
       }
       html.sekai-active[data-sekai-world="wonderland"] {
         --sk-bg-1: #FEF3A6; --sk-bg-2: #FFD0E6; --sk-bg-3: #C4ECFF;
@@ -692,28 +922,32 @@
       }
       html.sekai-active[data-sekai-world="street"] {
         --sk-bg-1: #10182E; --sk-bg-2: #201A47; --sk-bg-3: #132E47;
-        --sk-win: rgba(23, 29, 55, 0.88); --sk-soft: rgba(34, 42, 74, 0.90);
+        --sk-win: rgba(23, 29, 55, 0.94); --sk-soft: rgba(34, 42, 74, 0.96);
         --sk-bar: linear-gradient(90deg, #0EA5E9, #EC4899);
         --sk-line: #38BDF8; --sk-ink: #F8FAFC; --sk-muted: #9CB0CE;
-        --sk-acc: #22D3EE; --sk-acc2: #F472B6; --sk-shadow: rgba(0, 0, 0, 0.48);
+        --sk-acc: #22D3EE; --sk-acc2: #F472B6; --sk-shadow: rgba(0, 0, 0, 0.4);
       }
 
+      /* Font bo tròn mượt toàn bộ app khi bật SEKAI (ngay cả khi đang bật Pixel 100%) */
+      html.sekai-active body,
+      html.sekai-active.px-mode body,
+      html.sekai-active.px-mode .app-shell,
+      html.sekai-active.px-mode .app-shell *,
+      html.sekai-active.px-mode #sekaiHubModal,
+      html.sekai-active.px-mode #sekaiHubModal *,
+      html.sekai-active.px-mode #inkdayUtilityTray,
+      html.sekai-active.px-mode #inkdayUtilityTray * {
+        font-family: "Quicksand", "Nunito", ui-rounded, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif !important;
+        letter-spacing: 0.1px !important;
+      }
       html.sekai-active body,
       html.sekai-active.px-mode body {
         background: linear-gradient(150deg, var(--sk-bg-1), var(--sk-bg-2) 52%, var(--sk-bg-3)) fixed !important;
         background-image: linear-gradient(150deg, var(--sk-bg-1), var(--sk-bg-2) 52%, var(--sk-bg-3)) !important;
-        font-family: "Quicksand", "Nunito", ui-rounded, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif !important;
-      }
-      html.sekai-active.px-mode .app-shell,
-      html.sekai-active.px-mode .sketch-btn,
-      html.sekai-active.px-mode .cal-cell,
-      html.sekai-active.px-mode .task-card {
-        font-family: "Quicksand", "Nunito", ui-rounded, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif !important;
-        letter-spacing: normal !important;
       }
       html.sekai-active .app-shell { position: relative; z-index: 2; }
 
-      /* Đồng bộ mọi thẻ sang Soft Pastel Glass (vượt specificity của pixel.js) */
+      /* Card Pastel mượt — KHÔNG dùng backdrop-filter trên 10 card để 0% lag GPU! */
       html.sekai-active .sketch-card,
       html.sekai-active.px-mode .sketch-card,
       html.sekai-active .mascot-card,
@@ -735,16 +969,20 @@
         border: 2px solid var(--sk-line) !important;
         border-radius: 20px !important;
         background: var(--sk-win) !important;
-        backdrop-filter: blur(10px) !important;
-        -webkit-backdrop-filter: blur(10px) !important;
-        box-shadow: 0 6px 18px var(--sk-shadow), 2.5px 2.5px 0 rgba(122, 103, 153, 0.22) !important;
+        box-shadow: 0 5px 16px var(--sk-shadow) !important;
       }
 
       html.sekai-active .sketch-btn,
       html.sekai-active.px-mode .sketch-btn {
         border: 1.8px solid var(--sk-line) !important;
         border-radius: 14px !important;
-        box-shadow: 0 3px 8px var(--sk-shadow) !important;
+        box-shadow: 0 2px 7px var(--sk-shadow) !important;
+        transition: transform 0.14s ease !important;
+      }
+      html.sekai-active .sketch-btn:active,
+      html.sekai-active .sk-pill:active,
+      html.sekai-active .tidy-adopted-btn:active {
+        transform: scale(0.95) !important;
       }
       html.sekai-active .sketch-btn.primary,
       html.sekai-active.px-mode .sketch-btn.primary {
@@ -752,10 +990,10 @@
         color: #FFFFFF !important;
         border-color: rgba(255, 255, 255, 0.85) !important;
       }
-
       html.sekai-active .cal-cell,
       html.sekai-active.px-mode .cal-cell {
         border-radius: 11px !important;
+        position: relative;
       }
       html.sekai-active .cal-cell.selected,
       html.sekai-active .cal-cell.today {
@@ -763,90 +1001,95 @@
         box-shadow: 0 0 0 2px rgba(255, 109, 176, 0.3) !important;
       }
 
-      /* === PJSK TITLE BADGES + LIVE SCORE GAUGE TRONG .mascot-card === */
-      #sekaiMascotHud {
+      /* === 4. LINH VẬT CHÍNH COLORFUL STAGE TRONG .mascot-card === */
+      html.sekai-active .mascot-card > :not(#skMainMascot):not(#skMascotHud) {
+        display: none !important;
+      }
+      #skMainMascot {
+        display: none;
+        align-items: center;
+        gap: 10px;
+      }
+      html.sekai-active #skMainMascot { display: flex; }
+
+      .sk-hero-fig {
+        width: 100px; height: 100px;
+        flex-shrink: 0;
+        cursor: pointer;
+        animation: skBob 3.2s ease-in-out infinite;
+        filter: drop-shadow(0 4px 8px rgba(80, 60, 120, 0.24));
+      }
+      .sk-hero-fig.hop { animation: skHop 0.4s cubic-bezier(0.34, 1.56, 0.64, 1); }
+      .sk-hero-fig img { width: 100%; height: 100%; object-fit: contain; display: block; }
+      @keyframes skBob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
+      @keyframes skHop { 0% { transform: translateY(0) scale(1); } 45% { transform: translateY(-12px) scale(1.07); } 100% { transform: translateY(0) scale(1); } }
+
+      .sk-hero-info { flex: 1 1 auto; min-width: 0; }
+      .sk-unit-tag {
+        display: inline-block;
+        padding: 2px 8px;
+        border-radius: 999px;
+        font-size: 9.5px; font-weight: 900;
+        color: #FFFFFF;
+        margin-bottom: 3px;
+      }
+      .sk-name-row { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+      .sk-char-name { font-size: 15px; font-weight: 900; color: var(--sk-ink); }
+      .sk-kizuna-tag {
+        font-size: 10px; font-weight: 800;
+        padding: 2px 7px; border-radius: 999px;
+        background: linear-gradient(90deg, #FFE4F1, #E0F5FF);
+        color: #35274D; border: 1.4px solid #7A6799;
+        white-space: nowrap;
+      }
+      .sk-area-box {
+        margin-top: 5px;
+        padding: 6px 9px;
+        border-radius: 12px;
+        border: 1.5px solid rgba(122, 103, 153, 0.38);
+        background: rgba(255, 255, 255, 0.72);
+        color: #35274D;
+        font-size: 11.5px; font-weight: 700; line-height: 1.35;
+        cursor: pointer;
+      }
+      html.sekai-active[data-sekai-world="empty"] .sk-area-box,
+      html.sekai-active[data-sekai-world="street"] .sk-area-box {
+        background: rgba(255, 255, 255, 0.10);
+        color: #F1F5F9;
+      }
+      .sk-hero-btns { display: flex; gap: 5px; flex-wrap: wrap; margin-top: 6px; }
+
+      /* HUD Title + Live Score */
+      #skMascotHud {
         display: none;
         margin-top: 9px;
         padding-top: 8px;
-        border-top: 1.6px dashed rgba(122, 103, 153, 0.35);
+        border-top: 1.5px dashed rgba(122, 103, 153, 0.35);
       }
-      html.sekai-active #sekaiMascotHud { display: block; }
-      .sk-hud-titles {
-        display: grid;
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-        gap: 6px;
-        margin-bottom: 7px;
-      }
+      html.sekai-active #skMascotHud { display: block; }
+      .sk-titles-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin-bottom: 7px; }
       .sk-title-pill {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 4px;
-        padding: 4px 8px;
-        border-radius: 999px;
-        border: 1.6px solid var(--sk-line);
+        display: flex; align-items: center; justify-content: space-between; gap: 4px;
+        padding: 4px 8px; border-radius: 999px;
+        border: 1.5px solid var(--sk-line);
         background: linear-gradient(90deg, #FFFDF7, #FFE9F5);
-        color: #35274D;
-        font-family: var(--font-hand, sans-serif);
-        font-size: 10.5px;
-        font-weight: 800;
-        cursor: pointer;
-        overflow: hidden;
+        color: #35274D; font-size: 10.5px; font-weight: 800; overflow: hidden;
       }
-      .sk-title-pill.r4 {
-        background: linear-gradient(90deg, #FEF08A, #FBCFE8, #BAE6FD);
-      }
-      .sk-title-pill span.txt {
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
-      }
-      .sk-live-bar-row {
-        display: flex;
-        align-items: center;
-        gap: 8px;
-      }
-      .sk-rank-badge {
-        min-width: 28px;
-        height: 22px;
-        padding: 0 6px;
-        border-radius: 8px;
+      .sk-title-pill.r4 { background: linear-gradient(90deg, #FEF08A, #FBCFE8, #BAE6FD); }
+      .sk-title-pill span.txt { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .sk-gauge-row { display: flex; align-items: center; gap: 7px; }
+      .sk-rank-chip {
+        min-width: 26px; height: 22px; padding: 0 6px; border-radius: 8px;
         background: linear-gradient(135deg, #FF75B5, #56CCF2);
-        color: #FFFFFF;
-        font-family: var(--font-hand, sans-serif);
-        font-size: 11.5px;
-        font-weight: 900;
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        flex-shrink: 0;
+        color: #FFFFFF; font-size: 11.5px; font-weight: 900;
+        display: inline-flex; align-items: center; justify-content: center;
       }
-      .sk-rank-badge.rank-s {
-        background: linear-gradient(135deg, #FACC15, #FF5DA2, #38BDF8);
-      }
-      .sk-gauge-track {
-        flex: 1 1 auto;
-        height: 10px;
-        border-radius: 999px;
-        background: rgba(122, 103, 153, 0.18);
-        border: 1.4px solid var(--sk-line);
-        overflow: hidden;
-      }
-      .sk-gauge-fill {
-        height: 100%;
-        border-radius: 999px;
-        background: linear-gradient(90deg, #56CCF2, #FF75B5, #FACC15);
-        transition: width 0.35s ease;
-      }
-      .sk-gauge-lbl {
-        font-family: var(--font-hand, sans-serif);
-        font-size: 10.5px;
-        font-weight: 800;
-        color: var(--sk-ink);
-        white-space: nowrap;
-      }
+      .sk-rank-chip.rank-s { background: linear-gradient(135deg, #FACC15, #FF5DA2, #38BDF8); }
+      .sk-gauge-bar { flex: 1 1 auto; height: 9px; border-radius: 999px; background: rgba(122, 103, 153, 0.2); overflow: hidden; border: 1.3px solid var(--sk-line); }
+      .sk-gauge-fill { height: 100%; border-radius: 999px; background: linear-gradient(90deg, #56CCF2, #FF75B5, #FACC15); transition: width 0.3s ease; }
+      .sk-gauge-txt { font-size: 10.5px; font-weight: 800; color: var(--sk-ink); white-space: nowrap; }
 
-      /* === CỬA SỔ RETRO "_ □ ×" + 2 BÉ CHIBI NGỒI GÓC LỊCH (.calendar-card) === */
+      /* === 5. 2 BÉ CHIBI NGỒI GÓC LỊCH + CỬA SỔ RETRO "_ □ ×" === */
       html.sekai-active .calendar-card,
       html.sekai-active.px-mode .calendar-card {
         position: relative !important;
@@ -854,1572 +1097,1721 @@
         margin-top: 52px !important;
         padding-top: 44px !important;
       }
-      #sekaiCalWinBar {
+      #skCalBar {
         display: none;
-        position: absolute;
-        top: 0; left: 0; right: 0;
-        height: 32px;
+        position: absolute; top: 0; left: 0; right: 0; height: 32px;
         padding: 0 9px 0 132px;
         border-radius: 18px 18px 0 0;
         background: var(--sk-bar);
         border-bottom: 1.8px solid var(--sk-line);
-        align-items: center;
-        justify-content: space-between;
+        align-items: center; justify-content: space-between;
         z-index: 4;
       }
-      html.sekai-active #sekaiCalWinBar { display: flex; }
-      .sekai-cal-win-tag {
-        font-family: var(--font-hand, sans-serif);
-        font-size: 10px;
-        font-weight: 800;
-        letter-spacing: 0.5px;
-        color: var(--sk-ink);
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
-      }
-      .sekai-win-btns {
-        display: inline-flex;
-        align-items: center;
-        gap: 4px;
-        flex-shrink: 0;
-      }
-      .sekai-win-btn {
-        width: 21px; height: 21px;
-        border-radius: 6px;
+      html.sekai-active #skCalBar { display: flex; }
+      .sk-cal-tag { font-size: 10px; font-weight: 800; color: var(--sk-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .sk-win-ctrls { display: inline-flex; align-items: center; gap: 4px; flex-shrink: 0; }
+      .sk-win-btn {
+        width: 22px; height: 22px; border-radius: 6px;
         border: 1.5px solid var(--sk-line);
-        background: rgba(255, 255, 255, 0.88);
-        color: #35274D;
-        font-size: 11px;
-        font-weight: 900;
-        line-height: 1;
-        cursor: pointer;
-        padding: 0;
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
+        background: rgba(255, 255, 255, 0.92); color: #35274D;
+        font-size: 11px; font-weight: 900; line-height: 1;
+        cursor: pointer; padding: 0;
+        display: inline-flex; align-items: center; justify-content: center;
       }
 
-      #sekaiCalChibis {
+      #skCalChibis {
         display: none;
-        position: absolute;
-        top: -58px;
-        left: 8px;
-        z-index: 6;
+        position: absolute; top: -56px; left: 8px; z-index: 6;
         align-items: flex-end;
         pointer-events: none;
       }
-      html.sekai-active #sekaiCalChibis { display: flex; }
-      .sekai-corner-chibi {
-        width: 76px;
-        height: 82px;
-        cursor: pointer;
-        pointer-events: auto;
-        filter: drop-shadow(0 4px 8px rgba(90, 68, 130, 0.26));
-        animation: sekaiChibiBob 3.4s ease-in-out infinite;
-        transition: transform 0.16s cubic-bezier(0.34, 1.56, 0.64, 1);
+      html.sekai-active #skCalChibis { display: flex; }
+      .sk-cal-chibi {
+        width: 74px; height: 78px;
+        cursor: pointer; pointer-events: auto;
+        filter: drop-shadow(0 4px 7px rgba(80, 60, 120, 0.25));
+        animation: skBob 3.4s ease-in-out infinite;
         user-select: none;
       }
-      .sekai-corner-chibi:nth-child(2) {
-        width: 70px;
-        height: 76px;
-        margin-left: -12px;
-        animation-delay: -1.6s;
-      }
-      .sekai-corner-chibi:active { transform: scale(0.9) translateY(-4px); }
-      .sekai-corner-chibi.hop { animation: sekaiChibiHop 0.44s cubic-bezier(0.34, 1.56, 0.64, 1); }
-      @keyframes sekaiChibiBob {
-        0%, 100% { transform: translateY(0) rotate(-0.8deg); }
-        50% { transform: translateY(-3.5px) rotate(1.1deg); }
-      }
-      @keyframes sekaiChibiHop {
-        0% { transform: translateY(0) scale(1); }
-        45% { transform: translateY(-14px) scale(1.07); }
-        100% { transform: translateY(0) scale(1); }
-      }
-      .sekai-corner-chibi img {
-        width: 100%; height: 100%;
-        object-fit: contain;
-        display: block;
-        filter: drop-shadow(0 0 2px #FFFFFF) drop-shadow(0 0 2px #FFFFFF) drop-shadow(0 4px 6px rgba(70, 50, 110, 0.25));
-      }
+      .sk-cal-chibi:nth-child(2) { width: 68px; height: 72px; margin-left: -12px; animation-delay: -1.6s; }
+      .sk-cal-chibi.hop { animation: skHop 0.42s cubic-bezier(0.34, 1.56, 0.64, 1); }
+      .sk-cal-chibi img { width: 100%; height: 100%; object-fit: contain; display: block; filter: drop-shadow(0 0 2px #FFFFFF) drop-shadow(0 0 2px #FFFFFF); }
 
-      #sekaiCalSpeech {
+      #skCalSpeech {
         display: none;
-        position: absolute;
-        top: -50px;
-        left: 146px;
-        right: 8px;
-        z-index: 7;
-        padding: 5px 10px;
-        border-radius: 14px 14px 14px 4px;
+        position: absolute; top: -50px; left: 142px; right: 8px; z-index: 7;
+        padding: 5px 10px; border-radius: 14px 14px 14px 4px;
         border: 1.8px solid var(--sk-line);
-        background: rgba(255, 255, 255, 0.95);
-        color: #35274D;
-        font-family: var(--font-hand, sans-serif);
-        font-size: 11px;
-        font-weight: 700;
-        line-height: 1.3;
-        box-shadow: 0 4px 12px rgba(100, 76, 140, 0.2);
-        cursor: pointer;
+        background: rgba(255, 255, 255, 0.96); color: #35274D;
+        font-size: 11px; font-weight: 700; line-height: 1.3;
+        box-shadow: 0 4px 12px rgba(90, 68, 130, 0.18);
       }
-      html.sekai-active #sekaiCalSpeech.show {
-        display: block;
-        animation: sekaiPopUp 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
-      }
-      @keyframes sekaiPopUp {
-        0% { opacity: 0; transform: translateY(5px) scale(0.94); }
-        100% { opacity: 1; transform: translateY(0) scale(1); }
-      }
+      html.sekai-active #skCalSpeech.show { display: block; }
 
       @media (max-width: 420px) {
-        .sekai-corner-chibi { width: 66px; height: 72px; }
-        .sekai-corner-chibi:nth-child(2) { width: 60px; height: 66px; margin-left: -10px; }
-        #sekaiCalChibis { top: -50px; left: 4px; }
-        #sekaiCalWinBar { padding-left: 114px; }
-        #sekaiCalSpeech { left: 122px; font-size: 10.5px; }
-        html.sekai-active .calendar-card,
-        html.sekai-active.px-mode .calendar-card { margin-top: 44px !important; }
+        .sk-cal-chibi { width: 64px; height: 68px; }
+        .sk-cal-chibi:nth-child(2) { width: 58px; height: 62px; margin-left: -10px; }
+        #skCalChibis { top: -48px; left: 4px; }
+        #skCalBar { padding-left: 114px; }
+        #skCalSpeech { left: 120px; font-size: 10.5px; }
       }
 
-      /* Nút "Vào trận" hóa thân thành "🎤 Stage" */
-      html.sekai-active .sekai-stage-morphed {
+      /* === 6. KHAY TIỆN ÍCH & STAMP TRÊN LỊCH === */
+      .sk-tray-only { display: none !important; }
+      html.sekai-active #inkdayUtilityTray .sk-tray-only {
+        display: inline-flex !important;
+        background: linear-gradient(135deg, #E0F5FF, #FFE4F2) !important;
+        color: #35274D !important;
+        border: 1.8px solid #7A6799 !important;
+        border-radius: 14px !important;
+      }
+      html.sekai-active #inkdayUtilityTray .sk-tray-only.sk-hot,
+      html.sekai-active .sk-stage-morphed {
         background: linear-gradient(135deg, #FF75B5, #56CCF2) !important;
         color: #FFFFFF !important;
         border-color: #FFFFFF !important;
-        box-shadow: 0 3px 10px rgba(255, 117, 181, 0.42) !important;
       }
 
-      /* === CHỮ JUDGMENT BAY LÊN KHI TICK VIỆC (PERFECT! / FULL COMBO!) === */
-      .sekai-judge-pop {
-        position: fixed;
-        z-index: 10090;
-        pointer-events: none;
-        font-family: var(--font-hand, sans-serif);
-        font-weight: 900;
-        font-size: 18px;
-        letter-spacing: 0.8px;
-        background: linear-gradient(90deg, #FF5DA2, #FACC15, #38BDF8);
-        -webkit-background-clip: text;
-        background-clip: text;
-        color: transparent;
-        filter: drop-shadow(0 0 2px #FFFFFF) drop-shadow(0 2px 4px rgba(53, 39, 77, 0.35));
-        animation: sekaiJudgeFly 1.05s cubic-bezier(0.22, 1, 0.36, 1) forwards;
-        white-space: nowrap;
-      }
-      @keyframes sekaiJudgeFly {
-        0% { opacity: 0; transform: translate(-50%, 6px) scale(0.75); }
-        20% { opacity: 1; transform: translate(-50%, -14px) scale(1.16); }
-        100% { opacity: 0; transform: translate(-50%, -56px) scale(0.98); }
-      }
-
-      /* === MODAL "🎤 COLORFUL STAGE" 4 TAB === */
-      #sekaiStageModal, #sekaiStageModal * { box-sizing: border-box; }
-      #sekaiStageModal {
-        position: fixed;
-        inset: 0;
-        z-index: 10065;
-        background: rgba(20, 16, 38, 0.58);
-        backdrop-filter: blur(5px);
-        -webkit-backdrop-filter: blur(5px);
+      .sk-cal-stamp {
         display: none;
-        align-items: center;
-        justify-content: center;
-        padding: 10px;
+        position: absolute; top: 2px; right: 2px;
+        width: 21px; height: 21px; z-index: 3;
+        pointer-events: none;
       }
-      #sekaiStageModal.open { display: flex; }
-      .sk-stage-win {
-        width: 100%;
-        max-width: min(560px, calc(100vw - 18px));
-        max-height: 88vh;
-        max-height: 88dvh;
-        display: flex;
-        flex-direction: column;
-        border-radius: 22px;
-        border: 2.4px solid #7A6799;
-        background: rgba(255, 255, 255, 0.96);
-        color: #35274D;
-        overflow: hidden;
-        box-shadow: 0 14px 36px rgba(32, 22, 60, 0.34);
-        font-family: var(--font-body, system-ui, sans-serif);
+      html.sekai-active .sk-cal-stamp { display: block; }
+
+      #skStampPaintBar {
+        position: fixed; top: calc(54px + env(safe-area-inset-top)); left: 50%;
+        transform: translateX(-50%); z-index: 10075;
+        display: none; align-items: center; gap: 6px; flex-wrap: wrap; justify-content: center;
+        max-width: calc(100vw - 18px); padding: 6px 12px; border-radius: 999px;
+        border: 2px solid #7A6799; background: rgba(255, 255, 255, 0.98); color: #35274D;
+        box-shadow: 0 6px 18px rgba(53, 39, 77, 0.24); font-size: 11.5px; font-weight: 800;
       }
-      .sk-stage-bar {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 8px;
-        padding: 10px 13px;
-        background: linear-gradient(90deg, #B7E6FF, #FFCEE7);
-        border-bottom: 2px solid #7A6799;
-        font-family: var(--font-hand, sans-serif);
-        font-size: 15px;
-        font-weight: 800;
-        flex-shrink: 0;
-      }
-      .sk-stage-tabs {
-        display: flex;
-        gap: 5px;
-        padding: 7px 10px;
-        overflow-x: auto;
-        -webkit-overflow-scrolling: touch;
-        background: #FFF6FB;
-        border-bottom: 1.8px solid rgba(122, 103, 153, 0.3);
-        flex-shrink: 0;
-      }
-      .sk-stage-tab {
-        flex: 0 0 auto;
-        padding: 5px 10px;
-        border-radius: 999px;
-        border: 1.6px solid #7A6799;
-        background: #FFFFFF;
-        color: #35274D;
-        font-family: var(--font-hand, sans-serif);
-        font-size: 11.5px;
-        font-weight: 800;
-        cursor: pointer;
+      #skStampPaintBar.open { display: inline-flex; }
+
+      .sk-judge-pop {
+        position: fixed; z-index: 10090; pointer-events: none;
+        font-weight: 900; font-size: 18px; letter-spacing: 0.7px;
+        background: linear-gradient(90deg, #FF5DA2, #FACC15, #38BDF8);
+        -webkit-background-clip: text; background-clip: text; color: transparent;
+        filter: drop-shadow(0 0 2px #FFFFFF) drop-shadow(0 2px 4px rgba(53, 39, 77, 0.35));
+        animation: skJudgeFly 1s cubic-bezier(0.22, 1, 0.36, 1) forwards;
         white-space: nowrap;
       }
-      .sk-stage-tab.active {
-        background: linear-gradient(135deg, #FF75B5, #56CCF2);
-        color: #FFFFFF;
-        border-color: #FFFFFF;
+      @keyframes skJudgeFly {
+        0% { opacity: 0; transform: translate(-50%, 6px) scale(0.75); }
+        22% { opacity: 1; transform: translate(-50%, -14px) scale(1.15); }
+        100% { opacity: 0; transform: translate(-50%, -54px) scale(0.98); }
       }
-      .sk-stage-body {
-        padding: 12px;
-        overflow-y: auto;
-        -webkit-overflow-scrolling: touch;
-        flex: 1 1 auto;
-      }
-      .sk-track-row {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 8px;
-        padding: 9px 10px;
-        border-radius: 14px;
-        border: 1.8px solid #C4B5DC;
-        background: #FFFDF9;
-        margin-bottom: 7px;
-      }
-      .sk-track-row.done { opacity: 0.65; background: #F5F3FF; }
-      .sk-diff-tag {
-        font-size: 9.5px;
-        font-weight: 900;
-        padding: 2px 6px;
-        border-radius: 6px;
-        color: #FFFFFF;
-        margin-right: 5px;
-      }
-      .sk-diff-easy { background: #10B981; }
-      .sk-diff-hard { background: #F59E0B; }
-      .sk-diff-boss { background: #EC2B7A; }
 
-      .sk-icon-grid {
-        display: grid;
-        grid-template-columns: repeat(5, minmax(0, 1fr));
-        gap: 6px;
-        margin: 8px 0 10px;
+      /* === 7. MODAL HỢP NHẤT COLORFUL STAGE HUB (6 TAB — 1 CỬA SỔ DUY NHẤT) === */
+      #sekaiHubModal, #sekaiHubModal * { box-sizing: border-box; }
+      #sekaiHubModal {
+        position: fixed; inset: 0; z-index: 10070;
+        background: rgba(20, 16, 40, 0.56);
+        display: none; align-items: center; justify-content: center; padding: 10px;
       }
-      .sk-icon-cell {
-        position: relative;
-        aspect-ratio: 1 / 1;
-        border-radius: 10px;
-        border: 1.8px solid #7A6799;
-        overflow: hidden;
-        cursor: pointer;
-        background: #FFFFFF;
+      #sekaiHubModal.open { display: flex; }
+      .sk-hub-win {
+        width: 100%; max-width: min(580px, calc(100vw - 18px));
+        max-height: 88vh; max-height: 88dvh;
+        display: flex; flex-direction: column;
+        border-radius: 22px; border: 2.4px solid #7A6799;
+        background: #FFFFFF; color: #35274D; overflow: hidden;
+        box-shadow: 0 14px 36px rgba(32, 22, 60, 0.36);
       }
-      .sk-icon-cell.holo {
-        border-color: #FF5DA2;
-        box-shadow: 0 0 8px rgba(255, 93, 162, 0.45);
+      .sk-hub-bar {
+        display: flex; align-items: center; justify-content: space-between;
+        padding: 10px 13px; background: linear-gradient(90deg, #B7E6FF, #FFCEE7);
+        border-bottom: 2px solid #7A6799; font-size: 14.5px; font-weight: 900; flex-shrink: 0;
       }
-      .sk-icon-cell img, .sk-icon-cell svg { width: 100%; height: 100%; display: block; object-fit: cover; }
-      .sk-icon-tag {
-        position: absolute;
-        left: 0; right: 0; bottom: 0;
-        background: rgba(255, 255, 255, 0.88);
-        color: #35274D;
-        font-size: 6.8px;
-        font-weight: 800;
-        text-align: center;
-        padding: 1px 0;
+      .sk-hub-tabs {
+        display: flex; gap: 5px; padding: 7px 10px;
+        overflow-x: auto; -webkit-overflow-scrolling: touch;
+        background: #FFF6FB; border-bottom: 1.6px solid rgba(122, 103, 153, 0.3); flex-shrink: 0;
       }
-      .sk-crystal-btn {
-        width: 112px; height: 112px;
-        margin: 6px auto 10px;
-        display: flex; align-items: center; justify-content: center;
-        cursor: pointer;
+      .sk-hub-body { padding: 12px; overflow-y: auto; -webkit-overflow-scrolling: touch; flex: 1 1 auto; }
+      .sk-card { padding: 10px; border-radius: 16px; border: 1.6px solid #D8C9EE; background: #FFF9FC; margin-bottom: 10px; }
+      .sk-grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; }
+      .sk-grid-4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 7px; }
+      .sk-grid-5 { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
+      .sk-tile {
+        padding: 7px 5px; border-radius: 12px; border: 1.8px solid #C4B5DC;
+        background: #FFFFFF; text-align: center; font-size: 11px; font-weight: 800; color: #35274D;
       }
-      .sk-crystal-btn.spin { animation: skCrystalSpin 0.8s cubic-bezier(0.34, 1.56, 0.64, 1); }
-      @keyframes skCrystalSpin {
-        0% { transform: scale(1) rotate(0deg); }
-        45% { transform: scale(0.76) rotate(-25deg); }
-        82% { transform: scale(1.25) rotate(375deg); }
-        100% { transform: scale(1) rotate(360deg); }
-      }
-      .sk-live-arena {
-        position: relative;
-        height: 190px;
-        border-radius: 16px;
-        border: 2px solid #7A6799;
-        background: radial-gradient(circle at 50% 15%, rgba(86, 204, 242, 0.35), #151A30 78%);
-        overflow: hidden;
-        touch-action: none;
-        margin-bottom: 9px;
-      }
-      #sekaiFileInput { display: none; }
+      .sk-tile.eq { border-color: #FF5DA2; background: linear-gradient(135deg, #FFF0F7, #E6F7FF); }
+      .sk-ic-cell { position: relative; aspect-ratio: 1 / 1; border-radius: 10px; border: 1.8px solid #7A6799; overflow: hidden; background: #FFFFFF; }
+      .sk-ic-cell.holo { border-color: #FF5DA2; box-shadow: 0 0 8px rgba(255, 93, 162, 0.45); }
+      .sk-ic-cell img, .sk-ic-cell svg { width: 100%; height: 100%; display: block; object-fit: cover; }
+      .sk-ic-tag { position: absolute; left: 0; right: 0; bottom: 0; background: rgba(255,255,255,0.9); color: #35274D; font-size: 6.8px; font-weight: 800; text-align: center; padding: 1px 0; }
+      .sk-track { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 10px; border-radius: 13px; border: 1.6px solid #C4B5DC; background: #FFFFFF; margin-bottom: 7px; }
+      .sk-track.done { opacity: 0.62; background: #F5F3FF; }
+      .sk-diff { font-size: 9px; font-weight: 900; padding: 2px 6px; border-radius: 6px; color: #FFFFFF; margin-right: 5px; }
+      .sk-orb { width: 112px; height: 112px; margin: 6px auto 10px; display: flex; align-items: center; justify-content: center; cursor: pointer; }
+      .sk-orb.gold { filter: drop-shadow(0 0 14px #FACC15); animation: skShake 0.4s ease-in-out infinite; }
+      .sk-orb.rainbow { filter: drop-shadow(0 0 20px #FF5DA2) drop-shadow(0 0 14px #38BDF8); animation: skBurst 0.5s cubic-bezier(0.34, 1.56, 0.64, 1); }
+      @keyframes skShake { 0%, 100% { transform: rotate(-4deg) scale(0.96); } 50% { transform: rotate(4deg) scale(1.04); } }
+      @keyframes skBurst { 0% { transform: scale(0.76) rotate(-20deg); } 60% { transform: scale(1.28) rotate(370deg); } 100% { transform: scale(1) rotate(360deg); } }
+      .sk-live-box { height: 185px; border-radius: 16px; border: 2px solid #7A6799; background: radial-gradient(circle at 50% 15%, rgba(86,204,242,0.35), #151A30 78%); overflow: hidden; touch-action: none; margin-bottom: 8px; }
+      #skFileUpload { display: none; }
     `;
     document.head.appendChild(st);
   }
 
-  /* --------------------------------------------------------------------------
-     5. NỀN ĐỘNG SEKAI 60FPS (SAO 4 CÁNH + TAM GIÁC PHA LÊ + VỤ NỔ PERFECT)
-     -------------------------------------------------------------------------- */
-  var bgCanvas = null;
-  var bgCtx = null;
-  var bgW = 360, bgH = 640;
-  var bgParticles = [];
-  var burstParticles = [];
-  var bgRaf = null;
-  var lastTs = 0;
+  /* ==========================================================================
+     7. CANVAS NỀN 30FPS TIẾT KIỆM GPU + CANVAS CHUỘT TỰ NGỦ KHI RẢNH
+     ========================================================================== */
+  var bgCv = null, bgCtx = null, bgW = 360, bgH = 640, bgParts = [], bgRaf = null, lastBgTs = 0;
+  var fxCv = null, fxCtx = null, trail = [], rings = [], sparks = [], fxRaf = null, lastMove = 0;
 
-  function ensureAmbientCanvas() {
-    bgCanvas = document.getElementById('sekaiAmbientCanvas');
-    if (!bgCanvas) {
-      bgCanvas = document.createElement('canvas');
-      bgCanvas.id = 'sekaiAmbientCanvas';
-      document.body.prepend(bgCanvas);
-    }
-    bgCtx = bgCanvas.getContext('2d');
-    resizeAmbient();
-    if (!bgParticles.length) initParticles();
+  function drawStar4(g, x, y, r, col, a) {
+    g.save(); g.globalAlpha = a; g.translate(x, y); g.fillStyle = col;
+    g.beginPath(); g.moveTo(0, -r); g.quadraticCurveTo(0, 0, r, 0);
+    g.quadraticCurveTo(0, 0, 0, r); g.quadraticCurveTo(0, 0, -r, 0);
+    g.quadraticCurveTo(0, 0, 0, -r); g.fill(); g.restore();
   }
 
-  function resizeAmbient() {
-    if (!bgCanvas || !bgCtx) return;
+  function drawTri(g, x, y, r, rot, col, a) {
+    g.save(); g.globalAlpha = a; g.translate(x, y); g.rotate(rot);
+    g.fillStyle = col; g.strokeStyle = 'rgba(255,255,255,0.72)'; g.lineWidth = 1.2;
+    g.beginPath(); g.moveTo(0, -r); g.lineTo(r * 0.9, r * 0.7); g.lineTo(-r * 0.9, r * 0.7); g.closePath();
+    g.fill(); g.stroke(); g.restore();
+  }
+
+  function resizeCanvases() {
     bgW = window.innerWidth || 360;
     bgH = window.innerHeight || 640;
-    var dpr = Math.min(2, window.devicePixelRatio || 1);
-    bgCanvas.width = Math.round(bgW * dpr);
-    bgCanvas.height = Math.round(bgH * dpr);
-    bgCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  }
-
-  function initParticles() {
-    bgParticles = [];
-    for (var i = 0; i < 24; i++) {
-      bgParticles.push({
-        x: Math.random() * bgW,
-        y: Math.random() * bgH,
-        vy: -7 - Math.random() * 12,
-        vx: (Math.random() - 0.5) * 7,
-        size: 6 + Math.random() * 10,
-        phase: Math.random() * Math.PI * 2,
-        rot: Math.random() * Math.PI * 2,
-        vrot: (Math.random() - 0.5) * 0.7,
-        isTri: i % 3 === 0
-      });
+    var dpr = Math.min(1.5, window.devicePixelRatio || 1);
+    if (bgCv && bgCtx) {
+      bgCv.width = Math.round(bgW * dpr); bgCv.height = Math.round(bgH * dpr);
+      bgCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    if (fxCv && fxCtx) {
+      fxCv.width = Math.round(bgW * dpr); fxCv.height = Math.round(bgH * dpr);
+      fxCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
     }
   }
 
-  function drawStar4(g, x, y, r, col, alpha) {
-    g.save();
-    g.globalAlpha = alpha;
-    g.translate(x, y);
-    g.fillStyle = col;
-    g.beginPath();
-    g.moveTo(0, -r);
-    g.quadraticCurveTo(0, 0, r, 0);
-    g.quadraticCurveTo(0, 0, 0, r);
-    g.quadraticCurveTo(0, 0, -r, 0);
-    g.quadraticCurveTo(0, 0, 0, -r);
-    g.fill();
-    g.restore();
-  }
-
-  function drawPrismTri(g, x, y, r, rot, col, alpha) {
-    g.save();
-    g.globalAlpha = alpha;
-    g.translate(x, y);
-    g.rotate(rot);
-    g.fillStyle = col;
-    g.strokeStyle = 'rgba(255,255,255,0.75)';
-    g.lineWidth = 1.2;
-    g.beginPath();
-    g.moveTo(0, -r);
-    g.lineTo(r * 0.9, r * 0.7);
-    g.lineTo(-r * 0.9, r * 0.7);
-    g.closePath();
-    g.fill();
-    g.stroke();
-    g.restore();
-  }
-
-  function spawnSekaiBurst(x, y, label) {
-    if (!cfg.enabled) return;
-    var cols = ['#FF75B5', '#56CCF2', '#FACC15', '#A78BFA', '#5EEAD4'];
-    for (var i = 0; i < 16; i++) {
-      var ang = (Math.PI * 2 * i) / 16 + Math.random() * 0.3;
-      var spd = 75 + Math.random() * 120;
-      burstParticles.push({
-        x: x, y: y,
-        vx: Math.cos(ang) * spd,
-        vy: Math.sin(ang) * spd - 35,
-        size: 5 + Math.random() * 6,
-        col: cols[i % cols.length],
-        life: 1,
-        isTri: i % 2 === 0
-      });
+  function ensureCanvases() {
+    if (!bgCv) {
+      bgCv = document.getElementById('sekaiBgCanvas');
+      if (!bgCv) { bgCv = document.createElement('canvas'); bgCv.id = 'sekaiBgCanvas'; document.body.prepend(bgCv); }
+      bgCtx = bgCv.getContext('2d');
     }
-    if (label) {
-      var pop = document.createElement('div');
-      pop.className = 'sekai-judge-pop';
-      pop.textContent = label;
-      pop.style.left = Math.max(70, Math.min(bgW - 70, x)) + 'px';
-      pop.style.top = Math.max(70, Math.min(bgH - 80, y)) + 'px';
-      document.body.appendChild(pop);
-      setTimeout(function () { if (pop.parentNode) pop.parentNode.removeChild(pop); }, 1100);
+    if (!fxCv) {
+      fxCv = document.getElementById('sekaiFxCanvas');
+      if (!fxCv) { fxCv = document.createElement('canvas'); fxCv.id = 'sekaiFxCanvas'; document.body.appendChild(fxCv); }
+      fxCtx = fxCv.getContext('2d');
+    }
+    resizeCanvases();
+    if (!bgParts.length) {
+      for (var i = 0; i < 18; i++) {
+        bgParts.push({
+          x: Math.random() * bgW, y: Math.random() * bgH,
+          vy: -7 - Math.random() * 10, vx: (Math.random() - 0.5) * 6,
+          size: 6 + Math.random() * 9, phase: Math.random() * Math.PI * 2,
+          rot: Math.random() * Math.PI * 2, vrot: (Math.random() - 0.5) * 0.6,
+          isTri: i % 3 === 0
+        });
+      }
     }
   }
 
-  function loopAmbient(ts) {
+  function loopBg(ts) {
     if (!cfg.enabled) { bgRaf = null; return; }
-    if (document.hidden) { lastTs = 0; bgRaf = window.requestAnimationFrame(loopAmbient); return; }
-    if (!lastTs) lastTs = ts;
-    var dt = Math.min(0.05, (ts - lastTs) / 1000);
-    lastTs = ts;
+    // Tạm ngủ khi ẩn tab hoặc đang mở modal nặng -> 0 lag!
+    var modalOpen = document.getElementById('sekaiHubModal') && document.getElementById('sekaiHubModal').classList.contains('open');
+    if (document.hidden || modalOpen) {
+      lastBgTs = 0;
+      bgRaf = window.requestAnimationFrame(loopBg);
+      return;
+    }
+    // Giới hạn ~30fps cho hạt trôi nền nhẹ nhàng -> mượt gấp đôi
+    if (lastBgTs && (ts - lastBgTs) < 32) {
+      bgRaf = window.requestAnimationFrame(loopBg);
+      return;
+    }
+    var dt = lastBgTs ? Math.min(0.08, (ts - lastBgTs) / 1000) : 0.033;
+    lastBgTs = ts;
 
     bgCtx.clearRect(0, 0, bgW, bgH);
-    var isDark = (cfg.world === 'empty' || cfg.world === 'street');
-
-    for (var i = 0; i < bgParticles.length; i++) {
-      var p = bgParticles[i];
-      p.x += p.vx * dt;
-      p.y += p.vy * dt;
-      p.phase += dt * 2.2;
-      p.rot += p.vrot * dt;
-      if (p.y < -22) { p.y = bgH + 20; p.x = Math.random() * bgW; }
-      if (p.x < -22) p.x = bgW + 20;
-      if (p.x > bgW + 22) p.x = -20;
-
-      var a = 0.30 + 0.50 * Math.abs(Math.sin(p.phase));
+    var isDark = cfg.world === 'empty' || cfg.world === 'street';
+    for (var i = 0; i < bgParts.length; i++) {
+      var p = bgParts[i];
+      p.x += p.vx * dt; p.y += p.vy * dt; p.phase += dt * 2.1; p.rot += p.vrot * dt;
+      if (p.y < -20) { p.y = bgH + 18; p.x = Math.random() * bgW; }
+      if (p.x < -20) p.x = bgW + 18;
+      if (p.x > bgW + 20) p.x = -18;
+      var a = 0.28 + 0.48 * Math.abs(Math.sin(p.phase));
       if (p.isTri || cfg.world === 'empty') {
-        drawPrismTri(bgCtx, p.x, p.y, p.size * 1.15, p.rot, isDark ? 'rgba(56,189,248,0.34)' : 'rgba(255,255,255,0.65)', a);
+        drawTri(bgCtx, p.x, p.y, p.size * 1.15, p.rot, isDark ? 'rgba(56,189,248,0.34)' : 'rgba(255,255,255,0.65)', a);
       } else {
         drawStar4(bgCtx, p.x, p.y, p.size, isDark ? '#7DD3FC' : (i % 2 === 0 ? '#FFFFFF' : '#FFF08A'), a);
       }
     }
-
-    for (var b = burstParticles.length - 1; b >= 0; b--) {
-      var bp = burstParticles[b];
-      bp.x += bp.vx * dt;
-      bp.y += bp.vy * dt;
-      bp.vy += 180 * dt;
-      bp.life -= dt * 1.3;
-      if (bp.life <= 0) { burstParticles.splice(b, 1); continue; }
-      if (bp.isTri) drawPrismTri(bgCtx, bp.x, bp.y, bp.size, bp.life * 6, bp.col, bp.life);
-      else drawStar4(bgCtx, bp.x, bp.y, bp.size, bp.col, bp.life);
-    }
-
-    bgRaf = window.requestAnimationFrame(loopAmbient);
+    bgRaf = window.requestAnimationFrame(loopBg);
   }
 
-  /* --------------------------------------------------------------------------
-     6. THANH CHUYỂN 2 THẾ GIỚI (Ô 1: INKDAY / Ô 2: ✦ SEKAI) TRONG .control-strip
-     -------------------------------------------------------------------------- */
-  function tagOriginalThemeRow(strip) {
-    var firstDot = strip.querySelector('.theme-dot');
-    if (!firstDot) return;
-    var parent = firstDot.parentElement;
-    if (parent && parent !== strip) {
-      parent.classList.add('sekai-orig-theme-row');
+  function loopFx() {
+    if (!cfg.enabled || !fxCtx) { fxRaf = null; return; }
+    fxCtx.clearRect(0, 0, bgW, bgH);
+
+    for (var i = trail.length - 1; i >= 0; i--) {
+      trail[i].life -= 0.08;
+      if (trail[i].life <= 0) trail.splice(i, 1);
+    }
+    for (var j = 1; j < trail.length; j++) {
+      var a0 = trail[j - 1], a1 = trail[j];
+      fxCtx.strokeStyle = j % 2 === 0 ? 'rgba(86,204,242,' + (a1.life * 0.5) + ')' : 'rgba(255,117,181,' + (a1.life * 0.5) + ')';
+      fxCtx.lineWidth = Math.max(1, a1.life * 5.2);
+      fxCtx.lineCap = 'round';
+      fxCtx.beginPath(); fxCtx.moveTo(a0.x, a0.y); fxCtx.lineTo(a1.x, a1.y); fxCtx.stroke();
+    }
+
+    for (var r = rings.length - 1; r >= 0; r--) {
+      var rg = rings[r];
+      rg.rad += 4; rg.life -= 0.065;
+      if (rg.life <= 0) { rings.splice(r, 1); continue; }
+      fxCtx.save(); fxCtx.globalAlpha = rg.life; fxCtx.strokeStyle = rg.col; fxCtx.lineWidth = 2.4 * rg.life;
+      fxCtx.beginPath(); fxCtx.arc(rg.x, rg.y, rg.rad, 0, Math.PI * 2); fxCtx.stroke(); fxCtx.restore();
+    }
+
+    for (var s = sparks.length - 1; s >= 0; s--) {
+      var sp = sparks[s];
+      sp.x += sp.vx; sp.y += sp.vy; sp.vy += sp.g || 0; sp.life -= 0.05;
+      if (sp.life <= 0) { sparks.splice(s, 1); continue; }
+      drawStar4(fxCtx, sp.x, sp.y, sp.r * sp.life, sp.col, sp.life);
+    }
+
+    if (trail.length || rings.length || sparks.length) {
+      fxRaf = window.requestAnimationFrame(loopFx);
     } else {
-      strip.querySelectorAll('.theme-dot').forEach(function (d) {
-        d.classList.add('sekai-orig-theme-dot');
-      });
+      fxRaf = null; // Tự ngủ 0% CPU khi hết hiệu ứng!
     }
   }
 
-  function renderWorldsStrip() {
-    var ws = document.getElementById('sekaiWorldsStrip');
-    if (!ws) return;
-    ws.innerHTML =
-      WORLDS.map(function (w) {
-        return '<button type="button" class="sekai-w-pill ' + (cfg.world === w.id ? 'active' : '') + '" data-sk-w="' + w.id + '">' + w.icon + ' ' + w.name + '</button>';
-      }).join('') +
-      '<button type="button" class="sekai-w-pill" id="skQuickStageBtn">🎤 Stage</button>' +
-      '<button type="button" class="sekai-w-pill" id="skQuickChibiBtn">🎨 Chibi</button>';
-
-    ws.querySelectorAll('[data-sk-w]').forEach(function (btn) {
-      btn.addEventListener('click', function () {
-        cfg.world = btn.getAttribute('data-sk-w');
-        if (cfg.autoDuoByWorld) {
-          var wObj = WORLDS.find(function (w) { return w.id === cfg.world; });
-          if (wObj) cfg.chibiDuo = wObj.duo.slice();
-        }
-        saveCfg();
-        playSekaiSfx('world');
-        applySekaiState();
-      });
-    });
-    ws.querySelector('#skQuickStageBtn').addEventListener('click', function () {
-      playSekaiSfx('tap');
-      openStageModal('setlist');
-    });
-    ws.querySelector('#skQuickChibiBtn').addEventListener('click', function () {
-      playSekaiSfx('tap');
-      openStageModal('chibi');
-    });
+  function kickFx() {
+    if (!cfg.enabled) return;
+    ensureCanvases();
+    if (!fxRaf) fxRaf = window.requestAnimationFrame(loopFx);
   }
 
-  function mountDualSwitcher() {
+  function spawnJudgeBurst(x, y, text) {
+    var cols = ['#FF75B5', '#56CCF2', '#FACC15', '#5EEAD4'];
+    for (var i = 0; i < 12; i++) {
+      var ang = (Math.PI * 2 * i) / 12;
+      sparks.push({ x: x, y: y, vx: Math.cos(ang) * 4.5, vy: Math.sin(ang) * 4.5 - 1.5, g: 0.14, r: 6, col: cols[i % cols.length], life: 1 });
+    }
+    kickFx();
+    if (text) {
+      var pop = document.createElement('div');
+      pop.className = 'sk-judge-pop';
+      pop.textContent = text;
+      pop.style.left = Math.max(75, Math.min(bgW - 75, x)) + 'px';
+      pop.style.top = Math.max(70, Math.min(bgH - 80, y)) + 'px';
+      document.body.appendChild(pop);
+      setTimeout(function () { if (pop.parentNode) pop.parentNode.removeChild(pop); }, 1050);
+    }
+  }
+
+  function triggerUntitledFlash() {
+    var fl = document.getElementById('sekaiUntitledFlash');
+    if (!fl) {
+      fl = document.createElement('div');
+      fl.id = 'sekaiUntitledFlash';
+      document.body.appendChild(fl);
+    }
+    fl.classList.remove('go');
+    void fl.offsetWidth;
+    fl.classList.add('go');
+    playSfx('untitled');
+  }
+
+  window.addEventListener('pointermove', function (e) {
+    if (!cfg.enabled || e.pointerType === 'touch') return;
+    var now = Date.now();
+    if (now - lastMove < 22) return;
+    lastMove = now;
+    trail.push({ x: e.clientX, y: e.clientY, life: 1 });
+    if (trail.length > 12) trail.shift();
+    if (Math.random() < 0.25) {
+      sparks.push({ x: e.clientX, y: e.clientY, vx: (Math.random() - 0.5) * 1.2, vy: -0.8, r: 4.5, col: Math.random() < 0.5 ? '#56CCF2' : '#FF75B5', life: 1 });
+    }
+    kickFx();
+  }, { passive: true });
+
+  window.addEventListener('pointerdown', function (e) {
+    if (!cfg.enabled) return;
+    rings.push({ x: e.clientX, y: e.clientY, rad: 4, life: 1, col: '#56CCF2' });
+    rings.push({ x: e.clientX, y: e.clientY, rad: 1, life: 0.85, col: '#FF75B5' });
+    kickFx();
+  }, { passive: true });
+
+  /* ==========================================================================
+     8. THANH CHUYỂN 2 THẾ GIỚI (CHỈ VẼ 1 LẦN — KHÔNG BAO GIỜ PHÁ NÚT KHI BẤM!)
+     ========================================================================== */
+  function ensureDualSwitcher() {
     var strip = document.querySelector('.control-strip');
     if (!strip) return;
-    tagOriginalThemeRow(strip);
 
-    if (!document.getElementById('sekaiDualBar')) {
-      var bar = document.createElement('div');
-      bar.id = 'sekaiDualBar';
-      bar.innerHTML =
-        '<div class="sekai-seg-group">' +
-          '<button type="button" class="sekai-seg-btn" id="skBtnWorld1">📓 InkDay</button>' +
-          '<button type="button" class="sekai-seg-btn" id="skBtnWorld2">✦ SEKAI</button>' +
-        '</div>' +
-        '<button type="button" class="sekai-collapse-btn" id="skBtnCollapseThemes">Gọn ▴</button>';
-      strip.prepend(bar);
+    withDomGuard(function () {
+      var dot = strip.querySelector('.theme-dot');
+      if (dot) {
+        if (dot.parentElement && dot.parentElement !== strip) dot.parentElement.classList.add('sk-orig-theme-row');
+        else strip.querySelectorAll('.theme-dot').forEach(function (d) { d.classList.add('sk-orig-theme-dot'); });
+      }
 
-      bar.querySelector('#skBtnWorld1').addEventListener('click', function () {
-        if (!cfg.enabled) {
+      if (!document.getElementById('sekaiDualBar')) {
+        var bar = document.createElement('div');
+        bar.id = 'sekaiDualBar';
+        bar.innerHTML =
+          '<div class="sk-seg-group">' +
+            '<button type="button" class="sk-seg-btn" id="skBtnWorld1">📓 InkDay</button>' +
+            '<button type="button" class="sk-seg-btn" id="skBtnWorld2">✦ SEKAI</button>' +
+          '</div>' +
+          '<button type="button" class="sk-collapse-btn" id="skBtnCollapse">Gọn ▴</button>';
+        strip.prepend(bar);
+
+        bar.querySelector('#skBtnWorld1').addEventListener('click', function () {
+          if (!cfg.enabled) cfg.panelCollapsed = false;
+          else cfg.enabled = false;
+          saveCfg();
+          playSfx('tap');
+          applyState(false);
+          safeToast('📓 Đã chuyển về InkDay Gốc!');
+        });
+
+        bar.querySelector('#skBtnWorld2').addEventListener('click', function () {
+          var wasOff = !cfg.enabled;
+          cfg.enabled = true;
           cfg.panelCollapsed = false;
-        } else {
-          cfg.enabled = false;
-        }
-        saveCfg();
-        playSekaiSfx('tap');
-        applySekaiState();
-        safeToast('📓 Đã chuyển về Thế Giới 1: InkDay Gốc!');
-      });
+          saveCfg();
+          applyState(wasOff);
+          safeToast('✦ Đã kích hoạt Giao diện Colorful SEKAI!');
+        });
 
-      bar.querySelector('#skBtnWorld2').addEventListener('click', function () {
-        cfg.enabled = true;
-        cfg.panelCollapsed = false;
-        saveCfg();
-        playSekaiSfx('world');
-        applySekaiState();
-        safeToast('✦ Chào mừng đến Colorful SEKAI! ("Vào trận" đã thành "🎤 Stage")');
-      });
+        bar.querySelector('#skBtnCollapse').addEventListener('click', function () {
+          cfg.panelCollapsed = !cfg.panelCollapsed;
+          saveCfg();
+          playSfx('tap');
+          updateSwitcherVisuals();
+        });
+      }
 
-      bar.querySelector('#skBtnCollapseThemes').addEventListener('click', function () {
-        cfg.panelCollapsed = !cfg.panelCollapsed;
-        saveCfg();
-        playSekaiSfx('tap');
-        applySekaiState();
-      });
-    }
+      if (!document.getElementById('sekaiWorldsStrip')) {
+        var ws = document.createElement('div');
+        ws.id = 'sekaiWorldsStrip';
+        ws.innerHTML = WORLDS.map(function (w) {
+          return '<button type="button" class="sk-pill" data-sk-world="' + w.id + '">' + w.icon + ' ' + w.name + '</button>';
+        }).join('');
+        document.getElementById('sekaiDualBar').after(ws);
 
-    if (!document.getElementById('sekaiWorldsStrip')) {
-      var ws = document.createElement('div');
-      ws.id = 'sekaiWorldsStrip';
-      var dualBar = document.getElementById('sekaiDualBar');
-      dualBar.after(ws);
-    }
+        // Gắn listener 1 LẦN DUY NHẤT (không bao giờ innerHTML lại!)
+        ws.addEventListener('click', function (e) {
+          var b = e.target && e.target.closest ? e.target.closest('[data-sk-world]') : null;
+          if (!b) return;
+          var wid = b.getAttribute('data-sk-world');
+          if (!wid) return;
+          cfg.world = wid;
+          if (cfg.autoDuoByWorld) {
+            cfg.calDuo = getWorld(wid).duo.slice();
+          }
+          saveCfg();
+          applyState(true);
+        });
+      }
+    });
 
-    strip.classList.toggle('sekai-themes-collapsed', Boolean(cfg.panelCollapsed));
+    updateSwitcherVisuals();
+  }
+
+  function updateSwitcherVisuals() {
+    var strip = document.querySelector('.control-strip');
+    if (strip) strip.classList.toggle('sk-collapsed', Boolean(cfg.panelCollapsed));
     var b1 = document.getElementById('skBtnWorld1');
     var b2 = document.getElementById('skBtnWorld2');
-    var bc = document.getElementById('skBtnCollapseThemes');
+    var bc = document.getElementById('skBtnCollapse');
     if (b1) b1.classList.toggle('active-ink', !cfg.enabled);
     if (b2) b2.classList.toggle('active-sekai', cfg.enabled);
     if (bc) bc.textContent = cfg.panelCollapsed ? 'Theme ▾' : 'Gọn ▴';
-    renderWorldsStrip();
+    var ws = document.getElementById('sekaiWorldsStrip');
+    if (ws) {
+      ws.querySelectorAll('[data-sk-world]').forEach(function (btn) {
+        btn.classList.toggle('active', btn.getAttribute('data-sk-world') === cfg.world);
+      });
+    }
   }
 
-  /* --------------------------------------------------------------------------
-     7. GẮN HUD TITLE + LIVE SCORE VÀO .mascot-card & CHIBI NGỒI GÓC LỊCH
-     -------------------------------------------------------------------------- */
-  function syncMascotHud() {
+  /* ==========================================================================
+     9. LINH VẬT CHÍNH (.mascot-card) + HUD TITLE / LIVE SCORE
+     ========================================================================== */
+  var heroExpr = 'default';
+  var areaStep = 0;
+
+  function buildDialoguePair() {
+    var ch = getChar(cfg.activeChar);
+    var partner = CHARACTERS[(CHARACTERS.indexOf(ch) + 1) % CHARACTERS.length];
+    var stats = getTodayStats();
+    var hr = new Date().getHours();
+
+    if (hr >= 0 && hr < 3) {
+      return [
+        '<b>Empty Miku (25:00):</b> Khuya rồi... chủ sổ vẫn còn thức sao?',
+        '<b>' + escHtml(ch.name) + ':</b> Nghỉ tay uống ngụm nước ấm rồi đi ngủ sớm nha 💠'
+      ];
+    }
+    if (cfg.superFeverCharges > 0) {
+      return [
+        '<b>' + escHtml(ch.name) + ':</b> ★ SUPER FEVER ĐANG BẬT! Tick việc tiếp theo +15 xu nóng!',
+        '<b>' + escHtml(partner.name) + ':</b> Cơ hội sắm đồ Tủ SEKAI tới rồi, chiến luôn ♪'
+      ];
+    }
+    if (stats.total > 0 && stats.done === stats.total) {
+      return [
+        '<b>' + escHtml(ch.name) + ':</b> ALL PERFECT!! Đã chốt sạch ' + stats.done + '/' + stats.total + ' việc hôm nay!',
+        '<b>' + escHtml(partner.name) + ':</b> Wonderhoy! Đóng 1 Stamp lên Lịch để khoe thành tích nào ✨'
+      ];
+    }
+    var pairs = [
+      [
+        '<b>' + escHtml(ch.name) + ':</b> Còn ' + (stats.total - stats.done) + ' bài nữa là Full Combo hôm nay nè!',
+        '<b>' + escHtml(partner.name) + ':</b> Bấm <b>👯 Đổi 2 bé Lịch</b> để thay cặp chibi ngồi góc lịch bất cứ lúc nào ♪'
+      ],
+      [
+        '<b>' + escHtml(partner.name) + ':</b> Vào <b>👗 Tủ Đồ SEKAI</b> phối đồ + cầm ly Uji Matcha đi chủ sổ ơi!',
+        '<b>' + escHtml(ch.name) + ':</b> Càng tương tác nhiều thì tim Kizuna tăng càng nhanh đó ✨'
+      ]
+    ];
+    return pairs[areaStep % pairs.length];
+  }
+
+  function renderMainMascot() {
     var card = document.querySelector('.mascot-card');
     if (!card) return;
-    var hud = document.getElementById('sekaiMascotHud');
-    if (!hud) {
-      hud = document.createElement('div');
-      hud.id = 'sekaiMascotHud';
-      card.appendChild(hud);
-    }
-    var stats = getTodayTaskStats();
-    var titlesHtml = [0, 1].map(function (bIdx) {
-      var tid = cfg.equippedTitles[bIdx] || 't-debut';
-      var tObj = TITLE_CATALOG.find(function (x) { return x.id === tid; }) || TITLE_CATALOG[0];
-      return (
-        '<div class="sk-title-pill ' + (tObj.r4 ? 'r4' : '') + '" data-sk-cycle="' + bIdx + '" title="Chạm để đổi Danh Hiệu">' +
-          '<span class="txt">' + escHtml(tObj.text) + '</span>' +
-          '<span style="color:#F59E0B;flex-shrink:0;">' + '★'.repeat(tObj.stars) + '</span>' +
-        '</div>'
-      );
-    }).join('');
 
-    var statusText = stats.total === 0
-      ? 'Setlist trống'
-      : (stats.done === stats.total ? '★ FULL COMBO!' : (stats.done + '/' + stats.total + ' CLEAR'));
+    withDomGuard(function () {
+      var box = document.getElementById('skMainMascot');
+      if (!box) {
+        box = document.createElement('div');
+        box.id = 'skMainMascot';
+        card.prepend(box);
+      }
 
-    hud.innerHTML =
-      '<div class="sk-hud-titles">' + titlesHtml + '</div>' +
-      '<div class="sk-live-bar-row">' +
-        '<span class="sk-rank-badge ' + (stats.rank === 'S' ? 'rank-s' : '') + '">' + stats.rank + '</span>' +
-        '<div class="sk-gauge-track"><div class="sk-gauge-fill" style="width:' + Math.max(stats.pct, stats.total ? 8 : 0) + '%"></div></div>' +
-        '<span class="sk-gauge-lbl">' + statusText + '</span>' +
-      '</div>';
+      var ch = getChar(cfg.activeChar);
+      var lines = buildDialoguePair();
+      var figHtml = cfg.customMascotPng
+        ? '<img src="' + cfg.customMascotPng + '" alt="' + escHtml(ch.name) + '" />'
+        : buildChibiSvg(ch.id, { outfit: cfg.outfit, head: cfg.head, prop: cfg.prop, aura: cfg.aura, expr: heroExpr, uid: 'hero' });
 
-    hud.querySelectorAll('[data-sk-cycle]').forEach(function (el) {
-      el.addEventListener('click', function () {
-        var bIdx = parseInt(el.getAttribute('data-sk-cycle'), 10);
-        var pool = cfg.unlockedTitles;
-        var idx = pool.indexOf(cfg.equippedTitles[bIdx]);
-        cfg.equippedTitles[bIdx] = pool[(idx + 1) % pool.length];
+      box.innerHTML =
+        '<div class="sk-hero-fig" id="skHeroFig" title="Chạm tương tác">' + figHtml + '</div>' +
+        '<div class="sk-hero-info">' +
+          '<span class="sk-unit-tag" style="background:' + ch.unitCol + ';">' + escHtml(ch.unit) + '</span>' +
+          '<div class="sk-name-row">' +
+            '<span class="sk-char-name">' + escHtml(ch.name) + '</span>' +
+            '<span class="sk-kizuna-tag">💗 Kizuna Lv.' + getKizunaLevel() + '</span>' +
+          '</div>' +
+          '<div class="sk-area-box" id="skAreaBox">' +
+            '<div>' + lines[0] + '</div>' +
+            '<div style="margin-top:2px;opacity:0.9;">' + lines[1] + '</div>' +
+          '</div>' +
+          '<div class="sk-hero-btns">' +
+            '<button type="button" class="sk-pill active" id="skBtnOpenWb">👗 Tủ SEKAI</button>' +
+            '<button type="button" class="sk-pill" id="skBtnOpenDuo">👯 Đổi 2 bé Lịch</button>' +
+            '<button type="button" class="sk-pill" id="skBtnOpenStamp">🏷️ Stamp</button>' +
+            (cfg.superFeverCharges > 0
+              ? '<span class="sk-pill" style="background:#FEF08A;border-color:#F59E0B;">⚡ x2 FEVER</span>'
+              : '<button type="button" class="sk-pill" id="skBtnFever">⚡ Fever</button>') +
+          '</div>' +
+        '</div>';
+
+      box.querySelector('#skHeroFig').addEventListener('click', function () {
+        var es = ['default', 'wink', 'happy'];
+        heroExpr = es[(es.indexOf(heroExpr) + 1) % es.length];
+        areaStep += 1;
+        cfg.kizunaXp += 1;
         saveCfg();
-        playSekaiSfx('tap');
-        syncMascotHud();
+        playSfx('tap');
+        renderMainMascot();
+        var f = document.getElementById('skHeroFig');
+        if (f) { f.classList.remove('hop'); void f.offsetWidth; f.classList.add('hop'); }
+      });
+      box.querySelector('#skAreaBox').addEventListener('click', function () {
+        areaStep += 1; playSfx('tap'); renderMainMascot();
+      });
+      box.querySelector('#skBtnOpenWb').addEventListener('click', function () { playSfx('tap'); openHub('wardrobe'); });
+      box.querySelector('#skBtnOpenDuo').addEventListener('click', function () { playSfx('tap'); openHub('duo'); });
+      box.querySelector('#skBtnOpenStamp').addEventListener('click', function () { playSfx('tap'); openHub('stamps'); });
+      var fv = box.querySelector('#skBtnFever');
+      if (fv) {
+        fv.addEventListener('click', function () {
+          cfg.superFeverCharges = 1; saveCfg(); playSfx('perfect');
+          safeToast('⚡ SUPER FEVER! Tick việc tiếp theo trên lịch sẽ nhận thêm +15 xu!');
+          renderMainMascot();
+        });
+      }
+    });
+
+    renderMascotHud();
+  }
+
+  function renderMascotHud() {
+    var card = document.querySelector('.mascot-card');
+    if (!card) return;
+    withDomGuard(function () {
+      var hud = document.getElementById('skMascotHud');
+      if (!hud) {
+        hud = document.createElement('div');
+        hud.id = 'skMascotHud';
+        card.appendChild(hud);
+      }
+      var stats = getTodayStats();
+      var titlesHtml = [0, 1].map(function (idx) {
+        var tid = cfg.equippedTitles[idx] || 't-debut';
+        var tObj = TITLE_CATALOG.find(function (x) { return x.id === tid; }) || TITLE_CATALOG[0];
+        return (
+          '<div class="sk-title-pill ' + (tObj.r4 ? 'r4' : '') + '" data-sk-tidx="' + idx + '" title="Chạm để đổi Danh Hiệu">' +
+            '<span class="txt">' + escHtml(tObj.text) + '</span>' +
+            '<span style="color:#F59E0B;flex-shrink:0;">' + '★'.repeat(tObj.stars) + '</span>' +
+          '</div>'
+        );
+      }).join('');
+
+      var lbl = stats.total === 0 ? 'Setlist trống' : (stats.done === stats.total ? '★ FULL COMBO!' : (stats.done + '/' + stats.total + ' CLEAR'));
+      hud.innerHTML =
+        '<div class="sk-titles-row">' + titlesHtml + '</div>' +
+        '<div class="sk-gauge-row">' +
+          '<span class="sk-rank-chip ' + (stats.rank === 'S' ? 'rank-s' : '') + '">' + stats.rank + '</span>' +
+          '<div class="sk-gauge-bar"><div class="sk-gauge-fill" style="width:' + Math.max(stats.pct, stats.total ? 8 : 0) + '%"></div></div>' +
+          '<span class="sk-gauge-txt">' + lbl + '</span>' +
+        '</div>';
+
+      hud.querySelectorAll('[data-sk-tidx]').forEach(function (el) {
+        el.addEventListener('click', function () {
+          var bIdx = parseInt(el.getAttribute('data-sk-tidx'), 10);
+          var pool = cfg.unlockedTitles;
+          var cur = pool.indexOf(cfg.equippedTitles[bIdx]);
+          cfg.equippedTitles[bIdx] = pool[(cur + 1) % pool.length];
+          saveCfg(); playSfx('tap'); renderMascotHud();
+        });
       });
     });
   }
 
-  var speechTimer = null;
-  var chibiExprState = ['default', 'default'];
+  /* ==========================================================================
+     10. 2 BÉ CHIBI NGỒI GÓC LỊCH (.calendar-card) — ĐỔI DỄ DÀNG, BẤM LÀ ĂN 100%
+     ========================================================================== */
+  var calExpr = ['wink', 'default'];
+  var speechT = null;
 
-  function showCalSpeech(text) {
-    var sp = document.getElementById('sekaiCalSpeech');
+  function showCalSpeech(htmlMsg) {
+    var sp = document.getElementById('skCalSpeech');
     if (!sp) return;
-    sp.textContent = text;
-    sp.classList.add('show');
-    clearTimeout(speechTimer);
-    speechTimer = setTimeout(function () { sp.classList.remove('show'); }, 4500);
+    withDomGuard(function () {
+      sp.innerHTML = htmlMsg;
+      sp.classList.add('show');
+    });
+    clearTimeout(speechT);
+    speechT = setTimeout(function () { sp.classList.remove('show'); }, 5000);
   }
 
-  function buildAreaLine(slotIdx) {
-    var stats = getTodayTaskStats();
-    var hr = new Date().getHours();
-    if (stats.total === 0) {
-      return slotIdx === 0
-        ? 'Hôm nay chưa có bài nào trong Setlist nè! Thêm lịch rồi mở 🎤 Stage nha ♪'
-        : 'Đang yên bình quá... nghỉ chút hoặc quay 💎 Gacha miễn phí hôm nay nhé ✦';
-    }
-    if (stats.done === stats.total) {
-      return slotIdx === 0
-        ? ('ALL PERFECT!! Chốt sạch ' + stats.done + '/' + stats.total + ' việc — Rank S luôn rồi ♪')
-        : 'Chủ sổ đỉnh quá đi!! Mở 🎤 Stage vẫy Lightstick ăn mừng nào ✨';
-    }
-    if (hr >= 23 || hr < 4) {
-      return '25:00 rồi đó... còn ' + (stats.total - stats.done) + ' việc, làm nhẹ tay rồi đi ngủ sớm nha 💠';
-    }
-    return slotIdx === 0
-      ? ('Còn ' + (stats.total - stats.done) + ' bài nữa là FULL COMBO hôm nay! Mở 🎤 Stage chiến luôn ♪')
-      : ('Tụi mình ngồi ngay góc lịch cổ vũ cho bạn nè — cứ chốt từng việc một nhé ✦');
-  }
-
-  function renderCornerChibis() {
-    var box = document.getElementById('sekaiCalChibis');
+  function renderCalChibis() {
+    var box = document.getElementById('skCalChibis');
     if (!box) return;
-    [0, 1].forEach(function (slotIdx) {
-      var el = box.querySelector('[data-sk-chibi="' + slotIdx + '"]');
-      if (!el) return;
-      if (cfg.customChibi[slotIdx]) {
-        el.innerHTML = '<img src="' + cfg.customChibi[slotIdx] + '" alt="Chibi ' + (slotIdx + 1) + '" />';
-      } else {
-        var cid = cfg.chibiDuo[slotIdx];
-        if (typeof cid !== 'number') cid = slotIdx;
-        el.innerHTML = buildChibiStickerSvg(cid, 'cal' + slotIdx, chibiExprState[slotIdx]);
-      }
+    withDomGuard(function () {
+      [0, 1].forEach(function (slot) {
+        var el = box.querySelector('[data-cal-slot="' + slot + '"]');
+        if (!el) return;
+        if (cfg.customCalPng[slot]) {
+          el.innerHTML = '<img src="' + cfg.customCalPng[slot] + '" alt="Chibi ' + (slot + 1) + '" />';
+        } else {
+          var cid = cfg.calDuo[slot] || (slot === 0 ? 'miku-stage' : 'miku-empty');
+          el.innerHTML = buildChibiSvg(cid, { expr: calExpr[slot], tilt: slot === 0 ? -5 : 5, uid: 'cal' + slot });
+        }
+      });
     });
   }
 
-  function hopCornerChibis() {
-    var box = document.getElementById('sekaiCalChibis');
+  function hopCalChibis() {
+    var box = document.getElementById('skCalChibis');
     if (!box) return;
-    box.querySelectorAll('.sekai-corner-chibi').forEach(function (el) {
+    box.querySelectorAll('.sk-cal-chibi').forEach(function (el) {
       el.classList.remove('hop');
       void el.offsetWidth;
       el.classList.add('hop');
     });
   }
 
-  function mountCalendarDecor() {
-    var calCard = document.querySelector('.calendar-card');
-    if (!calCard) return;
+  function ensureCalendarDecor() {
+    var cal = document.querySelector('.calendar-card');
+    if (!cal) return;
 
-    if (!document.getElementById('sekaiCalWinBar')) {
-      var bar = document.createElement('div');
-      bar.id = 'sekaiCalWinBar';
-      bar.innerHTML =
-        '<span class="sekai-cal-win-tag" id="sekaiCalWinTag">STAGE SEKAI // SCHEDULE</span>' +
-        '<span class="sekai-win-btns">' +
-          '<button type="button" class="sekai-win-btn" id="skWinStageBtn" title="Mở Sân Khấu Stage">🎤</button>' +
-          '<button type="button" class="sekai-win-btn" id="skWinMinBtn" title="Chế độ tập trung (_)">_</button>' +
-          '<button type="button" class="sekai-win-btn" id="skWinMaxBtn" title="Tùy chỉnh Chibi (□)">□</button>' +
-          '<button type="button" class="sekai-win-btn" id="skWinCloseBtn" title="Đóng (×)">×</button>' +
-        '</span>';
-      calCard.prepend(bar);
+    withDomGuard(function () {
+      if (!document.getElementById('skCalBar')) {
+        var bar = document.createElement('div');
+        bar.id = 'skCalBar';
+        bar.innerHTML =
+          '<span class="sk-cal-tag" id="skCalTag">STAGE SEKAI</span>' +
+          '<span class="sk-win-ctrls">' +
+            '<button type="button" class="sk-win-btn" id="skCalDuoBtn" title="Đổi 2 bé Chibi ngồi góc Lịch">👯</button>' +
+            '<button type="button" class="sk-win-btn" id="skCalMinBtn" title="Live Focus (_)">_</button>' +
+            '<button type="button" class="sk-win-btn" id="skCalMaxBtn" title="Mở Sân Khấu (□)">□</button>' +
+            '<button type="button" class="sk-win-btn" id="skCalCloseBtn" title="Đóng (×)">×</button>' +
+          '</span>';
+        cal.prepend(bar);
 
-      bar.querySelector('#skWinStageBtn').addEventListener('click', function () {
-        playSekaiSfx('tap');
-        openStageModal('setlist');
-      });
-      bar.querySelector('#skWinMinBtn').addEventListener('click', function () {
-        playSekaiSfx('tap');
-        openStageModal('live');
-      });
-      bar.querySelector('#skWinMaxBtn').addEventListener('click', function () {
-        playSekaiSfx('tap');
-        openStageModal('chibi');
-      });
-      bar.querySelector('#skWinCloseBtn').addEventListener('click', function () {
-        playSekaiSfx('tap');
-        hopCornerChibis();
-        showCalSpeech('Ê khoan!! Đang ngồi giữ góc lịch đẹp mà đừng bấm × đuổi tụi mình chứ!');
-      });
-    }
-
-    if (!document.getElementById('sekaiCalChibis')) {
-      var chibis = document.createElement('div');
-      chibis.id = 'sekaiCalChibis';
-      chibis.innerHTML =
-        '<div class="sekai-corner-chibi" data-sk-chibi="0" title="Chạm để trò chuyện"></div>' +
-        '<div class="sekai-corner-chibi" data-sk-chibi="1" title="Chạm để trò chuyện"></div>';
-      calCard.prepend(chibis);
-
-      var cycleE = ['default', 'happy', 'wink'];
-      chibis.querySelectorAll('.sekai-corner-chibi').forEach(function (cEl) {
-        cEl.addEventListener('click', function () {
-          var idx = parseInt(cEl.getAttribute('data-sk-chibi'), 10);
-          chibiExprState[idx] = cycleE[(cycleE.indexOf(chibiExprState[idx]) + 1) % cycleE.length];
-          renderCornerChibis();
-          cEl.classList.remove('hop');
-          void cEl.offsetWidth;
-          cEl.classList.add('hop');
-          playSekaiSfx('tap');
-          showCalSpeech(buildAreaLine(idx));
+        bar.querySelector('#skCalDuoBtn').addEventListener('click', function () { playSfx('tap'); openHub('duo'); });
+        bar.querySelector('#skCalMinBtn').addEventListener('click', function () { playSfx('tap'); openHub('live'); });
+        bar.querySelector('#skCalMaxBtn').addEventListener('click', function () { playSfx('tap'); openHub('setlist'); });
+        bar.querySelector('#skCalCloseBtn').addEventListener('click', function () {
+          playSfx('tap'); hopCalChibis();
+          showCalSpeech('Ê khoan!! Đang ngồi canh lịch đẹp mà đừng bấm × đuổi tụi mình chứ!');
         });
-      });
-    }
+      }
 
-    if (!document.getElementById('sekaiCalSpeech')) {
-      var sp = document.createElement('div');
-      sp.id = 'sekaiCalSpeech';
-      sp.addEventListener('click', function () { sp.classList.remove('show'); });
-      calCard.prepend(sp);
-    }
+      if (!document.getElementById('skCalChibis')) {
+        var chibis = document.createElement('div');
+        chibis.id = 'skCalChibis';
+        chibis.innerHTML =
+          '<div class="sk-cal-chibi" data-cal-slot="0" title="Chạm để trò chuyện hoặc đổi bé"></div>' +
+          '<div class="sk-cal-chibi" data-cal-slot="1" title="Chạm để trò chuyện hoặc đổi bé"></div>';
+        cal.prepend(chibis);
 
-    renderCornerChibis();
-    var wObj = WORLDS.find(function (w) { return w.id === cfg.world; }) || WORLDS[0];
-    var tag = document.getElementById('sekaiCalWinTag');
-    if (tag) tag.textContent = wObj.title;
+        var es = ['wink', 'happy', 'default'];
+        chibis.addEventListener('click', function (e) {
+          var el = e.target && e.target.closest ? e.target.closest('[data-cal-slot]') : null;
+          if (!el) return;
+          var slot = parseInt(el.getAttribute('data-cal-slot'), 10);
+          calExpr[slot] = es[(es.indexOf(calExpr[slot]) + 1) % es.length];
+          renderCalChibis();
+          el.classList.remove('hop'); void el.offsetWidth; el.classList.add('hop');
+          playSfx('tap');
+          var cObj = getChar(cfg.calDuo[slot]);
+          var stats = getTodayStats();
+          var msg = stats.total === 0
+            ? (escHtml(cObj.shortName) + ': Hôm nay trống lịch nè! ')
+            : (stats.done === stats.total
+              ? (escHtml(cObj.shortName) + ': ALL CLEAR rồi đỉnh quá ♪ ')
+              : (escHtml(cObj.shortName) + ': Còn ' + (stats.total - stats.done) + ' việc nữa cố lên ♪ '));
+          showCalSpeech(msg + '<button type="button" class="sk-pill active" data-open-duo="1" style="height:20px;padding:0 7px;font-size:10px;margin-left:4px;">✎ Đổi 2 bé</button>');
+        });
+      }
+
+      if (!document.getElementById('skCalSpeech')) {
+        var sp = document.createElement('div');
+        sp.id = 'skCalSpeech';
+        sp.addEventListener('click', function (e) {
+          if (e.target && e.target.closest && e.target.closest('[data-open-duo]')) {
+            sp.classList.remove('show');
+            openHub('duo');
+            return;
+          }
+          sp.classList.remove('show');
+        });
+        cal.prepend(sp);
+      }
+
+      var tag = document.getElementById('skCalTag');
+      if (tag) tag.textContent = getWorld(cfg.world).title;
+    });
+
+    renderCalChibis();
   }
 
-  /* --------------------------------------------------------------------------
-     8. BIẾN HÓA NÚT "VÀO TRẬN" -> "🎤 STAGE" (VÀ HOÀN NGUYÊN KHI TẮT SEKAI)
-     -------------------------------------------------------------------------- */
-  var MORPH_RULES = [
-    { match: /vào\s*trận/i, label: '🎤 Stage',     isStage: true  },
-    { match: /túi\s*mù/i,   label: '💎 Gacha Mù',  isStage: false },
-    { match: /boss/i,       label: '⚡ Show Live',  isStage: false }
-  ];
-  var originalBattleBtnRef = null;
-  var bypassStageIntercept = false;
+  /* ==========================================================================
+     11. TÍCH HỢP ICON SEKAI VÀO KHAY ✨ TIỆN ÍCH (#tidyItems) & ĐỒNG BỘ NÚT GỐC
+     ========================================================================== */
+  var origBattleBtn = null;
+  var origShopBtn = null;
+  var bypassBattle = false;
+  var bypassShop = false;
 
-  function syncMorphedButtons() {
-    var btns = document.querySelectorAll('#tidyItems button, #tidyItems .tidy-adopted-btn, #id-upgrade-dock button');
-    btns.forEach(function (btn) {
-      if (!btn || btn.id === 'soulDockBtn') return;
-      if (!btn.getAttribute('data-sk-rule')) {
-        var txt = (btn.textContent || '').trim();
-        for (var r = 0; r < MORPH_RULES.length; r++) {
-          if (MORPH_RULES[r].match.test(txt)) {
-            btn.setAttribute('data-sk-orig-html', btn.innerHTML);
-            btn.setAttribute('data-sk-rule', String(r));
-            if (MORPH_RULES[r].isStage) originalBattleBtnRef = btn;
-            break;
+  function syncTrayAndDock() {
+    withDomGuard(function () {
+      // 1. Gắn 4 nút SEKAI vào khay ✨ Tiện ích (#tidyItems) — chỉ tạo 1 lần!
+      var tidyItems = document.getElementById('tidyItems');
+      if (tidyItems) {
+        var trayBtns = [
+          { id: 'skTrayWb',    ord: 'tidy-order-1', text: '👗 Tủ SEKAI',   hot: true,  tab: 'wardrobe' },
+          { id: 'skTrayDuo',   ord: 'tidy-order-2', text: '👯 2 Bé Lịch',  hot: false, tab: 'duo' },
+          { id: 'skTrayStamp', ord: 'tidy-order-3', text: '🏷️ Stamp Lịch', hot: false, tab: 'stamps' },
+          { id: 'skTrayGacha', ord: 'tidy-order-4', text: '💎 Gacha 4★',   hot: false, tab: 'gacha' },
+          { id: 'skTrayIc10',  ord: 'tidy-order-5', text: '🌟 10 Icons',   hot: false, tab: 'icons' }
+        ];
+        trayBtns.forEach(function (spec) {
+          var b = document.getElementById(spec.id);
+          if (!b) {
+            b = document.createElement('button');
+            b.type = 'button';
+            b.id = spec.id;
+            b.className = 'tidy-adopted-btn sk-tray-only ' + spec.ord + (spec.hot ? ' sk-hot' : '');
+            b.textContent = spec.text;
+            b.addEventListener('click', function () { playSfx('tap'); openHub(spec.tab); });
+          }
+          if (b.parentNode !== tidyItems) tidyItems.appendChild(b);
+        });
+      }
+
+      // 2. Đổi "Vào trận" -> "🎤 Stage", "Túi mù" -> "💎 Gacha Mù", "Boss" -> "⚡ Show Live"
+      var rules = [
+        { re: /vào\s*trận/i, lbl: '🎤 Stage',    stage: true  },
+        { re: /túi\s*mù/i,   lbl: '💎 Gacha Mù', stage: false },
+        { re: /boss/i,       lbl: '⚡ Show Live', stage: false }
+      ];
+      document.querySelectorAll('#tidyItems button, #id-upgrade-dock button').forEach(function (btn) {
+        if (!btn || btn.id.indexOf('skTray') === 0 || btn.id === 'soulDockBtn') return;
+        if (!btn.getAttribute('data-sk-rule')) {
+          var t = (btn.textContent || '').trim();
+          for (var r = 0; r < rules.length; r++) {
+            if (rules[r].re.test(t)) {
+              btn.setAttribute('data-sk-orig', btn.innerHTML);
+              btn.setAttribute('data-sk-rule', String(r));
+              break;
+            }
           }
         }
-      }
-      var rStr = btn.getAttribute('data-sk-rule');
-      if (rStr === null) return;
-      var rule = MORPH_RULES[parseInt(rStr, 10)];
-      var origHtml = btn.getAttribute('data-sk-orig-html');
-      if (!rule || origHtml === null) return;
-
-      if (rule.isStage) originalBattleBtnRef = btn;
-
-      if (cfg.enabled) {
-        if ((btn.textContent || '').trim() !== rule.label) {
-          btn.textContent = rule.label;
+        var rIdx = btn.getAttribute('data-sk-rule');
+        if (rIdx === null) return;
+        var rule = rules[parseInt(rIdx, 10)];
+        if (rule.stage) origBattleBtn = btn;
+        if (cfg.enabled) {
+          if (btn.textContent.trim() !== rule.lbl) btn.textContent = rule.lbl;
+          if (rule.stage) btn.classList.add('sk-stage-morphed');
+        } else {
+          var orig = btn.getAttribute('data-sk-orig');
+          if (orig !== null && btn.innerHTML !== orig) btn.innerHTML = orig;
+          btn.classList.remove('sk-stage-morphed');
         }
-        if (rule.isStage) btn.classList.add('sekai-stage-morphed');
-      } else {
-        if (btn.innerHTML !== origHtml) {
-          btn.innerHTML = origHtml;
+      });
+
+      // 3. Đổi nút "Tủ đồ" dưới thanh đáy -> "👗 Tủ SEKAI"
+      document.querySelectorAll('.bottom-dock button, #btnShop, #btnOpenShop').forEach(function (b) {
+        if (!b || b.id === 'tidyDockBtn') return;
+        if (!b.getAttribute('data-sk-shop')) {
+          if (/tủ\s*(đồ|thỏ)/i.test(b.textContent || '')) {
+            b.setAttribute('data-sk-shop', '1');
+            b.setAttribute('data-sk-shop-orig', b.innerHTML);
+          }
         }
-        btn.classList.remove('sekai-stage-morphed');
-      }
+        if (b.getAttribute('data-sk-shop') === '1') {
+          origShopBtn = b;
+          if (cfg.enabled) {
+            if (b.textContent.trim() !== '👗 Tủ SEKAI') b.textContent = '👗 Tủ SEKAI';
+          } else {
+            var o = b.getAttribute('data-sk-shop-orig');
+            if (o !== null && b.innerHTML !== o) b.innerHTML = o;
+          }
+        }
+      });
     });
   }
 
-  // Khi đang bật SEKAI, bấm nút "🎤 Stage" (vốn là "Vào trận") sẽ mở Sân Khấu Colorful Stage!
-  document.addEventListener('click', function (e) {
-    if (!cfg.enabled || bypassStageIntercept) return;
-    var btn = e.target && e.target.closest ? e.target.closest('.sekai-stage-morphed') : null;
-    if (!btn) return;
-    e.preventDefault();
-    e.stopImmediatePropagation();
-    playSekaiSfx('world');
-    openStageModal('setlist');
-  }, true);
-
-  // Phản ứng PERFECT! / FULL COMBO! chỉ khi tick HOÀN THÀNH việc (không kêu khi bỏ tick)
+  // Bắt sự kiện bấm nút "🎤 Stage" & "👗 Tủ SEKAI" (chỉ khi đang bật SEKAI)
   document.addEventListener('click', function (e) {
     if (!cfg.enabled) return;
-    var chk = e.target && e.target.closest ? e.target.closest('.task-check, .task-card input[type="checkbox"]') : null;
-    if (!chk) return;
-    var prevDone = getTodayTaskStats().done;
-    var cx = e.clientX || (bgW / 2);
-    var cy = e.clientY || (bgH / 2);
-    setTimeout(function () {
-      var stats = getTodayTaskStats();
-      syncMascotHud();
-      if (stats.done <= prevDone) return;
-      if (stats.total > 0 && stats.done === stats.total) {
-        playSekaiSfx('fullcombo');
-        safeVibrate([15, 25, 20]);
-        spawnSekaiBurst(cx, cy, '★ FULL COMBO! ★');
-        hopCornerChibis();
-        showCalSpeech('★ FULL COMBO!! Quét sạch ' + stats.done + '/' + stats.total + ' việc hôm nay rồi!');
-      } else {
-        playSekaiSfx('perfect');
-        safeVibrate(12);
-        spawnSekaiBurst(cx, cy, 'PERFECT! ♪');
-        hopCornerChibis();
+    if (!bypassBattle) {
+      var stBtn = e.target && e.target.closest ? e.target.closest('.sk-stage-morphed') : null;
+      if (stBtn) {
+        e.preventDefault(); e.stopImmediatePropagation();
+        playSfx('tap'); openHub('setlist'); return;
       }
-    }, 90);
-  }, false);
+    }
+    if (!bypassShop) {
+      var shBtn = e.target && e.target.closest ? e.target.closest('[data-sk-shop="1"]') : null;
+      if (shBtn) {
+        e.preventDefault(); e.stopImmediatePropagation();
+        playSfx('tap'); openHub('wardrobe'); return;
+      }
+    }
+  }, true);
 
-  /* --------------------------------------------------------------------------
-     9. MODAL "🎤 COLORFUL STAGE" 4 TAB (SETLIST / LIVE FOCUS / GACHA / CHIBI)
-     -------------------------------------------------------------------------- */
-  var stageTab = 'setlist';
-  var pomoSec = cfg.pomoMinutes * 60;
-  var pomoOn = false;
-  var pomoTimer = null;
-  var liveCombo = 0;
-  var lastGachaText = '';
-  var gachaSpinning = false;
-  var uploadAction = null; // { kind: 'chibi'|'icon', idx: number }
-  var iconUploadActive = false;
+  /* ==========================================================================
+     12. STAMP CHIBI ĐÓNG LÊN LỊCH THÁNG (.cal-cell)
+     ========================================================================== */
+  var activeStamp = 'wonderhoy';
+  var stampMode = false;
 
-  function ensureFileInput() {
-    var inp = document.getElementById('sekaiFileInput');
+  function applyCalendarStamps() {
+    var cells = document.querySelectorAll('.cal-cell');
+    if (!cells.length) return;
+    var y = (typeof viewYear !== 'undefined') ? viewYear : new Date().getFullYear();
+    var m = (typeof viewMonth !== 'undefined') ? viewMonth : new Date().getMonth();
+
+    withDomGuard(function () {
+      cells.forEach(function (cell) {
+        var old = cell.querySelector('.sk-cal-stamp');
+        if (cell.classList.contains('empty') || cell.classList.contains('other-month')) {
+          if (old) old.remove();
+          return;
+        }
+        var dk = cell.getAttribute('data-date') || cell.getAttribute('data-soul-date') || cell.getAttribute('data-sk-date');
+        if (!dk) {
+          var mt = (cell.textContent || '').trim().match(/^(\d{1,2})/);
+          if (mt) {
+            var dn = parseInt(mt[1], 10);
+            if (dn >= 1 && dn <= 31) {
+              dk = y + '-' + pad2(m + 1) + '-' + pad2(dn);
+              cell.setAttribute('data-sk-date', dk);
+            }
+          }
+        }
+        var sid = dk ? cfg.calendarStamps[dk] : null;
+        if (sid) {
+          var stObj = STAMPS.find(function (x) { return x.id === sid; });
+          if (stObj) {
+            if (old && old.getAttribute('data-sid') === sid) return; // KHÔNG ghi lại DOM nếu đã đúng Stamp!
+            if (!old) {
+              old = document.createElement('span');
+              old.className = 'sk-cal-stamp';
+              cell.appendChild(old);
+            }
+            old.setAttribute('data-sid', sid);
+            old.title = stObj.label;
+            old.innerHTML = buildStampSvg(stObj);
+            return;
+          }
+        }
+        if (old) old.remove();
+      });
+    });
+  }
+
+  function renderStampPaintBar() {
+    var bar = document.getElementById('skStampPaintBar');
+    if (!bar) {
+      bar = document.createElement('div');
+      bar.id = 'skStampPaintBar';
+      document.body.appendChild(bar);
+    }
+    bar.classList.toggle('open', Boolean(stampMode && cfg.enabled));
+    if (!stampMode || !cfg.enabled) return;
+    var chosen = STAMPS.find(function (x) { return x.id === activeStamp; }) || STAMPS[0];
+    bar.innerHTML =
+      '<span>🏷️ Chạm ô ngày để đóng Stamp: <b>' + (activeStamp === 'erase' ? '🧹 Tẩy' : escHtml(chosen.label)) + '</b></span>' +
+      '<button type="button" class="sk-pill" id="skStErase">🧹 Tẩy</button>' +
+      '<button type="button" class="sk-pill active" id="skStDone">✓ Xong</button>';
+    bar.querySelector('#skStErase').addEventListener('click', function () { activeStamp = 'erase'; renderStampPaintBar(); });
+    bar.querySelector('#skStDone').addEventListener('click', function () { stampMode = false; renderStampPaintBar(); safeToast('✨ Đã lưu Stamp trên Lịch!'); });
+  }
+
+  document.addEventListener('click', function (e) {
+    if (!stampMode || !cfg.enabled) return;
+    var cell = e.target && e.target.closest ? e.target.closest('.cal-cell') : null;
+    if (!cell || cell.classList.contains('empty') || cell.classList.contains('other-month')) return;
+    var dk = cell.getAttribute('data-date') || cell.getAttribute('data-soul-date') || cell.getAttribute('data-sk-date');
+    if (!dk) { applyCalendarStamps(); dk = cell.getAttribute('data-sk-date'); }
+    if (!dk) return;
+    e.preventDefault(); e.stopImmediatePropagation();
+    if (activeStamp === 'erase') delete cfg.calendarStamps[dk];
+    else cfg.calendarStamps[dk] = activeStamp;
+    saveCfg();
+    applyCalendarStamps();
+    playSfx('stamp');
+  }, true);
+
+  /* ==========================================================================
+     13. MODAL HỢP NHẤT COLORFUL STAGE HUB (6 TAB GỌN GÀNG, BẤM MƯỢT 100%)
+         setlist | wardrobe | duo | stamps | gacha | live | icons
+     ========================================================================== */
+  var hubTab = 'setlist';
+  var uploadCtx = null; // { kind: 'hero'|'cal'|'icon', idx: number }
+  var iconUploadOn = false;
+  var pomoSec = cfg.pomoMinutes * 60, pomoOn = false, pomoTimer = null, liveCombo = 0;
+  var gachaPhase = 'idle', gachaMsg = '';
+
+  function ensureUploadInput() {
+    var inp = document.getElementById('skFileUpload');
     if (inp) return inp;
     inp = document.createElement('input');
-    inp.type = 'file';
-    inp.id = 'sekaiFileInput';
-    inp.accept = 'image/*';
+    inp.type = 'file'; inp.id = 'skFileUpload'; inp.accept = 'image/*';
     inp.addEventListener('change', function (e) {
       var f = e.target.files && e.target.files[0];
-      if (!f || !uploadAction) return;
-      var act = { kind: uploadAction.kind, idx: uploadAction.idx };
-      var reader = new FileReader();
-      reader.onload = function (ev) {
+      if (!f || !uploadCtx) return;
+      var act = { kind: uploadCtx.kind, idx: uploadCtx.idx };
+      var r = new FileReader();
+      r.onload = function (ev) {
         var img = new Image();
         img.onload = function () {
           var c = document.createElement('canvas');
           var g;
-          if (act.kind === 'chibi') {
+          if (act.kind === 'icon') {
+            var sz = 128; c.width = sz; c.height = sz;
+            g = c.getContext('2d'); g.fillStyle = '#FFFFFF'; g.fillRect(0, 0, sz, sz);
+            var side = Math.min(img.width, img.height);
+            g.drawImage(img, (img.width - side) / 2, (img.height - side) / 2, side, side, 0, 0, sz, sz);
+            cfg.customIcons[act.idx] = c.toDataURL('image/jpeg', 0.82);
+          } else {
             var maxD = 200;
             var sc = Math.min(maxD / img.width, maxD / img.height, 1);
             c.width = Math.max(1, Math.round(img.width * sc));
             c.height = Math.max(1, Math.round(img.height * sc));
-            g = c.getContext('2d');
-            g.clearRect(0, 0, c.width, c.height);
+            g = c.getContext('2d'); g.clearRect(0, 0, c.width, c.height);
             g.drawImage(img, 0, 0, c.width, c.height);
-            cfg.customChibi[act.idx] = c.toDataURL('image/png');
-            if (saveCfg()) {
-              renderCornerChibis();
-              safeToast('✨ Đã cho bé Chibi riêng ngồi lên góc Lịch!');
-              if (stageTab === 'chibi') renderStageModal();
-            }
-          } else {
-            var sz = 128;
-            c.width = sz; c.height = sz;
-            g = c.getContext('2d');
-            g.fillStyle = '#FFFFFF'; g.fillRect(0, 0, sz, sz);
-            var side = Math.min(img.width, img.height);
-            g.drawImage(img, (img.width - side) / 2, (img.height - side) / 2, side, side, 0, 0, sz, sz);
-            cfg.customIcons[act.idx] = c.toDataURL('image/jpeg', 0.82);
-            if (saveCfg()) {
-              safeToast('📸 Đã gắn ảnh vào Ô Icon #' + (act.idx + 1) + '!');
-              if (stageTab === 'chibi') renderStageModal();
-            }
+            var url = c.toDataURL('image/png');
+            if (act.kind === 'hero') cfg.customMascotPng = url;
+            else cfg.customCalPng[act.idx] = url;
+          }
+          if (saveCfg()) {
+            renderMainMascot();
+            renderCalChibis();
+            renderHubModal();
+            safeToast('✨ Đã cập nhật ảnh Chibi riêng!');
           }
         };
         img.src = ev.target.result;
       };
-      reader.readAsDataURL(f);
+      r.readAsDataURL(f);
       inp.value = '';
     });
     document.body.appendChild(inp);
     return inp;
   }
 
-  function renderStageModal() {
-    var modal = document.getElementById('sekaiStageModal');
+  function openHub(tab) {
+    if (tab) hubTab = tab;
+    renderHubModal();
+    var m = document.getElementById('sekaiHubModal');
+    if (m) m.classList.add('open');
+  }
+
+  function renderHubModal() {
+    var modal = document.getElementById('sekaiHubModal');
     if (!modal) {
       modal = document.createElement('div');
-      modal.id = 'sekaiStageModal';
-      modal.className = 'modal-overlay-sekai';
-      modal.addEventListener('click', function (e) {
-        if (e.target === modal) modal.classList.remove('open');
-      });
+      modal.id = 'sekaiHubModal';
+      modal.addEventListener('click', function (e) { if (e.target === modal) modal.classList.remove('open'); });
       document.body.appendChild(modal);
     }
 
-    var wObj = WORLDS.find(function (w) { return w.id === cfg.world; }) || WORLDS[0];
     var tabs = [
-      { id: 'setlist', label: '🎵 Setlist Hôm Nay' },
-      { id: 'live',    label: '🎤 Live Focus' },
-      { id: 'gacha',   label: '💎 Gacha Pha Lê' },
-      { id: 'chibi',   label: '🎨 Chibi & 10 Icon' }
+      { id: 'setlist',  lbl: '🎵 Setlist' },
+      { id: 'wardrobe', lbl: '👗 Tủ SEKAI' },
+      { id: 'duo',      lbl: '👯 2 Bé Lịch' },
+      { id: 'stamps',   lbl: '🏷️ Stamp' },
+      { id: 'gacha',    lbl: '💎 Gacha 4★' },
+      { id: 'live',     lbl: '🎤 Live' },
+      { id: 'icons',    lbl: '🌟 10 Icons' }
     ];
 
+    var w = getWorld(cfg.world);
     modal.innerHTML =
-      '<div class="sk-stage-win" role="dialog" aria-label="Colorful Stage">' +
-        '<div class="sk-stage-bar">' +
-          '<span>' + wObj.icon + ' COLORFUL STAGE — ' + escHtml(wObj.name) + '</span>' +
-          '<button type="button" class="sekai-win-btn" id="skCloseStageModal">×</button>' +
+      '<div class="sk-hub-win" role="dialog" aria-label="Colorful Stage Hub">' +
+        '<div class="sk-hub-bar">' +
+          '<span>' + w.icon + ' COLORFUL STAGE — ' + escHtml(w.name) + '</span>' +
+          '<button type="button" class="sk-win-btn" id="skCloseHub">×</button>' +
         '</div>' +
-        '<div class="sk-stage-tabs">' +
+        '<div class="sk-hub-tabs">' +
           tabs.map(function (t) {
-            return '<button type="button" class="sk-stage-tab ' + (stageTab === t.id ? 'active' : '') + '" data-skt="' + t.id + '">' + t.label + '</button>';
+            return '<button type="button" class="sk-pill ' + (hubTab === t.id ? 'active' : '') + '" data-htab="' + t.id + '">' + t.lbl + '</button>';
           }).join('') +
         '</div>' +
-        '<div class="sk-stage-body" id="skStageBody"></div>' +
+        '<div class="sk-hub-body" id="skHubBody"></div>' +
       '</div>';
 
-    modal.querySelector('#skCloseStageModal').addEventListener('click', function () {
-      modal.classList.remove('open');
-    });
-    modal.querySelectorAll('[data-skt]').forEach(function (b) {
-      b.addEventListener('click', function () {
-        stageTab = b.getAttribute('data-skt');
-        playSekaiSfx('tap');
-        renderStageModal();
-      });
+    modal.querySelector('#skCloseHub').addEventListener('click', function () { modal.classList.remove('open'); });
+    modal.querySelectorAll('[data-htab]').forEach(function (b) {
+      b.addEventListener('click', function () { hubTab = b.getAttribute('data-htab'); playSfx('tap'); renderHubModal(); });
     });
 
-    var body = modal.querySelector('#skStageBody');
-    if (stageTab === 'setlist') renderSetlistTab(body);
-    else if (stageTab === 'live') renderLiveFocusTab(body);
-    else if (stageTab === 'gacha') renderGachaTab(body);
-    else renderChibiProfileTab(body);
+    var body = modal.querySelector('#skHubBody');
+    if (hubTab === 'setlist') renderTabSetlist(body);
+    else if (hubTab === 'wardrobe') renderTabWardrobe(body);
+    else if (hubTab === 'duo') renderTabCalendarDuo(body);
+    else if (hubTab === 'stamps') renderTabStamps(body);
+    else if (hubTab === 'gacha') renderTabGacha(body);
+    else if (hubTab === 'live') renderTabLive(body);
+    else renderTabIcons10(body);
   }
 
-  /* --- TAB 1: SETLIST HÔM NAY (ĐỒNG BỘ TRỰC TIẾP VỚI state.tasks) --- */
-  function renderSetlistTab(body) {
-    var stats = getTodayTaskStats();
-    var rowsHtml = stats.list.length === 0
-      ? '<div style="text-align:center;padding:18px 8px;font-size:13px;font-weight:700;opacity:0.75;">Hôm nay chưa có đầu việc nào — bấm <b>+ THÊM LỊCH</b> dưới thanh đáy để thêm bài vào Setlist nha ♪</div>'
-      : stats.list.map(function (t) {
-          var dCls = t.diff === 'boss' ? 'sk-diff-boss' : (t.diff === 'hard' ? 'sk-diff-hard' : 'sk-diff-easy');
-          var dLbl = t.diff === 'boss' ? 'MASTER' : (t.diff === 'hard' ? 'EXPERT' : 'NORMAL');
-          var reward = t.diff === 'boss' ? 50 : (t.diff === 'hard' ? 25 : 10);
-          return (
-            '<div class="sk-track-row ' + (t.done ? 'done' : '') + '">' +
-              '<div style="min-width:0;flex:1 1 auto;">' +
-                '<span class="sk-diff-tag ' + dCls + '">' + dLbl + '</span>' +
-                '<span style="font-size:13px;font-weight:800;' + (t.done ? 'text-decoration:line-through;' : '') + '">' + escHtml(t.title) + '</span>' +
-              '</div>' +
-              '<button type="button" class="sekai-w-pill ' + (t.done ? '' : 'active') + '" data-sk-clear="' + escHtml(t.id) + '">' + (t.done ? '✓ CLEAR' : ('♪ +' + reward + 'xu')) + '</button>' +
-            '</div>'
-          );
-        }).join('');
-
+  /* --- TAB 1: SETLIST HÔM NAY --- */
+  function renderTabSetlist(body) {
+    var stats = getTodayStats();
     body.innerHTML =
-      '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:9px;padding:8px 10px;border-radius:14px;background:#FFF4FA;border:1.6px solid #D8C9EE;">' +
-        '<span style="font-family:var(--font-hand);font-weight:800;font-size:13px;">LIVE RANK: <b style="color:#EC2B7A;">' + stats.rank + '</b> (' + stats.done + '/' + stats.total + ' CLEAR)</span>' +
-        (originalBattleBtnRef ? '<button type="button" class="sekai-w-pill" id="skOpenOrigBattle">⚔️ Vào trận gốc</button>' : '') +
+      '<div class="sk-card" style="display:flex;align-items:center;justify-content:space-between;gap:8px;">' +
+        '<span style="font-size:13px;font-weight:900;">LIVE RANK: <b style="color:#EC2B7A;">' + stats.rank + '</b> (' + stats.done + '/' + stats.total + ' CLEAR)</span>' +
+        (origBattleBtn ? '<button type="button" class="sk-pill" id="skGoOrigBattle">⚔️ Vào trận gốc</button>' : '') +
       '</div>' +
-      rowsHtml;
+      (stats.list.length === 0
+        ? '<div style="text-align:center;padding:18px;font-size:13px;font-weight:700;opacity:0.75;">Hôm nay chưa có đầu việc nào — bấm <b>+ THÊM LỊCH</b> dưới thanh đáy để thêm bài vào Setlist ♪</div>'
+        : stats.list.map(function (t) {
+            var bg = t.diff === 'boss' ? '#EC2B7A' : (t.diff === 'hard' ? '#F59E0B' : '#10B981');
+            var lb = t.diff === 'boss' ? 'MASTER' : (t.diff === 'hard' ? 'EXPERT' : 'NORMAL');
+            var rw = t.diff === 'boss' ? 50 : (t.diff === 'hard' ? 25 : 10);
+            return (
+              '<div class="sk-track ' + (t.done ? 'done' : '') + '">' +
+                '<div style="min-width:0;flex:1 1 auto;">' +
+                  '<span class="sk-diff" style="background:' + bg + ';">' + lb + '</span>' +
+                  '<span style="font-size:13px;font-weight:800;' + (t.done ? 'text-decoration:line-through;' : '') + '">' + escHtml(t.title) + '</span>' +
+                '</div>' +
+                '<button type="button" class="sk-pill ' + (t.done ? '' : 'active') + '" data-clr="' + escHtml(t.id) + '">' + (t.done ? '✓ CLEAR' : ('♪ +' + rw + 'xu')) + '</button>' +
+              '</div>'
+            );
+          }).join(''));
 
-    var origBtn = body.querySelector('#skOpenOrigBattle');
-    if (origBtn && originalBattleBtnRef) {
-      origBtn.addEventListener('click', function () {
-        var m = document.getElementById('sekaiStageModal');
-        if (m) m.classList.remove('open');
-        bypassStageIntercept = true;
-        try { originalBattleBtnRef.click(); } finally {
-          setTimeout(function () { bypassStageIntercept = false; }, 120);
-        }
+    var ob = body.querySelector('#skGoOrigBattle');
+    if (ob && origBattleBtn) {
+      ob.addEventListener('click', function () {
+        document.getElementById('sekaiHubModal').classList.remove('open');
+        bypassBattle = true;
+        try { origBattleBtn.click(); } finally { setTimeout(function () { bypassBattle = false; }, 120); }
       });
     }
-
-    body.querySelectorAll('[data-sk-clear]').forEach(function (b) {
+    body.querySelectorAll('[data-clr]').forEach(function (b) {
       b.addEventListener('click', function (ev) {
-        var tid = b.getAttribute('data-sk-clear');
+        var tid = b.getAttribute('data-clr');
         var st = getHostState();
-        var item = (st.tasks || []).find(function (x) { return x && String(x.id) === String(tid); });
-        if (!item) return;
-        var reward = item.diff === 'boss' ? 50 : (item.diff === 'hard' ? 25 : 10);
-        item.done = !item.done;
-        if (item.done) {
-          st.coins = (Number(st.coins) || 0) + reward;
+        var it = (st.tasks || []).find(function (x) { return x && String(x.id) === String(tid); });
+        if (!it) return;
+        var rw = it.diff === 'boss' ? 50 : (it.diff === 'hard' ? 25 : 10);
+        it.done = !it.done;
+        if (it.done) {
+          var bonus = cfg.superFeverCharges > 0 ? 15 : 0;
+          if (bonus) cfg.superFeverCharges -= 1;
+          st.coins = (Number(st.coins) || 0) + rw + bonus;
+          cfg.kizunaXp += 4;
+          saveCfg();
         }
-        safeSaveHost();
-        safeRenderHost();
-        syncMascotHud();
-        var after = getTodayTaskStats();
-        if (item.done) {
+        saveHost(); renderHost(); renderMainMascot();
+        var after = getTodayStats();
+        if (it.done) {
           if (after.total > 0 && after.done === after.total) {
-            playSekaiSfx('fullcombo');
-            spawnSekaiBurst(ev.clientX || bgW / 2, ev.clientY || bgH / 2, '★ FULL COMBO! ★');
+            playSfx('fullcombo'); spawnJudgeBurst(ev.clientX || bgW / 2, ev.clientY || bgH / 2, '★ FULL COMBO! ★');
           } else {
-            playSekaiSfx('perfect');
-            spawnSekaiBurst(ev.clientX || bgW / 2, ev.clientY || bgH / 2, 'PERFECT! +' + reward + 'xu');
+            playSfx('perfect'); spawnJudgeBurst(ev.clientX || bgW / 2, ev.clientY || bgH / 2, 'PERFECT! +' + rw + 'xu');
           }
-          hopCornerChibis();
-        } else {
-          playSekaiSfx('tap');
+          hopCalChibis();
         }
-        renderSetlistTab(body);
+        renderTabSetlist(body);
       });
     });
   }
 
-  /* --- TAB 2: LIVE FOCUS POMODORO + LIGHTSTICK VIRTUAL LIVE --- */
-  function renderLiveFocusTab(body) {
-    var sticks = [
-      { col: '#5EEAD4', name: 'Miku Teal' },
-      { col: '#FF75B5', name: 'Sakura' },
-      { col: '#FACC15', name: 'Rin Gold' },
-      { col: '#C084FC', name: '25:00' }
-    ];
-    var mm = Math.floor(pomoSec / 60);
-    var ss = pomoSec % 60;
-
-    body.innerHTML =
-      '<div style="text-align:center;margin-bottom:9px;padding:10px;border-radius:16px;background:#FFF4FA;border:1.6px solid #D8C9EE;">' +
-        '<div style="font-size:10.5px;font-weight:800;color:#EC2B7A;letter-spacing:1px;">FOCUS SHOW TIMER (+15 XU KHI HOÀN THÀNH)</div>' +
-        '<div id="skPomoDisp" style="font-family:ui-monospace,monospace;font-size:28px;font-weight:900;margin:4px 0;">' + pad2(mm) + ':' + pad2(ss) + '</div>' +
-        '<div style="display:flex;gap:6px;justify-content:center;flex-wrap:wrap;">' +
-          '<button type="button" class="sekai-w-pill active" id="skPomoStart">' + (pomoOn ? '⏸ Tạm dừng' : '▶ Bắt đầu tập trung') + '</button>' +
-          '<button type="button" class="sekai-w-pill" id="skPomoLen">' + (cfg.pomoMinutes === 25 ? 'Đổi 50p' : 'Đổi 25p') + '</button>' +
-        '</div>' +
-      '</div>' +
-      '<div class="sk-live-arena"><canvas id="skLiveCv" width="460" height="190" style="width:100%;height:100%;display:block;"></canvas></div>' +
-      '<div style="display:flex;gap:5px;justify-content:center;flex-wrap:wrap;">' +
-        sticks.map(function (s) {
-          return '<button type="button" class="sekai-w-pill ' + (cfg.lightstickColor === s.col ? 'active' : '') + '" data-sk-ls="' + s.col + '">' + s.name + '</button>';
-        }).join('') +
-      '</div>';
-
-    body.querySelector('#skPomoStart').addEventListener('click', function () {
-      pomoOn = !pomoOn;
-      clearInterval(pomoTimer);
-      if (pomoOn) {
-        pomoTimer = setInterval(function () {
-          if (pomoSec > 0) {
-            pomoSec -= 1;
-            var dEl = document.getElementById('skPomoDisp');
-            if (dEl) dEl.textContent = pad2(Math.floor(pomoSec / 60)) + ':' + pad2(pomoSec % 60);
-          } else {
-            pomoOn = false;
-            clearInterval(pomoTimer);
-            pomoSec = cfg.pomoMinutes * 60;
-            var st = getHostState();
-            st.coins = (Number(st.coins) || 0) + 15;
-            safeSaveHost();
-            safeRenderHost();
-            playSekaiSfx('fullcombo');
-            safeToast('🎤 Xong phiên Live Focus! +15 xu đã cộng vào ví!');
-            if (stageTab === 'live') renderLiveFocusTab(body);
-          }
-        }, 1000);
-      }
-      renderLiveFocusTab(body);
-    });
-
-    body.querySelector('#skPomoLen').addEventListener('click', function () {
-      pomoOn = false;
-      clearInterval(pomoTimer);
-      cfg.pomoMinutes = cfg.pomoMinutes === 25 ? 50 : 25;
-      pomoSec = cfg.pomoMinutes * 60;
-      saveCfg();
-      renderLiveFocusTab(body);
-    });
-
-    var cv = body.querySelector('#skLiveCv');
-    var g = cv.getContext('2d');
-    var angle = 0;
-    var spks = [];
-
-    function animLive() {
-      var m = document.getElementById('sekaiStageModal');
-      if (!m || !m.classList.contains('open') || stageTab !== 'live' || !document.body.contains(cv)) return;
-      g.clearRect(0, 0, 460, 190);
-      var beam = g.createRadialGradient(230, 10, 8, 230, 130, 190);
-      beam.addColorStop(0, cfg.lightstickColor + '66');
-      beam.addColorStop(1, 'rgba(21,26,48,0)');
-      g.fillStyle = beam;
-      g.fillRect(0, 0, 460, 190);
-
-      // Equalizer sống động
-      for (var eq = 0; eq < 14; eq++) {
-        var eh = 12 + Math.abs(Math.sin(Date.now() * 0.006 + eq * 0.6)) * (pomoOn ? 38 : 22);
-        g.fillStyle = cfg.lightstickColor + '55';
-        g.fillRect(24 + eq * 30, 190 - eh, 16, eh);
-      }
-
-      g.fillStyle = '#FFFFFF';
-      g.font = '900 15px sans-serif';
-      g.textAlign = 'center';
-      g.fillText('VIRTUAL LIVE • COMBO ' + liveCombo, 230, 28);
-      g.font = '11px sans-serif';
-      g.fillStyle = '#CBD5E1';
-      g.fillText('Lướt tay vẫy Lightstick cổ vũ lúc nghỉ giải lao!', 230, 45);
-
-      g.save();
-      g.translate(230, 178);
-      g.rotate(angle);
-      g.shadowColor = cfg.lightstickColor;
-      g.shadowBlur = 18;
-      g.fillStyle = cfg.lightstickColor;
-      g.fillRect(-9, -106, 18, 76);
-      g.shadowBlur = 0;
-      g.fillStyle = '#E2E8F0';
-      g.fillRect(-6, -30, 12, 32);
-      g.restore();
-
-      for (var i = spks.length - 1; i >= 0; i--) {
-        var sp = spks[i];
-        sp.x += sp.vx; sp.y += sp.vy; sp.life -= 0.045;
-        if (sp.life <= 0) { spks.splice(i, 1); continue; }
-        g.globalAlpha = sp.life;
-        g.fillStyle = cfg.lightstickColor;
-        g.beginPath(); g.arc(sp.x, sp.y, 3.5, 0, Math.PI * 2); g.fill();
-        g.globalAlpha = 1;
-      }
-      window.requestAnimationFrame(animLive);
-    }
-
-    var wave = function (clientX) {
-      var r = cv.getBoundingClientRect();
-      angle = Math.max(-0.75, Math.min(0.75, ((clientX - r.left) / r.width - 0.5) * 1.4));
-      liveCombo += 1;
-      for (var k = 0; k < 4; k++) {
-        spks.push({ x: 230 + Math.sin(angle) * 84, y: 84, vx: (Math.random() - 0.5) * 5, vy: -2 - Math.random() * 3, life: 1 });
-      }
-    };
-    cv.addEventListener('pointerdown', function (e) { wave(e.clientX); playSekaiSfx('tap'); });
-    cv.addEventListener('pointermove', function (e) { if (e.buttons === 1 || e.pointerType === 'touch') wave(e.clientX); });
-    body.querySelectorAll('[data-sk-ls]').forEach(function (b) {
-      b.addEventListener('click', function () {
-        cfg.lightstickColor = b.getAttribute('data-sk-ls');
-        saveCfg();
-        renderLiveFocusTab(body);
-      });
-    });
-    window.requestAnimationFrame(animLive);
-  }
-
-  /* --- TAB 3: GACHA KHỐI PHA LÊ TAM GIÁC (DÙNG XU THẬT CỦA INKDAY) --- */
-  function renderGachaTab(body) {
+  /* --- TAB 2: TỦ ĐỒ LINH VẬT CHÍNH COLORFUL STAGE --- */
+  function renderTabWardrobe(body) {
     var st = getHostState();
     var coins = Math.round(Number(st.coins) || 0);
-    var hasFree = cfg.lastFreePullDate !== todayYmd();
+    var ch = getChar(cfg.activeChar);
+    var prev = cfg.customMascotPng
+      ? '<img src="' + cfg.customMascotPng + '" style="width:100%;height:100%;object-fit:contain;" />'
+      : buildChibiSvg(ch.id, { outfit: cfg.outfit, head: cfg.head, prop: cfg.prop, aura: cfg.aura, expr: 'wink', uid: 'wbp' });
+
+    var cat = function (title, arr, field) {
+      return (
+        '<div class="sk-card">' +
+          '<div style="font-size:12px;font-weight:900;margin-bottom:6px;">' + title + '</div>' +
+          '<div class="sk-grid-3">' +
+            arr.map(function (it) {
+              var own = it.cost === 0 || cfg.ownedItems.indexOf(it.id) !== -1;
+              var eq = cfg[field] === it.id;
+              return (
+                '<div class="sk-tile ' + (eq ? 'eq' : '') + '" data-wb="' + field + ':' + it.id + ':' + it.cost + '">' +
+                  '<div>' + escHtml(it.name) + '</div>' +
+                  '<div style="font-size:10px;margin-top:2px;color:' + (eq ? '#EC2B7A' : (own ? '#10B981' : '#F59E0B')) + ';">' +
+                    (eq ? '✓ Đang mặc' : (own ? 'Đổi ngay' : ('✦ ' + it.cost + ' xu'))) +
+                  '</div>' +
+                '</div>'
+              );
+            }).join('') +
+          '</div>' +
+        '</div>'
+      );
+    };
 
     body.innerHTML =
-      '<div style="text-align:center;padding:12px;border-radius:16px;background:#FFF4FA;border:1.6px solid #D8C9EE;">' +
-        '<div style="font-size:10.5px;font-weight:800;color:#EC2B7A;letter-spacing:1px;">SEKAI CRYSTAL GACHA</div>' +
-        '<div style="font-size:12.5px;font-weight:700;margin-top:2px;">Quay Pha Lê mở Danh Hiệu 4★ &amp; Viền Holo cho 10 ô Icon</div>' +
-        '<div class="sk-crystal-btn ' + (gachaSpinning ? 'spin' : '') + '" id="skPrismOrb">' +
-          '<svg viewBox="0 0 120 120" width="106" height="106">' +
-            '<defs><linearGradient id="skPrismG" x1="0" y1="0" x2="1" y2="1">' +
-              '<stop offset="0%" stop-color="#38BDF8"/><stop offset="50%" stop-color="#FF75B5"/><stop offset="100%" stop-color="#FACC15"/>' +
-            '</linearGradient></defs>' +
-            '<polygon points="60,10 108,96 12,96" fill="url(#skPrismG)" stroke="#3D2F52" stroke-width="3" stroke-linejoin="round"/>' +
-            '<polygon points="60,10 78,96 42,96" fill="rgba(255,255,255,0.4)"/>' +
-          '</svg>' +
+      '<div class="sk-card" style="display:flex;align-items:center;gap:12px;">' +
+        '<div style="width:92px;height:92px;flex-shrink:0;">' + prev + '</div>' +
+        '<div style="flex:1 1 auto;min-width:0;">' +
+          '<div style="font-size:14px;font-weight:900;">' + escHtml(ch.name) + '</div>' +
+          '<div style="font-size:11px;font-weight:700;color:#766694;margin-bottom:6px;">Ví: <b>✦ ' + coins + ' xu</b> • Mảnh: <b>💎 ' + cfg.wishPieces + '</b></div>' +
+          '<div style="display:flex;gap:5px;flex-wrap:wrap;">' +
+            '<button type="button" class="sk-pill active" id="skUpHero">🖼️ Ảnh PNG riêng</button>' +
+            (cfg.customMascotPng ? '<button type="button" class="sk-pill" id="skClrHero">↺ Nét vẽ SEKAI</button>' : '') +
+            (origShopBtn ? '<button type="button" class="sk-pill" id="skGoOrigShop">🐰 Tủ InkDay gốc</button>' : '') +
+          '</div>' +
         '</div>' +
-        '<div style="min-height:40px;font-size:12.5px;font-weight:800;margin-bottom:8px;">' +
-          (lastGachaText ? escHtml(lastGachaText) : 'Chạm khối pha lê hoặc bấm nút bên dưới để quay!') +
+      '</div>' +
+      '<div class="sk-card">' +
+        '<div style="font-size:12px;font-weight:900;margin-bottom:6px;">🎤 Chọn 1 trong 6 Nhân Vật Chính</div>' +
+        '<div class="sk-grid-3">' +
+          CHARACTERS.map(function (c) {
+            var act = !cfg.customMascotPng && cfg.activeChar === c.id;
+            return (
+              '<div class="sk-tile ' + (act ? 'eq' : '') + '" data-hero="' + c.id + '">' +
+                '<div style="width:9px;height:9px;border-radius:50%;background:' + c.unitCol + ';margin:0 auto 3px;"></div>' +
+                '<div>' + escHtml(c.name) + '</div>' +
+                '<div style="font-size:9px;opacity:0.7;">' + escHtml(c.unit) + '</div>' +
+              '</div>'
+            );
+          }).join('') +
         '</div>' +
-        (hasFree
-          ? '<button type="button" class="sekai-w-pill active" id="skPullBtn" style="height:34px;padding:0 16px;font-size:12.5px;">🎁 Quay Miễn Phí Hôm Nay</button>'
-          : '<button type="button" class="sekai-w-pill active" id="skPullBtn" style="height:34px;padding:0 16px;font-size:12.5px;">💎 Quay 1 Lần (30 xu • Ví: ' + coins + ' xu)</button>') +
+      '</div>' +
+      cat('👗 Trang phục biểu diễn', WARDROBE.outfits, 'outfit') +
+      cat('🎀 Phụ kiện đầu', WARDROBE.heads, 'head') +
+      cat('🎤 Đồ cầm tay (Prop)', WARDROBE.props, 'prop') +
+      cat('✨ Hào quang sân khấu', WARDROBE.auras, 'aura');
+
+    body.querySelectorAll('[data-hero]').forEach(function (el) {
+      el.addEventListener('click', function () {
+        var cid = el.getAttribute('data-hero');
+        var co = getChar(cid);
+        cfg.activeChar = cid; cfg.customMascotPng = null;
+        if (cfg.ownedItems.indexOf(co.defaultOutfit) !== -1) cfg.outfit = co.defaultOutfit;
+        if (cfg.ownedItems.indexOf(co.defaultHead) !== -1) cfg.head = co.defaultHead;
+        if (cfg.ownedItems.indexOf(co.defaultProp) !== -1) cfg.prop = co.defaultProp;
+        saveCfg(); playSfx('tap'); renderMainMascot(); renderTabWardrobe(body);
+      });
+    });
+
+    body.querySelectorAll('[data-wb]').forEach(function (el) {
+      el.addEventListener('click', function () {
+        var p = el.getAttribute('data-wb').split(':');
+        var f = p[0], id = p[1], cost = parseInt(p[2], 10) || 0;
+        var own = cost === 0 || cfg.ownedItems.indexOf(id) !== -1;
+        if (!own) {
+          var host = getHostState();
+          var cur = Math.round(Number(host.coins) || 0);
+          if (cur < cost) { safeToast('Chưa đủ ' + cost + ' xu — tick thêm việc hoặc bật ⚡ Fever nha!'); return; }
+          host.coins = cur - cost; cfg.ownedItems.push(id);
+          saveHost(); renderHost(); safeToast('✨ Đã sắm món mới (-' + cost + ' xu)!');
+        }
+        cfg[f] = id; cfg.customMascotPng = null;
+        saveCfg(); playSfx('stamp'); renderMainMascot(); renderTabWardrobe(body);
+      });
+    });
+
+    body.querySelector('#skUpHero').addEventListener('click', function () { uploadCtx = { kind: 'hero', idx: 0 }; ensureUploadInput().click(); });
+    var chb = body.querySelector('#skClrHero');
+    if (chb) chb.addEventListener('click', function () { cfg.customMascotPng = null; saveCfg(); renderMainMascot(); renderTabWardrobe(body); });
+    var os = body.querySelector('#skGoOrigShop');
+    if (os && origShopBtn) {
+      os.addEventListener('click', function () {
+        document.getElementById('sekaiHubModal').classList.remove('open');
+        bypassShop = true;
+        try { origShopBtn.click(); } finally { setTimeout(function () { bypassShop = false; }, 120); }
+      });
+    }
+  }
+
+  /* --- TAB 3: ĐỔI 2 BÉ CHIBI NGỒI TRÊN GÓC LỊCH (TRỰC QUAN, BẤM LÀ ĐỔI NGAY!) --- */
+  function renderTabCalendarDuo(body) {
+    var buildSlotCard = function (slotIdx, title) {
+      var curId = cfg.calDuo[slotIdx];
+      var hasPng = Boolean(cfg.customCalPng[slotIdx]);
+      var prev = hasPng
+        ? '<img src="' + cfg.customCalPng[slotIdx] + '" style="width:100%;height:100%;object-fit:contain;" />'
+        : buildChibiSvg(curId, { expr: slotIdx === 0 ? 'wink' : 'default', uid: 'duop' + slotIdx });
+
+      return (
+        '<div class="sk-card">' +
+          '<div style="display:flex;align-items:center;gap:10px;margin-bottom:8px;">' +
+            '<div style="width:66px;height:66px;flex-shrink:0;">' + prev + '</div>' +
+            '<div style="flex:1 1 auto;">' +
+              '<div style="font-size:13px;font-weight:900;">' + title + '</div>' +
+              '<div style="font-size:11px;color:#766694;margin-bottom:5px;">Đang ngồi: <b>' + (hasPng ? 'Ảnh PNG riêng' : escHtml(getChar(curId).name)) + '</b></div>' +
+              '<button type="button" class="sk-pill active" data-up-cal="' + slotIdx + '">🖼️ Tải ảnh PNG riêng cho bé này</button>' +
+            '</div>' +
+          '</div>' +
+          '<div class="sk-grid-3">' +
+            CHARACTERS.map(function (c) {
+              var act = !hasPng && curId === c.id;
+              return (
+                '<div class="sk-tile ' + (act ? 'eq' : '') + '" data-cal-pick="' + slotIdx + ':' + c.id + '">' +
+                  '<div style="width:8px;height:8px;border-radius:50%;background:' + c.unitCol + ';margin:0 auto 2px;"></div>' +
+                  '<div>' + escHtml(c.shortName) + '</div>' +
+                '</div>'
+              );
+            }).join('') +
+          '</div>' +
+        '</div>'
+      );
+    };
+
+    body.innerHTML =
+      buildSlotCard(0, '🎀 Bé Trái ngồi góc Lịch') +
+      buildSlotCard(1, '✦ Bé Phải ngồi góc Lịch') +
+      '<div style="text-align:center;">' +
+        '<button type="button" class="sk-pill" id="skResetDuo">↺ Tự động đổi cặp Chibi theo từng thế giới SEKAI</button>' +
       '</div>';
 
-    var doPull = function () {
-      if (gachaSpinning) return;
-      if (!hasFree && coins < 30) {
-        safeToast('Chưa đủ 30 xu — tick thêm việc trên lịch để cày xu nha!');
-        return;
-      }
-      gachaSpinning = true;
-      if (hasFree) {
-        cfg.lastFreePullDate = todayYmd();
-      } else {
-        st.coins = Math.max(0, coins - 30);
-        safeSaveHost();
-        safeRenderHost();
-      }
-      cfg.totalPulls += 1;
+    body.querySelectorAll('[data-cal-pick]').forEach(function (el) {
+      el.addEventListener('click', function () {
+        var p = el.getAttribute('data-cal-pick').split(':');
+        var slot = parseInt(p[0], 10);
+        var cid = p[1];
+        cfg.calDuo[slot] = cid;
+        cfg.customCalPng[slot] = null;
+        cfg.autoDuoByWorld = false;
+        saveCfg();
+        renderCalChibis();
+        hopCalChibis();
+        playSfx('stamp');
+        safeToast('✨ Đã đổi ' + (slot === 0 ? 'Bé Trái' : 'Bé Phải') + ' trên Lịch sang ' + getChar(cid).name + '!');
+        renderTabCalendarDuo(body);
+      });
+    });
+
+    body.querySelectorAll('[data-up-cal]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        uploadCtx = { kind: 'cal', idx: parseInt(b.getAttribute('data-up-cal'), 10) };
+        ensureUploadInput().click();
+      });
+    });
+
+    body.querySelector('#skResetDuo').addEventListener('click', function () {
+      cfg.customCalPng = [null, null];
+      cfg.calDuo = getWorld(cfg.world).duo.slice();
+      cfg.autoDuoByWorld = true;
       saveCfg();
-      playSekaiSfx('gacha');
-      renderGachaTab(body);
+      renderCalChibis();
+      hopCalChibis();
+      playSfx('tap');
+      safeToast('✨ Đã bật chế độ tự phối 2 bé Lịch theo từng thế giới SEKAI!');
+      renderTabCalendarDuo(body);
+    });
+  }
+
+  /* --- TAB 4: STAMP LỊCH --- */
+  function renderTabStamps(body) {
+    body.innerHTML =
+      '<div class="sk-card" style="text-align:center;">' +
+        '<div style="font-size:12px;font-weight:800;margin-bottom:8px;">Chọn 1 Stamp rồi bấm <b>Đóng lên Lịch</b> — chạm thẳng vào ô ngày để đóng dấu! (Mảnh 💎: <b>' + cfg.wishPieces + '</b>)</div>' +
+        '<div class="sk-grid-4">' +
+          STAMPS.map(function (s) {
+            var own = cfg.ownedStamps.indexOf(s.id) !== -1;
+            var sel = activeStamp === s.id;
+            return (
+              '<div class="sk-tile ' + (sel ? 'eq' : '') + '" data-st="' + s.id + '" style="' + (own ? '' : 'opacity:0.55;') + '">' +
+                '<div style="width:50px;height:50px;margin:0 auto 3px;">' + buildStampSvg(s) + '</div>' +
+                '<div style="font-size:10px;">' + escHtml(s.label) + '</div>' +
+                '<div style="font-size:9px;color:' + (own ? '#10B981' : '#F59E0B') + ';">' + (own ? 'Đã có' : '💎 20 mảnh') + '</div>' +
+              '</div>'
+            );
+          }).join('') +
+        '</div>' +
+        '<div style="display:flex;gap:7px;justify-content:center;flex-wrap:wrap;margin-top:10px;">' +
+          '<button type="button" class="sk-pill active" id="skPaintStamps" style="height:32px;padding:0 14px;">🏷️ Đóng Stamp lên Lịch chính</button>' +
+          '<button type="button" class="sk-pill" id="skClearStamps" style="height:32px;">🧹 Gỡ hết Stamp</button>' +
+        '</div>' +
+      '</div>';
+
+    body.querySelectorAll('[data-st]').forEach(function (el) {
+      el.addEventListener('click', function () {
+        var sid = el.getAttribute('data-st');
+        if (cfg.ownedStamps.indexOf(sid) === -1) {
+          if (cfg.wishPieces < 20) { safeToast('Cần 20 Mảnh 💎 (đang có ' + cfg.wishPieces + ') — qua tab Gacha 4★ săn nhé!'); return; }
+          cfg.wishPieces -= 20; cfg.ownedStamps.push(sid); saveCfg();
+          playSfx('stamp'); safeToast('✨ Đã đổi Stamp mới!');
+        }
+        activeStamp = sid; playSfx('tap'); renderTabStamps(body);
+      });
+    });
+    body.querySelector('#skPaintStamps').addEventListener('click', function () {
+      stampMode = true;
+      document.getElementById('sekaiHubModal').classList.remove('open');
+      renderStampPaintBar(); applyCalendarStamps();
+      safeToast('🏷️ Chạm trực tiếp vào các ô ngày trên Lịch để đóng Stamp!');
+    });
+    body.querySelector('#skClearStamps').addEventListener('click', function () {
+      cfg.calendarStamps = {}; saveCfg(); applyCalendarStamps(); safeToast('🧹 Đã gỡ sạch Stamp trên Lịch!');
+    });
+  }
+
+  /* --- TAB 5: GACHA FAKE-OUT 4★ + MẢNH ƯỚC NGUYỆN --- */
+  function renderTabGacha(body) {
+    var st = getHostState();
+    var coins = Math.round(Number(st.coins) || 0);
+    var hasFree = cfg.lastFreePullDay !== todayYmd();
+    var orbCls = gachaPhase === 'gold' ? 'gold' : (gachaPhase === 'rainbow' ? 'rainbow' : '');
+    var fill = gachaPhase === 'gold' ? '#FACC15' : 'url(#skG3)';
+
+    body.innerHTML =
+      '<div class="sk-card" style="text-align:center;">' +
+        '<div style="font-size:10.5px;font-weight:900;color:#EC2B7A;letter-spacing:1px;">FAKE-OUT 4★ RAINBOW CRYSTAL GACHA</div>' +
+        '<div style="font-size:12px;font-weight:700;margin-top:2px;">Ví: <b>✦ ' + coins + ' xu</b> • Mảnh Ước Nguyện: <b>💎 ' + cfg.wishPieces + ' mảnh</b></div>' +
+        '<div class="sk-orb ' + orbCls + '" id="skGachaOrb">' +
+          '<svg viewBox="0 0 120 120" width="106" height="106">' +
+            '<defs><linearGradient id="skG3" x1="0" y1="0" x2="1" y2="1">' +
+              '<stop offset="0%" stop-color="#38BDF8"/><stop offset="50%" stop-color="#FF75B5"/><stop offset="100%" stop-color="#FACC15"/>' +
+            '</linearGradient></defs>' +
+            '<polygon points="60,8 110,98 10,98" fill="' + fill + '" stroke="#3D2F52" stroke-width="3" stroke-linejoin="round"/>' +
+            '<polygon points="60,8 80,98 40,98" fill="rgba(255,255,255,0.4)"/>' +
+          '</svg>' +
+        '</div>' +
+        '<div style="min-height:42px;font-size:12.5px;font-weight:800;margin-bottom:8px;">' +
+          (gachaMsg ? escHtml(gachaMsg) : 'Chạm khối pha lê hoặc bấm nút bên dưới — vàng 3★ có thể lật kèo nổ 4★ Cầu Vồng!') +
+        '</div>' +
+        '<button type="button" class="sk-pill active" id="skGachaPull" style="height:34px;padding:0 18px;font-size:12.5px;">' +
+          (hasFree ? '🎁 Quay Miễn Phí Hôm Nay' : '💎 Quay Pha Lê (25 xu)') +
+        '</button>' +
+      '</div>';
+
+    var pull = function () {
+      if (gachaPhase !== 'idle') return;
+      if (!hasFree && coins < 25) { safeToast('Chưa đủ 25 xu rồi — tick thêm việc trên lịch nha!'); return; }
+      if (hasFree) cfg.lastFreePullDay = todayYmd();
+      else { st.coins = Math.max(0, coins - 25); saveHost(); renderHost(); }
+      saveCfg();
+
+      gachaPhase = 'gold';
+      gachaMsg = '✨ Ánh vàng 3★ đang rung lắc... khoan đã, khối pha lê đang nứt?!';
+      playSfx('fakeout');
+      renderTabGacha(body);
 
       setTimeout(function () {
-        gachaSpinning = false;
-        if (Math.random() < 0.45) {
-          var slot = Math.floor(Math.random() * 10);
-          cfg.holoSlots[slot] = true;
-          lastGachaText = '🌈 4★ RAINBOW! Mở khóa Viền Holo lấp lánh cho Ô Icon #' + (slot + 1) + '!';
-          playSekaiSfx('rainbow');
+        gachaPhase = 'rainbow';
+        var lockedSt = STAMPS.filter(function (s) { return cfg.ownedStamps.indexOf(s.id) === -1; });
+        var allWear = WARDROBE.outfits.concat(WARDROBE.heads, WARDROBE.props, WARDROBE.auras);
+        var lockedW = allWear.filter(function (w) { return w.cost > 0 && cfg.ownedItems.indexOf(w.id) === -1; });
+        var roll = Math.random();
+
+        if (lockedSt.length && roll < 0.35) {
+          var sp = lockedSt[Math.floor(Math.random() * lockedSt.length)];
+          cfg.ownedStamps.push(sp.id); cfg.wishPieces += 5;
+          gachaMsg = '🌈 FAKE-OUT 4★!! Mở khóa Stamp hiếm "' + sp.label + '" (+5 💎)!';
+        } else if (lockedW.length && roll < 0.68) {
+          var wp = lockedW[Math.floor(Math.random() * lockedW.length)];
+          cfg.ownedItems.push(wp.id);
+          gachaMsg = '🌈 FAKE-OUT 4★!! Rớt thẳng món Tủ Đồ "' + wp.name + '"!';
         } else {
           var tObj = TITLE_CATALOG[Math.floor(Math.random() * TITLE_CATALOG.length)];
           if (cfg.unlockedTitles.indexOf(tObj.id) === -1) cfg.unlockedTitles.push(tObj.id);
           cfg.equippedTitles[1] = tObj.id;
-          lastGachaText = '✨ ' + (tObj.r4 ? '4★' : '3★') + ' Nhận Danh Hiệu "' + tObj.text + '" (Đã tự đeo)!';
-          playSekaiSfx('perfect');
+          var hSlot = Math.floor(Math.random() * 10);
+          cfg.holoSlots[hSlot] = true;
+          cfg.wishPieces += 10;
+          gachaMsg = '🌈 4★ RAINBOW! Danh Hiệu "' + tObj.text + '" + Viền Holo Ô #' + (hSlot + 1) + ' (+10 💎)!';
         }
-        saveCfg();
-        syncMascotHud();
-        if (stageTab === 'gacha') renderGachaTab(body);
-      }, 820);
+        cfg.kizunaXp += 5;
+        saveCfg(); renderMainMascot();
+        if (hubTab === 'gacha') renderTabGacha(body);
+        setTimeout(function () { gachaPhase = 'idle'; }, 550);
+      }, 920);
     };
-
-    body.querySelector('#skPullBtn').addEventListener('click', doPull);
-    body.querySelector('#skPrismOrb').addEventListener('click', doPull);
+    body.querySelector('#skGachaPull').addEventListener('click', pull);
+    body.querySelector('#skGachaOrb').addEventListener('click', pull);
   }
 
-  /* --- TAB 4: STUDIO CHIBI NGỒI GÓC LỊCH & 10 Ô PROFILE ICON (XUẤT PNG) --- */
-  function renderChibiProfileTab(body) {
-    var rosterBtns = [0, 1].map(function (slotIdx) {
-      var curId = cfg.chibiDuo[slotIdx];
-      return (
-        '<div style="margin-bottom:8px;">' +
-          '<div style="font-size:11.5px;font-weight:800;margin-bottom:4px;">' + (slotIdx === 0 ? '🎀 Bé Trái ngồi góc Lịch:' : '✦ Bé Phải ngồi góc Lịch:') + '</div>' +
-          '<div style="display:flex;gap:5px;flex-wrap:wrap;">' +
-            CHIBI_ROSTER.map(function (ch) {
-              var isAct = !cfg.customChibi[slotIdx] && curId === ch.id;
-              return '<button type="button" class="sekai-w-pill ' + (isAct ? 'active' : '') + '" data-pick-ch="' + slotIdx + ':' + ch.id + '">' + escHtml(ch.name) + '</button>';
-            }).join('') +
-            '<button type="button" class="sekai-w-pill" data-up-ch="' + slotIdx + '">🖼️ Ảnh PNG riêng</button>' +
-          '</div>' +
-        '</div>'
-      );
-    }).join('');
-
-    var iconsGridHtml = PROFILE_ICONS.map(function (ic, idx) {
-      var custom = cfg.customIcons[idx];
-      var expr = cfg.iconExprs[idx] || ic.expr;
-      var inner = custom ? '<img src="' + custom + '" alt="Icon" />' : buildPeekingIconSvg(ic, idx, expr);
-      return (
-        '<div class="sk-icon-cell ' + (cfg.holoSlots[idx] ? 'holo' : '') + '" data-sk-ic="' + idx + '" title="Chạm đổi biểu cảm hoặc gắn ảnh">' +
-          inner +
-          '<span class="sk-icon-tag">' + escHtml(ic.tag) + '</span>' +
-        '</div>'
-      );
-    }).join('');
-
+  /* --- TAB 6: LIVE FOCUS + VẪY LIGHTSTICK --- */
+  function renderTabLive(body) {
+    var sticks = [
+      { col: '#5EEAD4', name: 'Miku Teal' }, { col: '#FF75B5', name: 'Sakura' },
+      { col: '#FACC15', name: 'Rin Gold' },  { col: '#C084FC', name: '25:00' }
+    ];
     body.innerHTML =
-      '<div style="padding:10px;border-radius:14px;background:#FFF4FA;border:1.6px solid #D8C9EE;margin-bottom:10px;">' +
-        rosterBtns +
-        '<button type="button" class="sekai-w-pill" id="skResetChibiBtn">↺ Khôi phục Chibi mặc định theo SEKAI</button>' +
-      '</div>' +
-      '<div style="padding:10px;border-radius:14px;background:#FFFDF9;border:1.6px solid #D8C9EE;">' +
-        '<div style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;">' +
-          '<span style="font-family:var(--font-hand);font-weight:800;font-size:12.5px;">✨ Bộ 10 Profile Icons (5th Anniv Style)</span>' +
-          '<button type="button" class="sekai-w-pill ' + (iconUploadActive ? 'active' : '') + '" id="skToggleIcUp">' + (iconUploadActive ? '✓ Xong gắn ảnh' : '📷 Gắn ảnh 10 ô') + '</button>' +
+      '<div class="sk-card" style="text-align:center;">' +
+        '<div style="font-size:10.5px;font-weight:900;color:#EC2B7A;">FOCUS SHOW TIMER (+15 XU + SUPER FEVER KHI XONG)</div>' +
+        '<div id="skPomoTxt" style="font-family:ui-monospace,monospace;font-size:28px;font-weight:900;margin:4px 0;">' + pad2(Math.floor(pomoSec / 60)) + ':' + pad2(pomoSec % 60) + '</div>' +
+        '<div style="display:flex;gap:6px;justify-content:center;">' +
+          '<button type="button" class="sk-pill active" id="skPomoGo">' + (pomoOn ? '⏸ Tạm dừng' : '▶ Bắt đầu tập trung') + '</button>' +
+          '<button type="button" class="sk-pill" id="skPomoSwap">' + (cfg.pomoMinutes === 25 ? 'Đổi 50p' : 'Đổi 25p') + '</button>' +
         '</div>' +
-        '<div class="sk-icon-grid">' + iconsGridHtml + '</div>' +
-        '<div style="text-align:center;">' +
-          '<button type="button" class="sekai-w-pill active" id="skExportCardPng">📸 Xuất Thẻ Profile PNG khoe Story</button>' +
+      '</div>' +
+      '<div class="sk-live-box"><canvas id="skLiveCv" width="460" height="185" style="width:100%;height:100%;display:block;"></canvas></div>' +
+      '<div style="display:flex;gap:5px;justify-content:center;flex-wrap:wrap;">' +
+        sticks.map(function (s) {
+          return '<button type="button" class="sk-pill ' + (cfg.lightstickColor === s.col ? 'active' : '') + '" data-ls="' + s.col + '">' + s.name + '</button>';
+        }).join('') +
+      '</div>';
+
+    body.querySelector('#skPomoGo').addEventListener('click', function () {
+      pomoOn = !pomoOn; clearInterval(pomoTimer);
+      if (pomoOn) {
+        pomoTimer = setInterval(function () {
+          if (pomoSec > 0) {
+            pomoSec -= 1;
+            var el = document.getElementById('skPomoTxt');
+            if (el) el.textContent = pad2(Math.floor(pomoSec / 60)) + ':' + pad2(pomoSec % 60);
+          } else {
+            pomoOn = false; clearInterval(pomoTimer); pomoSec = cfg.pomoMinutes * 60;
+            var st = getHostState(); st.coins = (Number(st.coins) || 0) + 15;
+            cfg.superFeverCharges += 1; cfg.kizunaXp += 8;
+            saveCfg(); saveHost(); renderHost(); renderMainMascot();
+            playSfx('fullcombo'); safeToast('🎤 Xong phiên tập trung! +15 xu & +1 lượt ⚡ SUPER FEVER!');
+            if (hubTab === 'live') renderTabLive(body);
+          }
+        }, 1000);
+      }
+      renderTabLive(body);
+    });
+    body.querySelector('#skPomoSwap').addEventListener('click', function () {
+      pomoOn = false; clearInterval(pomoTimer);
+      cfg.pomoMinutes = cfg.pomoMinutes === 25 ? 50 : 25; pomoSec = cfg.pomoMinutes * 60;
+      saveCfg(); renderTabLive(body);
+    });
+
+    var cv = body.querySelector('#skLiveCv');
+    var g = cv.getContext('2d');
+    var ang = 0, lsSpks = [];
+    function animLs() {
+      var m = document.getElementById('sekaiHubModal');
+      if (!m || !m.classList.contains('open') || hubTab !== 'live' || !document.body.contains(cv)) return;
+      g.clearRect(0, 0, 460, 185);
+      var bm = g.createRadialGradient(230, 10, 8, 230, 120, 190);
+      bm.addColorStop(0, cfg.lightstickColor + '66'); bm.addColorStop(1, 'rgba(21,26,48,0)');
+      g.fillStyle = bm; g.fillRect(0, 0, 460, 185);
+
+      g.fillStyle = '#FFFFFF'; g.font = '900 15px sans-serif'; g.textAlign = 'center';
+      g.fillText('VIRTUAL LIVE • COMBO ' + liveCombo, 230, 28);
+      g.font = '11px sans-serif'; g.fillStyle = '#CBD5E1';
+      g.fillText('Lướt tay vẫy Lightstick xả stress!', 230, 45);
+
+      g.save(); g.translate(230, 174); g.rotate(ang);
+      g.shadowColor = cfg.lightstickColor; g.shadowBlur = 16;
+      g.fillStyle = cfg.lightstickColor; g.fillRect(-9, -102, 18, 74);
+      g.shadowBlur = 0; g.fillStyle = '#E2E8F0'; g.fillRect(-6, -28, 12, 30);
+      g.restore();
+
+      for (var i = lsSpks.length - 1; i >= 0; i--) {
+        var sp = lsSpks[i]; sp.x += sp.vx; sp.y += sp.vy; sp.life -= 0.05;
+        if (sp.life <= 0) { lsSpks.splice(i, 1); continue; }
+        g.globalAlpha = sp.life; g.fillStyle = cfg.lightstickColor;
+        g.beginPath(); g.arc(sp.x, sp.y, 3.5, 0, Math.PI * 2); g.fill(); g.globalAlpha = 1;
+      }
+      window.requestAnimationFrame(animLs);
+    }
+    var wave = function (cx) {
+      var r = cv.getBoundingClientRect();
+      ang = Math.max(-0.75, Math.min(0.75, ((cx - r.left) / r.width - 0.5) * 1.4));
+      liveCombo += 1;
+      for (var k = 0; k < 3; k++) lsSpks.push({ x: 230 + Math.sin(ang) * 80, y: 82, vx: (Math.random() - 0.5) * 4, vy: -2 - Math.random() * 2, life: 1 });
+    };
+    cv.addEventListener('pointerdown', function (e) { wave(e.clientX); playSfx('tap'); });
+    cv.addEventListener('pointermove', function (e) { if (e.buttons === 1 || e.pointerType === 'touch') wave(e.clientX); });
+    body.querySelectorAll('[data-ls]').forEach(function (b) {
+      b.addEventListener('click', function () { cfg.lightstickColor = b.getAttribute('data-ls'); saveCfg(); renderTabLive(body); });
+    });
+    window.requestAnimationFrame(animLs);
+  }
+
+  /* --- TAB 7: 10 PROFILE ICONS 5TH ANNIVERSARY & XUẤT PNG --- */
+  function renderTabIcons10(body) {
+    body.innerHTML =
+      '<div class="sk-card">' +
+        '<div style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;margin-bottom:8px;">' +
+          '<span style="font-size:12.5px;font-weight:900;">🌟 10 Profile Icons (5th Anniversary Style)</span>' +
+          '<button type="button" class="sk-pill ' + (iconUploadOn ? 'active' : '') + '" id="skIcUpMode">' + (iconUploadOn ? '✓ Xong gắn ảnh' : '📷 Gắn ảnh 10 ô') + '</button>' +
+        '</div>' +
+        '<div class="sk-grid-5">' +
+          PROFILE_ICONS.map(function (ic, idx) {
+            var custom = cfg.customIcons[idx];
+            var inner = custom ? '<img src="' + custom + '" alt="Icon" />' : buildPeekingIconSvg(ic, idx, cfg.iconExprs[idx] || ic.expr);
+            return '<div class="sk-ic-cell ' + (cfg.holoSlots[idx] ? 'holo' : '') + '" data-ic="' + idx + '">' + inner + '<span class="sk-ic-tag">' + escHtml(ic.tag) + '</span></div>';
+          }).join('') +
+        '</div>' +
+        '<div style="display:flex;gap:6px;justify-content:center;flex-wrap:wrap;margin-top:10px;">' +
+          '<button type="button" class="sk-pill active" id="skExportPng">📸 Xuất Thẻ Profile PNG</button>' +
+          '<button type="button" class="sk-pill" id="skResetIc">↺ Icon mặc định</button>' +
         '</div>' +
       '</div>';
 
-    body.querySelectorAll('[data-pick-ch]').forEach(function (b) {
-      b.addEventListener('click', function () {
-        var parts = b.getAttribute('data-pick-ch').split(':');
-        var slot = parseInt(parts[0], 10);
-        var cid = parseInt(parts[1], 10);
-        cfg.customChibi[slot] = null;
-        cfg.chibiDuo[slot] = cid;
-        cfg.autoDuoByWorld = false;
-        saveCfg();
-        renderCornerChibis();
-        hopCornerChibis();
-        playSekaiSfx('tap');
-        renderChibiProfileTab(body);
-      });
-    });
-
-    body.querySelectorAll('[data-up-ch]').forEach(function (b) {
-      b.addEventListener('click', function () {
-        uploadAction = { kind: 'chibi', idx: parseInt(b.getAttribute('data-up-ch'), 10) };
-        ensureFileInput().click();
-      });
-    });
-
-    body.querySelector('#skResetChibiBtn').addEventListener('click', function () {
-      var wObj = WORLDS.find(function (w) { return w.id === cfg.world; }) || WORLDS[0];
-      cfg.customChibi = [null, null];
-      cfg.chibiDuo = wObj.duo.slice();
-      cfg.autoDuoByWorld = true;
-      cfg.customIcons = {};
-      saveCfg();
-      renderCornerChibis();
-      playSekaiSfx('tap');
-      safeToast('✨ Đã khôi phục cặp Chibi chuẩn theo SEKAI!');
-      renderChibiProfileTab(body);
-    });
-
-    body.querySelector('#skToggleIcUp').addEventListener('click', function () {
-      iconUploadActive = !iconUploadActive;
-      playSekaiSfx('tap');
-      renderChibiProfileTab(body);
-    });
-
-    var exprs = ['smile', 'wink', 'laugh', 'star'];
-    body.querySelectorAll('[data-sk-ic]').forEach(function (cell) {
-      cell.addEventListener('click', function () {
-        var idx = parseInt(cell.getAttribute('data-sk-ic'), 10);
-        if (iconUploadActive) {
-          uploadAction = { kind: 'icon', idx: idx };
-          ensureFileInput().click();
-          return;
-        }
+    body.querySelector('#skIcUpMode').addEventListener('click', function () { iconUploadOn = !iconUploadOn; playSfx('tap'); renderTabIcons10(body); });
+    body.querySelector('#skResetIc').addEventListener('click', function () { cfg.customIcons = {}; cfg.iconExprs = {}; saveCfg(); playSfx('tap'); renderTabIcons10(body); });
+    var ex = ['smile', 'wink', 'laugh', 'star'];
+    body.querySelectorAll('[data-ic]').forEach(function (el) {
+      el.addEventListener('click', function () {
+        var idx = parseInt(el.getAttribute('data-ic'), 10);
+        if (iconUploadOn) { uploadCtx = { kind: 'icon', idx: idx }; ensureUploadInput().click(); return; }
         var cur = cfg.iconExprs[idx] || PROFILE_ICONS[idx].expr;
-        cfg.iconExprs[idx] = exprs[(exprs.indexOf(cur) + 1) % exprs.length];
-        saveCfg();
-        playSekaiSfx('tap');
-        renderChibiProfileTab(body);
+        cfg.iconExprs[idx] = ex[(ex.indexOf(cur) + 1) % ex.length];
+        saveCfg(); playSfx('tap'); renderTabIcons10(body);
       });
     });
-
-    body.querySelector('#skExportCardPng').addEventListener('click', exportProfilePosterPng);
+    body.querySelector('#skExportPng').addEventListener('click', exportPosterPng);
   }
 
-  function svgToImage(svgText, pxW, pxH, cb) {
-    var fixedSvg = svgText.replace('width="100%" height="100%"', 'width="' + pxW + '" height="' + pxH + '"');
+  function svgToImg(svgTxt, w, h, cb) {
+    var fixed = svgTxt.replace('width="100%" height="100%"', 'width="' + w + '" height="' + h + '"');
     var img = new Image();
     img.onload = function () { cb(img); };
     img.onerror = function () { cb(null); };
-    img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(fixedSvg);
+    img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(fixed);
   }
 
-  function exportProfilePosterPng() {
-    var c = document.createElement('canvas');
-    c.width = 720; c.height = 920;
+  function exportPosterPng() {
+    var c = document.createElement('canvas'); c.width = 720; c.height = 920;
     var g = c.getContext('2d');
-    var wObj = WORLDS.find(function (w) { return w.id === cfg.world; }) || WORLDS[0];
+    var w = getWorld(cfg.world);
     var st = getHostState();
-    var inkCol = wObj.dark ? '#F1F5F9' : '#35274D';
+    var inkCol = w.dark ? '#F1F5F9' : '#35274D';
 
     var grd = g.createLinearGradient(0, 0, 720, 920);
-    grd.addColorStop(0, wObj.grad[0]);
-    grd.addColorStop(0.5, wObj.grad[1]);
-    grd.addColorStop(1, wObj.grad[2]);
+    grd.addColorStop(0, w.grad[0]); grd.addColorStop(0.5, w.grad[1]); grd.addColorStop(1, w.grad[2]);
     g.fillStyle = grd; g.fillRect(0, 0, 720, 920);
+    drawStar4(g, 82, 84, 22, '#FFFFFF', 0.9); drawStar4(g, 636, 118, 24, '#FFF08A', 0.9);
 
-    drawStar4(g, 82, 84, 22, '#FFFFFF', 0.9);
-    drawStar4(g, 636, 118, 24, '#FFF08A', 0.9);
-
-    // Khung cửa sổ _ □ ×
-    g.fillStyle = wObj.dark ? 'rgba(29,34,62,0.92)' : 'rgba(255,255,255,0.93)';
+    g.fillStyle = w.dark ? 'rgba(29,34,62,0.95)' : 'rgba(255,255,255,0.95)';
     g.strokeStyle = '#7A6799'; g.lineWidth = 4;
     g.fillRect(46, 136, 628, 728); g.strokeRect(46, 136, 628, 728);
+    var bg2 = g.createLinearGradient(46, 136, 674, 136); bg2.addColorStop(0, w.bar[0]); bg2.addColorStop(1, w.bar[1]);
+    g.fillStyle = bg2; g.fillRect(46, 136, 628, 46); g.strokeRect(46, 136, 628, 46);
+    g.fillStyle = inkCol; g.font = 'bold 20px monospace'; g.textAlign = 'right'; g.fillText('_   □   ×', 648, 166);
 
-    var barG = g.createLinearGradient(46, 136, 674, 136);
-    barG.addColorStop(0, wObj.bar[0]); barG.addColorStop(1, wObj.bar[1]);
-    g.fillStyle = barG; g.fillRect(46, 136, 628, 46); g.strokeRect(46, 136, 628, 46);
-    g.fillStyle = inkCol; g.font = 'bold 20px monospace'; g.textAlign = 'right';
-    g.fillText('_   □   ×', 648, 166);
-
-    g.textAlign = 'center';
-    g.fillStyle = '#EC2B7A'; g.font = 'bold 16px sans-serif';
-    g.fillText('INKDAY × ' + wObj.name.toUpperCase() + ' SEKAI', 360, 242);
-    g.fillStyle = inkCol; g.font = '900 40px sans-serif';
-    g.fillText('Profile Icons Card', 360, 290);
-    g.font = 'bold 16px sans-serif'; g.fillStyle = wObj.dark ? '#A4B5D0' : '#766694';
+    g.textAlign = 'center'; g.fillStyle = '#EC2B7A'; g.font = 'bold 16px sans-serif';
+    g.fillText('INKDAY × ' + w.name.toUpperCase() + ' SEKAI', 360, 242);
+    g.fillStyle = inkCol; g.font = '900 40px sans-serif'; g.fillText('Profile Icons Card', 360, 290);
+    g.font = 'bold 16px sans-serif'; g.fillStyle = w.dark ? '#A4B5D0' : '#766694';
     g.fillText('✦ ' + Math.round(Number(st.coins) || 0) + ' XU   •   🔥 CHUỖI ' + (Number(st.maxStreak) || 0) + ' NGÀY', 360, 324);
 
-    // Danh hiệu
     [0, 1].forEach(function (idx) {
       var tid = cfg.equippedTitles[idx] || 't-debut';
       var tObj = TITLE_CATALOG.find(function (x) { return x.id === tid; }) || TITLE_CATALOG[0];
       var bx = idx === 0 ? 74 : 372;
-      g.fillStyle = tObj.r4 ? '#FEF08A' : '#FFF1F8';
-      g.strokeStyle = '#7A6799'; g.lineWidth = 2.6;
+      g.fillStyle = tObj.r4 ? '#FEF08A' : '#FFF1F8'; g.strokeStyle = '#7A6799'; g.lineWidth = 2.6;
       g.fillRect(bx, 352, 274, 42); g.strokeRect(bx, 352, 274, 42);
       g.fillStyle = '#35274D'; g.font = 'bold 14px sans-serif'; g.textAlign = 'center';
       g.fillText(tObj.text + ' ' + '★'.repeat(tObj.stars), bx + 137, 378);
     });
 
-    // Vẽ 2 Chibi ngồi góc trên & 10 ô Icon bằng chính SVG nét vẽ cel-shading thật!
-    var pending = 12;
-    function finishExport() {
-      if (--pending > 0) return;
+    var left = 12;
+    function done() {
+      if (--left > 0) return;
       try {
-        var a = document.createElement('a');
-        a.href = c.toDataURL('image/png');
+        var a = document.createElement('a'); a.href = c.toDataURL('image/png');
         a.download = 'inkday-colorful-sekai-' + todayYmd() + '.png';
-        document.body.appendChild(a);
-        a.click();
-        document.body.removeChild(a);
-        playSekaiSfx('rainbow');
-        safeToast('📸 Đã xuất Thẻ Profile Colorful SEKAI PNG!');
-      } catch (_) {
-        safeToast('Không xuất được PNG trên trình duyệt này — bạn chụp màn hình giúp mình nha!');
-      }
+        document.body.appendChild(a); a.click(); document.body.removeChild(a);
+        playSfx('fullcombo'); safeToast('📸 Đã xuất Thẻ Profile PNG!');
+      } catch (_) {}
     }
-
-    [0, 1].forEach(function (mIdx) {
-      var drawM = function (img) {
-        if (img) {
-          var sc = Math.min(120 / img.width, 130 / img.height);
-          var dw = img.width * sc, dh = img.height * sc;
-          g.drawImage(img, 64 + mIdx * 104 + (120 - dw) / 2, 34 + (130 - dh), dw, dh);
-        }
-        finishExport();
+    [0, 1].forEach(function (slot) {
+      var drawM = function (im) {
+        if (im) { var sc = Math.min(126 / im.width, 130 / im.height); g.drawImage(im, 64 + slot * 102 + (126 - im.width * sc) / 2, 34 + (130 - im.height * sc), im.width * sc, im.height * sc); }
+        done();
       };
-      if (cfg.customChibi[mIdx]) {
-        var im = new Image();
-        im.onload = function () { drawM(im); };
-        im.onerror = function () { drawM(null); };
-        im.src = cfg.customChibi[mIdx];
+      if (cfg.customCalPng[slot]) {
+        var im = new Image(); im.onload = function () { drawM(im); }; im.onerror = function () { drawM(null); }; im.src = cfg.customCalPng[slot];
       } else {
-        var expCid = typeof cfg.chibiDuo[mIdx] === 'number' ? cfg.chibiDuo[mIdx] : mIdx;
-        svgToImage(buildChibiStickerSvg(expCid, 'exp' + mIdx, 'default'), 272, 292, drawM);
+        svgToImg(buildChibiSvg(cfg.calDuo[slot], { expr: slot === 0 ? 'wink' : 'default', tilt: slot === 0 ? -5 : 5, uid: 'ex' + slot }), 280, 280, drawM);
       }
     });
-
     PROFILE_ICONS.forEach(function (ic, idx) {
-      var col = idx % 5;
-      var row = Math.floor(idx / 5);
-      var ix = 76 + col * 116;
-      var iy = 426 + row * 134;
-      var drawIc = function (img) {
-        g.strokeStyle = cfg.holoSlots[idx] ? '#FF5DA2' : '#7A6799';
-        g.lineWidth = cfg.holoSlots[idx] ? 4 : 2.8;
-        g.fillStyle = ic.bg;
-        g.fillRect(ix, iy, 102, 114);
-        if (img) g.drawImage(img, ix + 2, iy + 2, 98, 94);
-        g.fillStyle = 'rgba(255,255,255,0.92)';
-        g.fillRect(ix + 2, iy + 96, 98, 16);
-        g.fillStyle = '#35274D'; g.font = 'bold 9px monospace'; g.textAlign = 'center';
-        g.fillText(ic.tag, ix + 51, iy + 107);
+      var ix = 76 + (idx % 5) * 116, iy = 426 + Math.floor(idx / 5) * 134;
+      var drawI = function (im) {
+        g.strokeStyle = cfg.holoSlots[idx] ? '#FF5DA2' : '#7A6799'; g.lineWidth = cfg.holoSlots[idx] ? 4 : 2.8;
+        g.fillStyle = ic.bg; g.fillRect(ix, iy, 102, 114);
+        if (im) g.drawImage(im, ix + 2, iy + 2, 98, 94);
+        g.fillStyle = 'rgba(255,255,255,0.92)'; g.fillRect(ix + 2, iy + 96, 98, 16);
+        g.fillStyle = '#35274D'; g.font = 'bold 9px monospace'; g.textAlign = 'center'; g.fillText(ic.tag, ix + 51, iy + 107);
         g.strokeRect(ix, iy, 102, 114);
-        finishExport();
+        done();
       };
       if (cfg.customIcons[idx]) {
-        var im = new Image();
-        im.onload = function () { drawIc(im); };
-        im.onerror = function () { drawIc(null); };
-        im.src = cfg.customIcons[idx];
+        var im = new Image(); im.onload = function () { drawI(im); }; im.onerror = function () { drawI(null); }; im.src = cfg.customIcons[idx];
       } else {
-        svgToImage(buildPeekingIconSvg(ic, 'exp' + idx, cfg.iconExprs[idx] || ic.expr), 200, 200, drawIc);
+        svgToImg(buildPeekingIconSvg(ic, 'ex' + idx, cfg.iconExprs[idx] || ic.expr), 200, 200, drawI);
       }
     });
   }
 
-  function openStageModal(tab) {
-    if (tab) stageTab = tab;
-    renderStageModal();
-    var m = document.getElementById('sekaiStageModal');
-    if (m) m.classList.add('open');
-  }
-
-  /* --------------------------------------------------------------------------
-     10. ÁP DỤNG TRẠNG THÁI, HOOK renderAll & KHỞI CHẠY AN TOÀN
-     -------------------------------------------------------------------------- */
-  function applySekaiState() {
+  /* ==========================================================================
+     14. ÁP DỤNG TRẠNG THÁI, BẮT TICK VIỆC & KHỞI CHẠY ZERO-LOOP
+     ========================================================================== */
+  function applyState(withFlash) {
     document.documentElement.classList.toggle('sekai-active', cfg.enabled);
     document.documentElement.setAttribute('data-sekai-world', cfg.world);
 
-    mountDualSwitcher();
-    mountCalendarDecor();
-    syncMascotHud();
-    syncMorphedButtons();
+    ensureDualSwitcher();
+    ensureCalendarDecor();
+    renderMainMascot();
+    syncTrayAndDock();
+    applyCalendarStamps();
+
+    if (!cfg.enabled && stampMode) {
+      stampMode = false;
+      renderStampPaintBar();
+    }
 
     if (cfg.enabled) {
-      ensureAmbientCanvas();
-      if (!bgRaf) bgRaf = window.requestAnimationFrame(loopAmbient);
-    } else if (bgRaf) {
-      window.cancelAnimationFrame(bgRaf);
-      bgRaf = null;
+      ensureCanvases();
+      if (!bgRaf) bgRaf = window.requestAnimationFrame(loopBg);
+      if (withFlash) triggerUntitledFlash();
+    } else {
+      if (bgRaf) { window.cancelAnimationFrame(bgRaf); bgRaf = null; }
+      if (fxRaf) { window.cancelAnimationFrame(fxRaf); fxRaf = null; }
     }
   }
 
-  // Bọc renderAll của sổ chính để luôn đồng bộ LIVE SCORE + Chibi + tên nút Stage
+  // Khi tick hoàn thành việc trực tiếp trên lịch gốc -> PERFECT! / FULL COMBO! + Kizuna + SUPER FEVER
+  document.addEventListener('click', function (e) {
+    if (!cfg.enabled) return;
+    var chk = e.target && e.target.closest ? e.target.closest('.task-check, .task-card input[type="checkbox"]') : null;
+    if (!chk) return;
+    var before = getTodayStats().done;
+    var cx = e.clientX || (bgW / 2), cy = e.clientY || (bgH / 2);
+    setTimeout(function () {
+      var stats = getTodayStats();
+      if (stats.done > before) {
+        cfg.kizunaXp += 4;
+        if (cfg.superFeverCharges > 0) {
+          cfg.superFeverCharges -= 1;
+          var st = getHostState();
+          st.coins = (Number(st.coins) || 0) + 15;
+          saveHost(); renderHost();
+          safeToast('⚡ SUPER FEVER! Thưởng nóng thêm +15 xu!');
+        }
+        saveCfg();
+        if (stats.total > 0 && stats.done === stats.total) {
+          playSfx('fullcombo'); safeVibrate([15, 25, 20]);
+          spawnJudgeBurst(cx, cy, '★ FULL COMBO! ★');
+        } else {
+          playSfx('perfect'); safeVibrate(12);
+          spawnJudgeBurst(cx, cy, 'PERFECT! ♪');
+        }
+        hopCalChibis();
+      }
+      renderMainMascot();
+    }, 90);
+  }, false);
+
+  // Hook renderAll của sổ chính (không cần MutationObserver lặp vô hạn!)
   if (typeof window.renderAll === 'function') {
-    var prevRenderAll = window.renderAll;
+    var prevRA = window.renderAll;
     window.renderAll = function () {
-      prevRenderAll();
-      mountDualSwitcher();
-      mountCalendarDecor();
-      syncMascotHud();
-      syncMorphedButtons();
+      prevRA();
+      renderMascotHud();
+      applyCalendarStamps();
+      syncTrayAndDock();
     };
   }
 
-  // Theo dõi khi các addon khác gắn nút muộn vào #tidyItems
-  var moTimer = null;
-  var mo = new MutationObserver(function (muts) {
-    var relevant = muts.some(function (m) {
-      var t = m.target;
-      return t && t.nodeType === 1 && !t.closest('#sekaiStageModal, #sekaiAmbientCanvas, #sekaiCalSpeech, #blinkLayer, #doodleCanvas');
-    });
-    if (!relevant) return;
-    clearTimeout(moTimer);
-    moTimer = setTimeout(function () {
-      mountDualSwitcher();
-      mountCalendarDecor();
-      syncMorphedButtons();
-    }, 180);
+  // CHỈ theo dõi khay #tidyItems (khi addon khác nạp nút muộn) & CÓ KHÓA CHỐNG LẶP!
+  var trayTimer = null;
+  var safeObs = new MutationObserver(function () {
+    if (isUpdatingOwnDom) return;
+    clearTimeout(trayTimer);
+    trayTimer = setTimeout(function () {
+      if (isUpdatingOwnDom) return;
+      syncTrayAndDock();
+      applyCalendarStamps();
+    }, 300);
   });
-  mo.observe(document.body, { childList: true, subtree: true });
+  var watchTarget = document.getElementById('inkdayUtilityTray') || document.querySelector('.app-shell');
+  if (watchTarget) safeObs.observe(watchTarget, { childList: true, subtree: true });
 
-  window.addEventListener('resize', resizeAmbient, { passive: true });
+  window.addEventListener('resize', resizeCanvases, { passive: true });
   document.addEventListener('keydown', function (e) {
     if (e.key === 'Escape') {
-      var m = document.getElementById('sekaiStageModal');
-      if (m && m.classList.contains('open')) m.classList.remove('open');
+      var m = document.getElementById('sekaiHubModal');
+      if (m) m.classList.remove('open');
+      if (stampMode) { stampMode = false; renderStampPaintBar(); }
     }
   });
 
   window.InkDaySekai = {
-    version: '2.0',
-    openStage: openStageModal,
-    toggle: function (val) {
-      cfg.enabled = typeof val === 'boolean' ? val : !cfg.enabled;
-      saveCfg();
-      applySekaiState();
-    },
-    setWorld: function (wId) {
-      if (!WORLDS.some(function (w) { return w.id === wId; })) return;
-      cfg.world = wId;
-      cfg.enabled = true;
-      saveCfg();
-      applySekaiState();
-    }
+    version: '3.0-unified',
+    openHub: openHub,
+    openDuo: function () { openHub('duo'); },
+    openWardrobe: function () { openHub('wardrobe'); },
+    toggle: function (v) { cfg.enabled = typeof v === 'boolean' ? v : !cfg.enabled; saveCfg(); applyState(cfg.enabled); }
   };
 
   function boot() {
     injectStyles();
-    applySekaiState();
-    setTimeout(function () { mountDualSwitcher(); mountCalendarDecor(); syncMascotHud(); syncMorphedButtons(); }, 400);
-    setTimeout(syncMorphedButtons, 1400);
-    setTimeout(syncMorphedButtons, 3000);
+    applyState(false);
+    setTimeout(function () { ensureDualSwitcher(); ensureCalendarDecor(); syncTrayAndDock(); applyCalendarStamps(); }, 500);
+    setTimeout(function () { syncTrayAndDock(); applyCalendarStamps(); }, 1800);
   }
 
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', boot);
-  } else {
-    boot();
-  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
+  else boot();
 })();
