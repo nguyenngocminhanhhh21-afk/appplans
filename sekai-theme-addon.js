@@ -1,5 +1,5 @@
 /* ============================================================================
-   INKDAY × PROJECT SEKAI: COLORFUL STAGE! — UNIFIED EDITION v3.0
+   INKDAY × PROJECT SEKAI: COLORFUL STAGE! — COMPLETE EDITION v3.0
    File duy nhất: sekai-theme-addon.js (Thay thế cả bản cũ & sekai-immersion-addon.js)
 
    ĐẠI TU HIỆU NĂNG & SỬA TRIỆT ĐỂ LỖI KHỰNG / BẤM KHÔNG ĂN / KHÔNG ĐỔI ĐƯỢC 2 BÉ LỊCH:
@@ -15,7 +15,9 @@
       ngồi góc Lịch (.calendar-card), đổi từng bé Trái/Phải hoặc thả PNG riêng cực dễ!
    4. Đồng bộ 100% với app InkDay gốc (Lịch tháng, Việc, Xu, Streak, Tủ Đồ, Khay Tiện Ích):
       - Thanh chuyển 2 Thế Giới tự rút gọn: [📓 InkDay] <-> [✦ SEKAI] (5 Thế giới).
-      - Chuyển cảnh lóe sáng pha lê "Untitled", ẩn sạch 4 Mùa & đè sạch font Pixel 100%.
+      - Đồng bộ 100% với Hệ thống 4 Mùa (Xuân/Hạ/Thu/Đông): giữ nguyên cành lá góc,
+        tuyết/hoa/lá/đom đóm & diễu hành 4 Mùa, đồng bộ UI kính pastel SEKAI, hạt
+        pha lê đổi theo mùa, phối đồ theo mùa & tùy chọn Tự đổi SEKAI theo Mùa!
       - Con trỏ chuột Prism Star + dải sáng Slide Note + vòng sóng Tap Note + Glossy UI.
       - "Vào trận" -> "🎤 Stage", "Tủ đồ" -> "👗 Tủ SEKAI", tích hợp gọn toàn bộ icon
         SEKAI vào khay ✨ Tiện ích (#tidyItems).
@@ -30,7 +32,8 @@
   if (window.__INKDAY_SEKAI_V3_LOADED__) return;
   if (!document.querySelector('.app-shell')) return;
   window.__INKDAY_SEKAI_V3_LOADED__ = true;
-  // Tự vô hiệu hóa file sekai-immersion-addon.js cũ nếu chưa kịp gỡ khỏi index.html -> 0 xung đột!
+  // Tự vô hiệu hóa các file SEKAI cũ (v2 / immersion) nếu chưa kịp gỡ khỏi index.html -> 0 xung đột!
+  window.__INKDAY_SEKAI_V2_LOADED__ = true;
   window.__INKDAY_SEKAI_IMMERSION_V1__ = true;
 
   var STORE_KEY = 'inkday_sekai_unified_v3';
@@ -45,6 +48,33 @@
     { id: 'wonderland', name: 'Wonderland', icon: '🎪', title: 'WONDERLAND // SHOWTIME',     duo: ['emu-wonder', 'rin-stage'],     grad: ['#FEF3A6', '#FFD0E6', '#C4ECFF'], bar: ['#FDE047', '#FF85B8'], dark: false },
     { id: 'street',     name: 'Street',     icon: '🎧', title: 'STREET SEKAI // VIVID NEON', duo: ['kohane-street', 'miku-stage'], grad: ['#10182E', '#201A47', '#132E47'], bar: ['#0EA5E9', '#EC4899'], dark: true  }
   ];
+
+  var SEASONS_META = {
+    spring: {
+      id: 'spring', name: 'Xuân', en: 'SPRING', icon: '🌸', worldPair: 'stage',
+      head: 'sakura-clip', prop: 'mic', aura: 'sakura',
+      accent: '#FF8FC4', tint: 'rgba(255, 184, 220, 0.14)',
+      line: 'Hoa đào Xuân đang rơi rợp sân khấu SEKAI kìa! Nhớ ghé cây Tết 4 Mùa trang trí nha 🌸'
+    },
+    summer: {
+      id: 'summer', name: 'Hạ', en: 'SUMMER', icon: '☀️', worldPair: 'wonderland',
+      head: 'star-crown', prop: 'matcha', aura: 'stars',
+      accent: '#FACC15', tint: 'rgba(254, 240, 138, 0.12)',
+      line: 'Mùa Hạ nắng đẹp quá — làm ly Uji Matcha mát lạnh rồi tối ngắm đom đóm sau 18h nha ☀️'
+    },
+    autumn: {
+      id: 'autumn', name: 'Thu', en: 'AUTUMN', icon: '🍁', worldPair: 'school',
+      head: 'big-bow', prop: 'guitar', aura: 'maple',
+      accent: '#F97316', tint: 'rgba(251, 146, 60, 0.12)',
+      line: 'Gió Thu se lạnh với lá phong rơi chill quá! Treo đèn lồng 4 Mùa rồi tập trung chạy bài nhé 🍁'
+    },
+    winter: {
+      id: 'winter', name: 'Đông', en: 'WINTER', icon: '❄️', worldPair: 'empty',
+      head: 'winter-beret', prop: 'prism', aura: 'snow',
+      accent: '#7DD3FC', tint: 'rgba(125, 211, 252, 0.12)',
+      line: 'Tuyết Đông rơi lấp lánh ánh đèn #FCD34D quanh sân khấu SEKAI rồi! Giữ ấm tay nha ❄️'
+    }
+  };
 
   var CHARACTERS = [
     {
@@ -101,7 +131,8 @@
       { id: 'star-crown',      name: 'Vương Miện Sao', cost: 20 },
       { id: 'sakura-clip',     name: 'Kẹp Hoa Sakura', cost: 15 },
       { id: 'neon-headphones', name: 'Tai Nghe Neon',  cost: 30 },
-      { id: 'bunny-band',      name: 'Băng Đô Tai Thỏ',cost: 25 }
+      { id: 'bunny-band',      name: 'Băng Đô Tai Thỏ',cost: 25 },
+      { id: 'winter-beret',    name: 'Mũ Len Tuyết ❄️',cost: 0  }
     ],
     props: [
       { id: 'none',       name: 'Tay không',      cost: 0 },
@@ -115,7 +146,9 @@
       { id: 'stars',  name: 'Sao 4 Cánh',    cost: 0 },
       { id: 'prisms', name: 'Mảnh Pha Lê',   cost: 0 },
       { id: 'notes',  name: 'Nốt Nhạc Bay',  cost: 20 },
-      { id: 'sakura', name: 'Cánh Hoa Hồng', cost: 25 }
+      { id: 'sakura', name: 'Cánh Hoa Xuân', cost: 0 },
+      { id: 'maple',  name: 'Lá Phong Thu 🍁', cost: 0 },
+      { id: 'snow',   name: 'Tuyết & Đèn Đông', cost: 0 }
     ]
   };
 
@@ -169,10 +202,12 @@
       customMascotPng: null,
       calDuo: ['miku-stage', 'miku-empty'],
       autoDuoByWorld: true,
+      syncWorldWithSeason: false,
+      syncSeasonParticles: true,
       customCalPng: [null, null],
       equippedTitles: ['t-debut', 't-prism'],
       unlockedTitles: ['t-debut', 't-sniper', 't-prism'],
-      ownedItems: ['idol-stage', 'empty-white', 'none', 'miku-ribbon', 'big-bow', 'mic', 'lightstick', 'stars', 'prisms'],
+      ownedItems: ['idol-stage', 'empty-white', 'none', 'miku-ribbon', 'big-bow', 'winter-beret', 'mic', 'lightstick', 'stars', 'prisms', 'sakura', 'maple', 'snow'],
       ownedStamps: ['wonderhoy', 'perfect', 'save-me', 'study'],
       calendarStamps: {},
       holoSlots: { 1: true, 4: true, 8: true },
@@ -207,6 +242,12 @@
           if (oldV2.world) def.world = oldV2.world;
           if (Array.isArray(oldV2.unlockedTitles)) def.unlockedTitles = oldV2.unlockedTitles;
           if (Array.isArray(oldV2.equippedTitles) && oldV2.equippedTitles.length === 2) def.equippedTitles = oldV2.equippedTitles;
+          if (Array.isArray(oldV2.customChibi) && oldV2.customChibi.length === 2) def.customCalPng = oldV2.customChibi;
+          if (oldV2.holoSlots && typeof oldV2.holoSlots === 'object') def.holoSlots = oldV2.holoSlots;
+          if (oldV2.iconExprs && typeof oldV2.iconExprs === 'object') def.iconExprs = oldV2.iconExprs;
+          if (oldV2.customIcons && typeof oldV2.customIcons === 'object') def.customIcons = oldV2.customIcons;
+          if (typeof oldV2.lightstickColor === 'string') def.lightstickColor = oldV2.lightstickColor;
+          if (Number(oldV2.pomoMinutes) > 0) def.pomoMinutes = Number(oldV2.pomoMinutes);
         }
         if (oldIm) {
           if (oldIm.activeChar) def.activeChar = oldIm.activeChar;
@@ -214,11 +255,21 @@
           if (oldIm.head) def.head = oldIm.head;
           if (oldIm.prop) def.prop = oldIm.prop;
           if (oldIm.aura) def.aura = oldIm.aura;
-          if (Array.isArray(oldIm.ownedItems)) def.ownedItems = oldIm.ownedItems;
-          if (Array.isArray(oldIm.ownedStamps)) def.ownedStamps = oldIm.ownedStamps;
-          if (oldIm.calendarStamps) def.calendarStamps = oldIm.calendarStamps;
+          if (oldIm.customMascotPng) def.customMascotPng = oldIm.customMascotPng;
+          if (Array.isArray(oldIm.ownedItems)) {
+            oldIm.ownedItems.forEach(function (it) {
+              if (def.ownedItems.indexOf(it) === -1) def.ownedItems.push(it);
+            });
+          }
+          if (Array.isArray(oldIm.ownedStamps)) {
+            oldIm.ownedStamps.forEach(function (st) {
+              if (def.ownedStamps.indexOf(st) === -1) def.ownedStamps.push(st);
+            });
+          }
+          if (oldIm.calendarStamps && typeof oldIm.calendarStamps === 'object') def.calendarStamps = oldIm.calendarStamps;
           if (typeof oldIm.wishPieces === 'number') def.wishPieces = oldIm.wishPieces;
           if (typeof oldIm.kizunaXp === 'number') def.kizunaXp = oldIm.kizunaXp;
+          if (typeof oldIm.superFeverCharges === 'number') def.superFeverCharges = oldIm.superFeverCharges;
         }
       }
     } catch (_) {}
@@ -315,6 +366,36 @@
     return WORLDS.find(function (w) { return w.id === id; }) || WORLDS[0];
   }
 
+  function detectActiveSeason() {
+    var attr = document.documentElement.getAttribute('data-season') || (document.body ? document.body.getAttribute('data-season') : '');
+    if (attr && SEASONS_META[attr]) return attr;
+    try {
+      var raw = localStorage.getItem('inkday_seasons_v1');
+      if (raw) {
+        var sp = JSON.parse(raw);
+        var cand = sp && (sp.manualSeason || sp.season || sp.activeSeason || sp.currentSeason);
+        if (cand && SEASONS_META[cand]) return cand;
+      }
+    } catch (_) {}
+    var topBtns = document.querySelectorAll('.top-bar button, .top-actions button');
+    for (var i = 0; i < topBtns.length; i++) {
+      var tx = (topBtns[i].textContent || '').toLowerCase();
+      if (tx.indexOf('xuân') !== -1) return 'spring';
+      if (tx.indexOf('hạ') !== -1) return 'summer';
+      if (tx.indexOf('thu') !== -1) return 'autumn';
+      if (tx.indexOf('đông') !== -1) return 'winter';
+    }
+    var m = new Date().getMonth() + 1;
+    if (m >= 3 && m <= 5) return 'spring';
+    if (m >= 6 && m <= 8) return 'summer';
+    if (m >= 9 && m <= 11) return 'autumn';
+    return 'winter';
+  }
+
+  function getSeasonMeta() {
+    return SEASONS_META[detectActiveSeason()] || SEASONS_META.spring;
+  }
+
   function getTodayStats() {
     var st = getHostState();
     var day = getSelectedDateSafe();
@@ -389,233 +470,451 @@
   }
 
   /* ==========================================================================
-     5. BỘ VẼ CHIBI ANIME ĐỒNG NHẤT 100% (FLAT CARTOON + CEL SHADING +
-        SOFT HAND-DRAWN COLORED LINEART + DIE-CUT WHITE STICKER)
-        Dùng chung cho: Linh vật chính, 2 bé ngồi góc Lịch, Stamp & 10 Icons!
+     5. BỘ VẼ CHIBI ANIME ILLUSTRATION CAO CẤP (v3.2 ART OVERHAUL)
+        Style chuẩn yêu cầu: Chibi anime illustration + flat cartoon + cel shading
+        + sticker illustration (die-cut white border) + pastel color palette
+        + Japanese game UI + soft hand-drawn colored lineart (#4C385C)
      ========================================================================== */
   function buildChibiSvg(charId, opts) {
     var ch = getChar(charId);
     var o = opts || {};
-    var out = WARDROBE.outfits.find(function (x) { return x.id === (o.outfit || ch.defaultOutfit); }) || WARDROBE.outfits[0];
+    var outId = o.outfit || ch.defaultOutfit;
+    var out = WARDROBE.outfits.find(function (x) { return x.id === outId; }) || WARDROBE.outfits[0];
     var headId = typeof o.head === 'string' ? o.head : ch.defaultHead;
     var propId = typeof o.prop === 'string' ? o.prop : ch.defaultProp;
     var auraId = typeof o.aura === 'string' ? o.aura : 'none';
     var expr = o.expr || 'default';
     var tilt = typeof o.tilt === 'number' ? o.tilt : 0;
+    var isSitting = Boolean(o.sitting);
     var uid = (o.uid || 'c') + '_' + ch.id.replace(/[^a-z0-9]/gi, '');
-    var ink = '#3D2F52';
+    var ink = '#4C385C';      // Soft hand-drawn warm plum lineart (không dùng đen cứng!)
+    var inkSoft = '#7B5E8C';  // Nét mảnh trong tóc & nếp áo
 
+    // --- 1. HÀO QUANG SÂN KHẤU & 4 MÙA (STICKER SPARKLES) ---
     var auraSvg = '';
     if (auraId === 'stars') {
       auraSvg =
-        '<g opacity="0.88">' +
-          '<path d="M18 32 L21 24 L24 32 L32 35 L24 38 L21 46 L18 38 L10 35 Z" fill="#FFF08A"/>' +
-          '<path d="M132 26 L134.5 19 L137 26 L144 28.5 L137 31 L134.5 38 L132 31 L125 28.5 Z" fill="#8FF0E6"/>' +
-          '<path d="M130 112 L132 106 L134 112 L140 114 L134 116 L132 122 L130 116 L124 114 Z" fill="#FF9CC8"/>' +
+        '<g opacity="0.92">' +
+          '<path d="M22 30 Q24 22 26 30 Q34 32 26 34 Q24 42 22 34 Q14 32 22 30 Z" fill="#FFF08A" stroke="#FFFFFF" stroke-width="1.2"/>' +
+          '<path d="M150 26 Q152 19 154 26 Q161 28 154 30 Q152 37 150 30 Q143 28 150 26 Z" fill="#8FF0E6" stroke="#FFFFFF" stroke-width="1.1"/>' +
+          '<path d="M148 118 Q150 112 152 118 Q158 120 152 122 Q150 128 148 122 Q142 120 148 118 Z" fill="#FFA6D2"/>' +
+          '<circle cx="28" cy="116" r="3.5" fill="#BAE6FD"/><circle cx="144" cy="76" r="2.6" fill="#FFE08A"/>' +
         '</g>';
     } else if (auraId === 'prisms') {
       auraSvg =
-        '<g opacity="0.72">' +
-          '<polygon points="22,22 33,40 11,40" fill="#7DD3FC" stroke="#FFFFFF" stroke-width="1.6"/>' +
-          '<polygon points="134,34 146,52 122,52" fill="#F9A8D4" stroke="#FFFFFF" stroke-width="1.6"/>' +
-          '<polygon points="24,112 34,126 14,126" fill="#C4B5FD" stroke="#FFFFFF" stroke-width="1.6"/>' +
+        '<g opacity="0.82">' +
+          '<polygon points="24,20 35,38 13,38" fill="#8BE2FF" stroke="#FFFFFF" stroke-width="1.6" stroke-linejoin="round"/>' +
+          '<polygon points="150,32 162,50 138,50" fill="#FFB8DC" stroke="#FFFFFF" stroke-width="1.6" stroke-linejoin="round"/>' +
+          '<polygon points="26,120 36,134 16,134" fill="#D5C4FF" stroke="#FFFFFF" stroke-width="1.5" stroke-linejoin="round"/>' +
         '</g>';
     } else if (auraId === 'notes') {
       auraSvg =
-        '<g fill="#FF78B4" font-family="sans-serif" font-weight="900" font-size="16" opacity="0.88">' +
-          '<text x="14" y="40">♪</text><text x="128" y="34" fill="#38BDF8">♫</text><text x="130" y="114" fill="#F59E0B">♪</text>' +
+        '<g opacity="0.92">' +
+          '<path d="M22 42 L22 26 L32 23 L32 38" stroke="#FF78B4" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>' +
+          '<ellipse cx="19" cy="43" rx="4" ry="2.8" fill="#FF78B4"/><ellipse cx="29" cy="39" rx="4" ry="2.8" fill="#FF78B4"/>' +
+          '<path d="M148 38 L148 24 L156 26" stroke="#56CCF2" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>' +
+          '<ellipse cx="145" cy="39" rx="4" ry="2.8" fill="#56CCF2"/>' +
         '</g>';
     } else if (auraId === 'sakura') {
       auraSvg =
-        '<g fill="#FFB8DC" stroke="#FFFFFF" stroke-width="1.3" opacity="0.9">' +
-          '<ellipse cx="22" cy="36" rx="7" ry="4.2" transform="rotate(-25 22 36)"/>' +
-          '<ellipse cx="134" cy="40" rx="7" ry="4.2" transform="rotate(30 134 40)"/>' +
-          '<ellipse cx="26" cy="112" rx="6" ry="3.8" transform="rotate(20 26 112)"/>' +
+        '<g opacity="0.92">' +
+          '<path d="M22 30 C27 25, 34 31, 28 38 C23 41, 18 35, 22 30 Z" fill="#FFC2E2" stroke="#FFFFFF" stroke-width="1.3"/>' +
+          '<path d="M148 34 C153 29, 160 35, 154 42 C149 45, 144 39, 148 34 Z" fill="#FFD6EC" stroke="#FFFFFF" stroke-width="1.3"/>' +
+          '<path d="M26 118 C31 114, 36 119, 31 124 C27 127, 23 122, 26 118 Z" fill="#FFB8DC" stroke="#FFFFFF" stroke-width="1.2"/>' +
+        '</g>';
+    } else if (auraId === 'maple') {
+      auraSvg =
+        '<g stroke="#FFFFFF" stroke-width="1.2" opacity="0.92">' +
+          '<path d="M24 22 L27 30 L34 28 L29 34 L32 41 L24 37 L16 41 L19 34 L14 28 L21 30 Z" fill="#FB923C"/>' +
+          '<path d="M150 32 L152 39 L158 38 L154 43 L156 49 L150 46 L144 49 L146 43 L142 38 L148 39 Z" fill="#FACC15"/>' +
+        '</g>';
+    } else if (auraId === 'snow') {
+      auraSvg =
+        '<g stroke-linecap="round" opacity="0.94">' +
+          '<g stroke="#E0F2FE" stroke-width="2">' +
+            '<line x1="24" y1="24" x2="24" y2="40"/><line x1="16" y1="32" x2="32" y2="32"/>' +
+            '<line x1="18" y1="26" x2="30" y2="38"/><line x1="30" y1="26" x2="18" y2="38"/>' +
+          '</g>' +
+          '<circle cx="150" cy="34" r="5.5" fill="#FCD34D" stroke="#FFFFFF" stroke-width="1.6"/>' +
+          '<circle cx="24" cy="122" r="4" fill="#FCD34D" stroke="#FFFFFF" stroke-width="1.3"/>' +
+          '<circle cx="148" cy="116" r="4.5" fill="#BAE6FD" stroke="#FFFFFF" stroke-width="1.4"/>' +
         '</g>';
     }
 
-    var backSil = '', backDraw = '';
+    // --- 2. TÓC SAU ĐẶC TRƯNG TỪNG NHÂN VẬT (BỒNG BỀNH + CEL SHADING) ---
+    var backHair = '';
     if (ch.style === 'twintail') {
-      backSil =
-        '<path d="M45 40 C16 44, 10 86, 23 118 C33 112, 40 94, 45 74 Z"/>' +
-        '<path d="M111 40 C140 44, 146 86, 133 118 C123 112, 116 94, 111 74 Z"/>';
-      backDraw =
-        '<path d="M46 41 C17 45, 11 86, 24 117 C34 111, 41 93, 46 73 Z" fill="url(#' + uid + 'H)" stroke="' + ink + '" stroke-width="2.1" stroke-linejoin="round"/>' +
-        '<path d="M29 63 C22 80, 22 98, 26 111 C33 104, 38 90, 42 74 Z" fill="' + ch.hairShade + '" opacity="0.34"/>' +
-        '<path d="M110 41 C139 45, 145 86, 132 117 C122 111, 115 93, 110 73 Z" fill="url(#' + uid + 'H)" stroke="' + ink + '" stroke-width="2.1" stroke-linejoin="round"/>' +
-        '<path d="M127 63 C134 80, 134 98, 130 111 C123 104, 118 90, 114 74 Z" fill="' + ch.hairShade + '" opacity="0.34"/>';
+      // Hatsune Miku: 2 chùm twintail bay uốn lượn mềm + lọn tách đuôi
+      backHair =
+        '<path d="M54 46 C26 44, 14 78, 22 118 C25 130, 34 138, 42 134 C37 122, 40 105, 48 92 C45 106, 48 118, 53 122 C54 104, 56 86, 59 68 Z" fill="url(#' + uid + 'H)" stroke="' + ink + '" stroke-width="2.1" stroke-linejoin="round"/>' +
+        '<path d="M30 74 C24 92, 26 114, 34 129 C38 116, 42 100, 48 86 Z" fill="' + ch.hairShade + '" opacity="0.32"/>' +
+        '<path d="M122 46 C150 44, 162 78, 154 118 C151 130, 142 138, 134 134 C139 122, 136 105, 128 92 C131 106, 128 118, 123 122 C122 104, 120 86, 117 68 Z" fill="url(#' + uid + 'H)" stroke="' + ink + '" stroke-width="2.1" stroke-linejoin="round"/>' +
+        '<path d="M146 74 C152 92, 150 114, 142 129 C138 116, 134 100, 128 86 Z" fill="' + ch.hairShade + '" opacity="0.32"/>' +
+        '<path d="M29 66 C24 78, 23 92, 26 106 M147 66 C152 78, 153 92, 150 106" stroke="' + inkSoft + '" stroke-width="1.2" stroke-linecap="round" opacity="0.55"/>';
     } else if (ch.style === 'longtwin') {
-      backSil =
-        '<path d="M46 42 C24 52, 18 96, 30 126 C40 116, 46 98, 50 74 Z"/>' +
-        '<path d="M110 42 C132 52, 138 96, 126 126 C116 116, 110 98, 106 74 Z"/>';
-      backDraw =
-        '<path d="M46 43 C25 53, 19 96, 31 124 C40 115, 46 97, 50 74 Z" fill="url(#' + uid + 'H)" stroke="' + ink + '" stroke-width="2.1" stroke-linejoin="round"/>' +
-        '<path d="M110 43 C131 53, 137 96, 125 124 C116 115, 110 97, 106 74 Z" fill="url(#' + uid + 'H)" stroke="' + ink + '" stroke-width="2.1" stroke-linejoin="round"/>';
+      // Empty Miku: Tóc bạch kim dài bồng bềnh lơ lửng bất đối xứng
+      backHair =
+        '<path d="M54 48 C30 56, 20 96, 26 132 C34 140, 45 130, 50 112 C48 124, 52 134, 58 130 C60 112, 60 92, 62 72 Z" fill="url(#' + uid + 'H)" stroke="' + ink + '" stroke-width="2.1" stroke-linejoin="round"/>' +
+        '<path d="M122 48 C146 56, 156 96, 148 134 C138 142, 128 130, 124 112 C126 124, 122 134, 116 130 C114 112, 114 92, 112 72 Z" fill="url(#' + uid + 'H)" stroke="' + ink + '" stroke-width="2.1" stroke-linejoin="round"/>' +
+        '<path d="M35 84 C30 102, 30 118, 34 128 M141 84 C146 102, 146 118, 142 128" stroke="' + ch.hairShade + '" stroke-width="2.4" stroke-linecap="round" opacity="0.45"/>';
+    } else if (ch.style === 'bob') {
+      // Emu Otori: Tóc bob hồng xù đáng yêu vểnh đuôi + cọng ahoge cong
+      backHair =
+        '<path d="M46 56 C34 76, 36 98, 48 108 C54 111, 60 106, 62 102 L114 102 C116 106, 122 111, 128 108 C140 98, 142 76, 130 56 Z" fill="url(#' + uid + 'H)" stroke="' + ink + '" stroke-width="2.1" stroke-linejoin="round"/>' +
+        '<path d="M44 82 C42 92, 46 100, 54 104 M132 82 C134 92, 130 100, 122 104" stroke="' + ch.hairShade + '" stroke-width="2.6" stroke-linecap="round" opacity="0.38"/>' +
+        '<path d="M88 26 C92 10, 108 12, 102 24 C99 27, 94 26, 92 28" fill="url(#' + uid + 'H)" stroke="' + ink + '" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>';
+    } else if (ch.style === 'rinbob') {
+      // Kagamine Rin: Tóc ngắn vàng óng ôm cằm + 2 chùm nhỏ vểnh nhẹ sau gáy
+      backHair =
+        '<path d="M48 56 C38 74, 40 96, 52 106 C58 108, 63 102, 65 98 L111 98 C113 102, 118 108, 124 106 C136 96, 138 74, 128 56 Z" fill="url(#' + uid + 'H)" stroke="' + ink + '" stroke-width="2.1" stroke-linejoin="round"/>' +
+        '<path d="M48 92 C42 98, 42 104, 48 104 M128 92 C134 98, 134 104, 128 104" stroke="' + ink + '" stroke-width="1.8" stroke-linecap="round"/>';
     } else if (ch.style === 'longstraight') {
-      backSil = '<path d="M42 46 C34 84, 34 114, 44 128 L112 128 C122 114, 122 84, 114 46 Z"/>';
-      backDraw =
-        '<path d="M43 46 C35 84, 35 113, 45 127 L111 127 C121 113, 121 84, 113 46 Z" fill="url(#' + uid + 'H)" stroke="' + ink + '" stroke-width="2.1" stroke-linejoin="round"/>' +
-        '<path d="M46 96 L110 96 L111 127 L45 127 Z" fill="' + ch.hairShade + '" opacity="0.28"/>';
-    } else if (ch.style === 'sidepony') {
-      backSil =
-        '<path d="M108 42 C134 48, 140 84, 127 110 C118 103, 112 90, 108 72 Z"/>' +
-        '<path d="M44 54 C36 74, 40 94, 52 98 L104 98 Z"/>';
-      backDraw =
-        '<path d="M108 43 C133 49, 139 84, 126 109 C117 102, 111 89, 108 72 Z" fill="url(#' + uid + 'H)" stroke="' + ink + '" stroke-width="2.1" stroke-linejoin="round"/>' +
-        '<path d="M45 54 C37 74, 41 93, 52 97 L104 97 Z" fill="url(#' + uid + 'H)" stroke="' + ink + '" stroke-width="2.1"/>';
+      // Ichika Hoshino: Tóc xanh thẫm dài mượt óng ả tách nhẹ phần đuôi
+      backHair =
+        '<path d="M48 52 C38 84, 38 116, 48 136 C58 140, 68 134, 74 130 C82 135, 94 135, 102 130 C108 134, 118 140, 128 136 C138 116, 138 84, 128 52 Z" fill="url(#' + uid + 'H)" stroke="' + ink + '" stroke-width="2.1" stroke-linejoin="round"/>' +
+        '<path d="M50 104 C68 112, 108 112, 126 104 L126 132 C110 138, 66 138, 50 132 Z" fill="' + ch.hairShade + '" opacity="0.36"/>';
     } else {
-      backSil = '<path d="M40 54 C32 76, 36 96, 50 100 L106 100 C120 96, 124 76, 116 54 Z"/>';
-      backDraw = '<path d="M41 54 C33 76, 37 95, 50 99 L106 99 C119 95, 123 76, 115 54 Z" fill="url(#' + uid + 'H)" stroke="' + ink + '" stroke-width="2.1" stroke-linejoin="round"/>';
+      // Kohane Azusawa: Tóc vàng mật ong buộc lệch / tết bồng 1 bên
+      backHair =
+        '<path d="M48 58 C40 78, 44 98, 56 104 L118 104 C130 98, 134 78, 126 58 Z" fill="url(#' + uid + 'H)" stroke="' + ink + '" stroke-width="2.1" stroke-linejoin="round"/>' +
+        '<path d="M120 48 C144 54, 152 86, 140 116 C133 122, 124 114, 122 100 C120 88, 118 72, 118 58 Z" fill="url(#' + uid + 'H)" stroke="' + ink + '" stroke-width="2.1" stroke-linejoin="round"/>' +
+        '<path d="M134 72 C140 86, 138 102, 132 112" stroke="' + ch.hairShade + '" stroke-width="2.2" stroke-linecap="round" opacity="0.4"/>';
     }
 
+    // --- 3. ĐÔI CHÂN CHIBI MỀM MẠI (TẤT CAO + GIÀY MARY JANE / SNEAKERS) ---
+    var legsSvg = '';
+    if (isSitting) {
+      // Dáng ngồi vắt nhẹ trên mép khung Lịch
+      legsSvg =
+        '<g>' +
+          '<path d="M72 128 C70 138, 68 148, 70 154 C72 158, 81 158, 82 153 L83 130 Z" fill="#FFFFFF" stroke="' + ink + '" stroke-width="2" stroke-linejoin="round"/>' +
+          '<path d="M69 147 C70 157, 81 157, 82 148 C79 146, 72 146, 69 147 Z" fill="' + out.acc + '" stroke="' + ink + '" stroke-width="1.8"/>' +
+          '<path d="M70 148 Q75.5 151 81 148" stroke="#FFFFFF" stroke-width="1.4" stroke-linecap="round"/>' +
+          '<path d="M94 130 L95 153 C96 158, 105 158, 107 154 C109 148, 107 138, 105 128 Z" fill="#FFFFFF" stroke="' + ink + '" stroke-width="2" stroke-linejoin="round"/>' +
+          '<path d="M95 148 C96 157, 107 157, 108 147 C105 146, 98 146, 95 148 Z" fill="' + out.acc + '" stroke="' + ink + '" stroke-width="1.8"/>' +
+          '<path d="M96 148 Q101.5 151 107 148" stroke="#FFFFFF" stroke-width="1.4" stroke-linecap="round"/>' +
+        '</g>';
+    } else {
+      // Dáng đứng chibi hơi chụm mũi chân siêu cưng
+      legsSvg =
+        '<g>' +
+          '<ellipse cx="88" cy="158" rx="28" ry="5" fill="#7A6799" opacity="0.16"/>' +
+          '<path d="M73 128 L71 149 C71 155, 82 155, 83 149 L84 128 Z" fill="#FFF3EA" stroke="' + ink + '" stroke-width="2" stroke-linejoin="round"/>' +
+          '<path d="M71.5 139 L83.5 139 L83 149 C82 155, 71 155, 71 149 Z" fill="#FFFFFF" stroke="' + ink + '" stroke-width="1.7"/>' +
+          '<path d="M70.5 147 C70.5 156, 83.5 156, 83.5 147 C80 145, 74 145, 70.5 147 Z" fill="' + out.acc + '" stroke="' + ink + '" stroke-width="1.8"/>' +
+          '<path d="M72 148 Q77 150.5 82 148" stroke="#FFFFFF" stroke-width="1.3" stroke-linecap="round"/>' +
+          '<path d="M92 128 L93 149 C94 155, 105 155, 105 149 L103 128 Z" fill="#FFF3EA" stroke="' + ink + '" stroke-width="2" stroke-linejoin="round"/>' +
+          '<path d="M92.5 139 L104.5 139 L105 149 C105 155, 94 155, 93 149 Z" fill="#FFFFFF" stroke="' + ink + '" stroke-width="1.7"/>' +
+          '<path d="M92.5 147 C92.5 156, 105.5 156, 105.5 147 C102 145, 96 145, 92.5 147 Z" fill="' + out.acc + '" stroke="' + ink + '" stroke-width="1.8"/>' +
+          '<path d="M94 148 Q99 150.5 104 148" stroke="#FFFFFF" stroke-width="1.3" stroke-linecap="round"/>' +
+        '</g>';
+    }
+
+    // --- 4. TRANG PHỤC ANIME THIẾT KẾ RIÊNG TỪNG BỘ (CÓ VAI, EO, VÁY XẾP LY, TAY PHỒNG!) ---
+    var outfitSvg = '';
+    // Cổ nhỏ + bóng đổ cằm
+    var neckSvg =
+      '<path d="M82 94 L94 94 L94 102 C91 104, 85 104, 82 102 Z" fill="' + ch.skin + '" stroke="' + ink + '" stroke-width="1.8"/>' +
+      '<path d="M82 95 C85 98.5, 91 98.5, 94 95 Z" fill="#E6B2AA" opacity="0.55"/>';
+
+    if (outId === 'street-hoodie') {
+      // Hoodie Vivid BAD SQUAD: áo khoác hoodie tay dài bo gấu + mũ trùm cổ + váy ngắn xếp ly
+      outfitSvg =
+        '<g>' +
+          // Váy xếp ly dưới gấu hoodie
+          '<path d="M68 122 L108 122 L114 134 C104 137, 72 137, 62 134 Z" fill="#353E66" stroke="' + ink + '" stroke-width="2" stroke-linejoin="round"/>' +
+          '<path d="M74 123 L72 135 M88 123 L88 136 M102 123 L104 135" stroke="' + inkSoft + '" stroke-width="1.2"/>' +
+          // Tay hoodie trái & phải hơi giơ năng động
+          '<path d="M70 103 C57 107, 52 118, 57 124 C61 127, 67 122, 70 116 Z" fill="' + out.body + '" stroke="' + ink + '" stroke-width="2" stroke-linejoin="round"/>' +
+          '<circle cx="58" cy="123" r="4.2" fill="' + ch.skin + '" stroke="' + ink + '" stroke-width="1.7"/>' +
+          '<path d="M106 103 C119 105, 126 114, 121 121 C117 125, 110 120, 106 115 Z" fill="' + out.body + '" stroke="' + ink + '" stroke-width="2" stroke-linejoin="round"/>' +
+          '<circle cx="121" cy="119" r="4.2" fill="' + ch.skin + '" stroke="' + ink + '" stroke-width="1.7"/>' +
+          // Thân hoodie rộng cel-shaded + túi kangaroo + dây rút
+          '<path d="M68 100 C74 96, 102 96, 108 100 L112 124 C100 127, 76 127, 64 124 Z" fill="' + out.body + '" stroke="' + ink + '" stroke-width="2.1" stroke-linejoin="round"/>' +
+          '<path d="M65 117 L111 117 L112 124 C100 127, 76 127, 64 124 Z" fill="' + out.shade + '" opacity="0.5"/>' +
+          '<path d="M76 115 L100 115 L102 123 L74 123 Z" fill="#FFFFFF" opacity="0.32" stroke="' + ink + '" stroke-width="1.3" stroke-linejoin="round"/>' +
+          // Cổ mũ hoodie + 2 dây rút màu vàng neon
+          '<path d="M74 98 C80 105, 96 105, 102 98 C96 95, 80 95, 74 98 Z" fill="' + out.acc + '" stroke="' + ink + '" stroke-width="1.7"/>' +
+          '<path d="M83 103 L82 113 M93 103 L94 113" stroke="' + out.acc2 + '" stroke-width="2" stroke-linecap="round"/>' +
+        '</g>';
+    } else if (outId === 'wonder-show' || outId === 'sakura-gown') {
+      // Váy Showtime / Sakura 5th: Tay bồng dễ thương, cổ ren sò, váy tầng bồng bềnh có nơ eo
+      outfitSvg =
+        '<g>' +
+          // Tầng ren trắng dưới gấu váy
+          '<path d="M60 127 Q67 137 74 132 Q81 138 88 133 Q95 138 102 132 Q109 137 116 127 Z" fill="#FFFFFF" stroke="' + ink + '" stroke-width="1.8" stroke-linejoin="round"/>' +
+          // Tay phồng pastel + cánh tay chibi
+          '<ellipse cx="64" cy="107" rx="8.5" ry="7.5" fill="' + out.body + '" stroke="' + ink + '" stroke-width="2"/>' +
+          '<path d="M60 112 C56 118, 56 123, 61 124 C65 124, 67 119, 67 114" fill="' + ch.skin + '" stroke="' + ink + '" stroke-width="1.8" stroke-linecap="round"/>' +
+          '<ellipse cx="112" cy="107" rx="8.5" ry="7.5" fill="' + out.body + '" stroke="' + ink + '" stroke-width="2"/>' +
+          '<path d="M115 111 C121 114, 124 119, 120 122 C116 124, 112 119, 110 114" fill="' + ch.skin + '" stroke="' + ink + '" stroke-width="1.8" stroke-linecap="round"/>' +
+          // Thân váy xòe chữ A mềm mại + cel shading nếp váy
+          '<path d="M72 99 C78 97, 98 97, 104 99 L106 113 L118 129 C104 134, 72 134, 58 129 L70 113 Z" fill="' + out.body + '" stroke="' + ink + '" stroke-width="2.1" stroke-linejoin="round"/>' +
+          '<path d="M70 113 L106 113 L118 129 C104 134, 72 134, 58 129 Z" fill="' + out.shade + '" opacity="0.38"/>' +
+          '<path d="M76 114 L70 131 M88 114 L88 132 M100 114 L106 131" stroke="' + inkSoft + '" stroke-width="1.2" opacity="0.6"/>' +
+          // Cổ áo sò ren trắng
+          '<path d="M73 99 Q78 109 88 106 Q98 109 103 99 Z" fill="#FFFFFF" stroke="' + ink + '" stroke-width="1.7" stroke-linejoin="round"/>' +
+          // Đai eo + Nơ đôi to bản
+          '<path d="M70 112 Q88 115 106 112" stroke="' + out.acc + '" stroke-width="3.6" stroke-linecap="round"/>' +
+          '<path d="M88 106 L79 101 L79 111 Z M88 106 L97 101 L97 111 Z" fill="' + out.acc + '" stroke="' + ink + '" stroke-width="1.5" stroke-linejoin="round"/>' +
+          '<circle cx="88" cy="106" r="2.8" fill="' + out.acc2 + '" stroke="' + ink + '" stroke-width="1.3"/>' +
+        '</g>';
+    } else if (outId === 'empty-white') {
+      // Váy trắng 25:00 bất đối xứng (Empty SEKAI): váy rũ nhẹ, lớp voan tím lavender lệch tà
+      outfitSvg =
+        '<g>' +
+          '<path d="M62 126 L114 124 L118 134 C102 138, 76 134, 58 131 Z" fill="#DDD6FE" stroke="' + ink + '" stroke-width="1.8" stroke-linejoin="round"/>' +
+          '<path d="M68 103 C58 108, 55 119, 60 124 C64 126, 68 121, 70 115" fill="' + ch.skin + '" stroke="' + ink + '" stroke-width="1.8" stroke-linecap="round"/>' +
+          '<path d="M108 103 C118 107, 122 117, 118 122 C114 124, 109 120, 107 114" fill="' + ch.skin + '" stroke="' + ink + '" stroke-width="1.8" stroke-linecap="round"/>' +
+          '<path d="M70 99 C77 97, 99 97, 106 99 L115 129 C100 133, 74 132, 60 128 Z" fill="#FFFFFF" stroke="' + ink + '" stroke-width="2.1" stroke-linejoin="round"/>' +
+          '<path d="M66 114 C78 119, 98 119, 110 114 L115 129 C100 133, 74 132, 60 128 Z" fill="#E4EBFA" opacity="0.65"/>' +
+          '<path d="M77 99 L88 109 L99 99" fill="#EEF2FF" stroke="' + ink + '" stroke-width="1.6" stroke-linejoin="round"/>' +
+          '<path d="M88 107 L81 103 L81 111 Z M88 107 L95 103 L95 111 Z" fill="#93C5FD" stroke="' + ink + '" stroke-width="1.4"/>' +
+          '<path d="M86 110 L84 120 M90 110 L92 120" stroke="#93C5FD" stroke-width="1.8" stroke-linecap="round"/>' +
+        '</g>';
+    } else {
+      // Idol Stage (Miku cà vạt xanh!) & School Sailor (Đồng phục thủy thủ Nhật)
+      var isIdol = (outId === 'idol-stage');
+      outfitSvg =
+        '<g>' +
+          // 2 Cánh tay thon có ống tay rời (Miku arm warmers) hoặc tay áo đồng phục
+          '<path d="M70 102 C58 107, 54 118, 59 124 C63 126, 68 121, 70 115" fill="' + ch.skin + '" stroke="' + ink + '" stroke-width="1.9" stroke-linecap="round"/>' +
+          '<path d="M56 113 L65 116 L62 124 C58 125, 55 121, 56 113 Z" fill="' + (isIdol ? '#39415E' : '#FFFFFF') + '" stroke="' + ink + '" stroke-width="1.6"/>' +
+          '<path d="M106 102 C117 105, 123 114, 119 121 C115 124, 109 119, 106 114" fill="' + ch.skin + '" stroke="' + ink + '" stroke-width="1.9" stroke-linecap="round"/>' +
+          '<path d="M111 113 L120 111 C122 117, 119 122, 115 122 Z" fill="' + (isIdol ? '#39415E' : '#FFFFFF') + '" stroke="' + ink + '" stroke-width="1.6"/>' +
+          // Chân váy xếp ly xòe mềm + viền màu pastel
+          '<path d="M68 114 L108 114 L117 132 C102 136, 74 136, 59 132 Z" fill="' + out.shade + '" stroke="' + ink + '" stroke-width="2.1" stroke-linejoin="round"/>' +
+          '<path d="M62 128 C76 132, 100 132, 114 128" stroke="' + (isIdol ? '#6CE5DA' : '#FFFFFF') + '" stroke-width="2.4" stroke-linecap="round"/>' +
+          '<path d="M75 115 L71 133 M88 115 L88 134 M101 115 L105 133" stroke="' + ink + '" stroke-width="1.2" opacity="0.55"/>' +
+          // Áo trên ôm eo
+          '<path d="M71 99 C78 97, 98 97, 105 99 L108 115 L68 115 Z" fill="' + (isIdol ? '#E2E8F0' : out.body) + '" stroke="' + ink + '" stroke-width="2" stroke-linejoin="round"/>' +
+          // Cổ thủy thủ chữ V + Cà vạt xanh đặc trưng (Idol) hoặc Nơ đỏ/hồng (School)
+          '<path d="M72 99 L88 111 L104 99 Z" fill="' + (isIdol ? '#FFFFFF' : '#33416B') + '" stroke="' + ink + '" stroke-width="1.7" stroke-linejoin="round"/>' +
+          (isIdol
+            ? '<path d="M88 106 L84 122 L88 126 L92 122 Z" fill="#58D6CD" stroke="' + ink + '" stroke-width="1.5" stroke-linejoin="round"/>' +
+              '<circle cx="88" cy="106" r="2.6" fill="#FF78B4" stroke="' + ink + '" stroke-width="1.3"/>'
+            : '<path d="M88 107 L80 103 L80 112 Z M88 107 L96 103 L96 112 Z" fill="' + out.acc + '" stroke="' + ink + '" stroke-width="1.5" stroke-linejoin="round"/>' +
+              '<circle cx="88" cy="107" r="2.6" fill="' + out.acc2 + '" stroke="' + ink + '" stroke-width="1.3"/>') +
+        '</g>';
+    }
+
+    // --- 5. KHUÔN MẶT CHIBI MÁ MOCHI + TAI NHỎ + BÓNG CEL DƯỚI MÁI ---
+    var faceBaseSvg =
+      // 2 Tai nhỏ dễ thương hai bên
+      '<ellipse cx="52" cy="70" rx="5.5" ry="6.5" fill="' + ch.skin + '" stroke="' + ink + '" stroke-width="2"/>' +
+      '<ellipse cx="124" cy="70" rx="5.5" ry="6.5" fill="' + ch.skin + '" stroke="' + ink + '" stroke-width="2"/>' +
+      // Dáng mặt chibi anime: trán tròn, 2 bên má hơi bầu (mochi cheeks), cằm V siêu mềm!
+      '<path d="M53 60 C53 32, 123 32, 123 60 C123 73, 120 84, 111 91 C104 96, 94 98, 88 98 C82 98, 72 96, 65 91 C56 84, 53 73, 53 60 Z" fill="' + ch.skin + '" stroke="' + ink + '" stroke-width="2.1" stroke-linejoin="round"/>' +
+      // Bóng cel-shading mềm từ tóc mái đổ xuống trán
+      '<path d="M55 57 C66 66, 110 66, 121 57 C116 45, 60 45, 55 57 Z" fill="#F2BEB5" opacity="0.44"/>';
+
+    // --- 6. ĐÔI MẮT ANIME NGỌC TRAI (MI CONG TỈA ĐUÔI + LÔNG MÀY + 3 TẦNG SÁNG) ---
+    var eyesAndMouth = '';
+    var blushSvg =
+      '<ellipse cx="63" cy="81" rx="7.2" ry="3.8" fill="#FFA2C8" opacity="0.52"/>' +
+      '<ellipse cx="113" cy="81" rx="7.2" ry="3.8" fill="#FFA2C8" opacity="0.52"/>' +
+      '<path d="M60 82 L62 79.5 M63.5 82.5 L65.5 80 M110.5 82.5 L112.5 80 M114 82 L116 79.5" stroke="#FF74AC" stroke-width="1.15" stroke-linecap="round" opacity="0.72"/>' +
+      '<circle cx="88" cy="77.5" r="1" fill="#D9988F" opacity="0.65"/>';
+
+    var drawJewelEye = function (cx, cy, flip) {
+      var dir = flip ? -1 : 1;
+      return (
+        '<g>' +
+          // Tròng trắng mắt mềm
+          '<ellipse cx="' + cx + '" cy="' + cy + '" rx="8.4" ry="9.2" fill="#FFFFFF"/>' +
+          // Lòng đen chuyển sắc 3 tầng ngọc trai
+          '<ellipse cx="' + cx + '" cy="' + (cy + 0.8) + '" rx="7.1" ry="8.4" fill="url(#' + uid + 'E)"/>' +
+          // Bóng bán nguyệt trên + đồng tử
+          '<path d="M' + (cx - 6.6) + ' ' + (cy - 1) + ' A7 7 0 0 1 ' + (cx + 6.6) + ' ' + (cy - 1) + ' Q' + cx + ' ' + (cy + 1.5) + ' ' + (cx - 6.6) + ' ' + (cy - 1) + ' Z" fill="' + ch.eyeTop + '" opacity="0.82"/>' +
+          '<ellipse cx="' + cx + '" cy="' + (cy + 0.6) + '" rx="3.4" ry="4.2" fill="' + ch.eyeTop + '"/>' +
+          // Vầng sáng bán nguyệt đáy mắt (đặc trưng PJSK!)
+          '<path d="M' + (cx - 4.4) + ' ' + (cy + 5.2) + ' Q' + cx + ' ' + (cy + 8.6) + ' ' + (cx + 4.4) + ' ' + (cy + 5.2) + '" stroke="#FFFFFF" stroke-width="2.1" stroke-linecap="round" opacity="0.9"/>' +
+          // Mi trên cong dày + đuôi mi vểnh dễ thương
+          '<path d="M' + (cx - 8.5 * dir) + ' ' + (cy - 4.2) + ' C' + (cx - 4 * dir) + ' ' + (cy - 10.2) + ', ' + (cx + 5 * dir) + ' ' + (cy - 10) + ', ' + (cx + 8.6 * dir) + ' ' + (cy - 4.5) + '" stroke="' + ink + '" stroke-width="3.2" stroke-linecap="round"/>' +
+          '<path d="M' + (cx - 7.5 * dir) + ' ' + (cy - 5.2) + ' L' + (cx - 10.5 * dir) + ' ' + (cy - 7) + '" stroke="' + ink + '" stroke-width="1.9" stroke-linecap="round"/>' +
+          // Chấm sáng long lanh chính & phụ
+          '<circle cx="' + (cx - 3.2) + '" cy="' + (cy - 3.4) + '" r="2.8" fill="#FFFFFF"/>' +
+          '<circle cx="' + (cx + 3.1) + '" cy="' + (cy + 3.4) + '" r="1.4" fill="#FFFFFF"/>' +
+        '</g>'
+      );
+    };
+
+    if (expr === 'happy') {
+      eyesAndMouth =
+        '<path d="M64 73 C68 64.5, 77 64.5, 80.5 73" stroke="' + ink + '" stroke-width="3.3" stroke-linecap="round"/>' +
+        '<path d="M63 70 L59.5 68.2" stroke="' + ink + '" stroke-width="1.8" stroke-linecap="round"/>' +
+        '<path d="M95.5 73 C99 64.5, 108 64.5, 112 73" stroke="' + ink + '" stroke-width="3.3" stroke-linecap="round"/>' +
+        '<path d="M113 70 L116.5 68.2" stroke="' + ink + '" stroke-width="1.8" stroke-linecap="round"/>' +
+        blushSvg +
+        '<path d="M82.5 82.5 Q88 91 93.5 82.5 Q88 84 82.5 82.5 Z" fill="#FF8AA8" stroke="#6E495C" stroke-width="1.6" stroke-linejoin="round"/>' +
+        '<path d="M85 86.2 Q88 88.2 91 86.2" stroke="#FFD0DE" stroke-width="1.5" stroke-linecap="round"/>';
+    } else if (expr === 'wink') {
+      eyesAndMouth =
+        drawJewelEye(72, 72, false) +
+        '<path d="M96 73 C100 65.5, 109 65.5, 113 73" stroke="' + ink + '" stroke-width="3.2" stroke-linecap="round"/>' +
+        '<path d="M111.5 70.5 L115.5 68.8" stroke="' + ink + '" stroke-width="1.8" stroke-linecap="round"/>' +
+        blushSvg +
+        '<path d="M83.5 84 Q85.8 87.2 88 84.5 Q90.2 87.2 92.5 84" stroke="#6E495C" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>';
+    } else {
+      eyesAndMouth =
+        drawJewelEye(72, 72, false) +
+        drawJewelEye(104, 72, true) +
+        blushSvg +
+        '<path d="M84.2 84.5 Q88 87.8 91.8 84.5" stroke="#6E495C" stroke-width="1.9" stroke-linecap="round"/>';
+    }
+
+    // --- 7. TÓC MÁI TỈA MỀM RIÊNG BIỆT + LỌN ÔM MÁ + DẢI HIGHLIGHT ANGEL RING ---
+    var frontBangs = '';
+    if (ch.style === 'bob' || ch.style === 'rinbob') {
+      // Mái bồng tỉa tròn + lọn dài ôm 2 má (Emu & Rin)
+      frontBangs =
+        '<path d="M49 66 C47 30, 68 20, 88 21 C108 20, 129 30, 127 66 C125 78, 122 86, 118 92 C119 76, 118 64, 114 55 C110 64, 106 68, 102 70 C103 60, 100 52, 95 47 C93 58, 89 65, 84 68 C85 58, 82 50, 77 47 C74 56, 70 63, 65 67 C63 60, 62 56, 61 53 C58 64, 57 76, 58 92 C54 86, 51 78, 49 66 Z" fill="url(#' + uid + 'H)" stroke="' + ink + '" stroke-width="2.1" stroke-linejoin="round"/>' +
+        (ch.style === 'rinbob'
+          ? '<path d="M97 46 L104 44 M98 50 L105 48" stroke="#FFFFFF" stroke-width="2.4" stroke-linecap="round"/>'
+          : '');
+    } else if (ch.style === 'longstraight' || ch.style === 'sidepony') {
+      // Mái rẽ lệch nhẹ thanh lịch (Ichika & Kohane)
+      frontBangs =
+        '<path d="M49 66 C47 30, 68 20, 88 21 C108 20, 129 30, 127 66 C126 78, 123 89, 118 96 C120 79, 119 65, 114 54 C108 62, 100 66, 93 67 C96 58, 95 49, 91 44 C86 55, 80 62, 73 66 C74 57, 72 51, 68 48 C65 56, 61 62, 57 65 C55 74, 56 84, 59 95 C53 88, 50 78, 49 66 Z" fill="url(#' + uid + 'H)" stroke="' + ink + '" stroke-width="2.1" stroke-linejoin="round"/>';
+    } else {
+      // Mái tỉa lớp bay bổng chuẩn Miku & Empty Miku (nhiều lọn mảnh tự nhiên)
+      frontBangs =
+        '<path d="M49 66 C47 30, 68 20, 88 21 C108 20, 129 30, 127 66 C125 79, 122 90, 118 97 C120 80, 119 66, 115 55 C112 63, 108 68, 104 71 C105 61, 102 53, 97 48 C95 59, 91 66, 87 70 C88 60, 85 52, 80 48 C78 58, 74 64, 69 68 C68 60, 66 55, 63 52 C59 64, 57 78, 59 96 C54 89, 51 78, 49 66 Z" fill="url(#' + uid + 'H)" stroke="' + ink + '" stroke-width="2.1" stroke-linejoin="round"/>';
+    }
+
+    // Dải highlight Angel Ring bóng mượt + lông mày mềm lấp ló qua mái
+    var hairShineAndBrows =
+      '<path d="M59 42 Q66 36 74 41 Q82 35 90 40 Q98 35 106 41 Q112 37 117 42" stroke="' + ch.hl + '" stroke-width="4.2" stroke-linecap="round" opacity="0.72"/>' +
+      '<path d="M64 40 Q70 37 76 40 M98 39 Q104 36 110 40" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round" opacity="0.88"/>' +
+      '<path d="M65 58 Q72 55 78 58 M98 58 Q104 55 111 58" stroke="' + ink + '" stroke-width="1.7" stroke-linecap="round" opacity="0.65"/>';
+
+    // --- 8. PHỤ KIỆN ĐẦU CHI TIẾT ---
     var headAcc = '';
     if (headId === 'miku-ribbon') {
       headAcc =
-        '<path d="M36 37 L49 41 L43 52 L33 45 Z" fill="#FF78B4" stroke="' + ink + '" stroke-width="1.8" stroke-linejoin="round"/>' +
-        '<path d="M120 37 L107 41 L113 52 L123 45 Z" fill="#FF78B4" stroke="' + ink + '" stroke-width="1.8" stroke-linejoin="round"/>';
+        '<g stroke="' + ink + '" stroke-width="1.8" stroke-linejoin="round">' +
+          '<path d="M40 39 L55 43 L49 55 L37 48 Z" fill="#FF78B4"/>' +
+          '<path d="M42 44 L51 47" stroke="#FFE0F0" stroke-width="1.4" stroke-linecap="round"/>' +
+          '<path d="M136 39 L121 43 L127 55 L139 48 Z" fill="#FF78B4"/>' +
+          '<path d="M134 44 L125 47" stroke="#FFE0F0" stroke-width="1.4" stroke-linecap="round"/>' +
+        '</g>';
     } else if (headId === 'big-bow') {
       headAcc =
-        '<path d="M78 24 L56 12 L52 30 Z M78 24 L100 12 L104 30 Z" fill="#FFFFFF" stroke="' + ink + '" stroke-width="2" stroke-linejoin="round"/>' +
-        '<circle cx="78" cy="24" r="5" fill="#FFE066" stroke="' + ink + '" stroke-width="1.8"/>';
+        '<g stroke="' + ink + '" stroke-width="1.9" stroke-linejoin="round">' +
+          '<path d="M88 26 C74 12, 58 14, 58 27 C58 34, 72 34, 88 28 Z" fill="#FFFFFF"/>' +
+          '<path d="M88 26 C102 12, 118 14, 118 27 C118 34, 104 34, 88 28 Z" fill="#FFFFFF"/>' +
+          '<circle cx="88" cy="26.5" r="5.5" fill="#FFE066"/>' +
+        '</g>';
     } else if (headId === 'star-crown') {
       headAcc =
-        '<path d="M62 24 L66 11 L74 19 L78 8 L82 19 L90 11 L94 24 Z" fill="#FFE066" stroke="' + ink + '" stroke-width="1.8" stroke-linejoin="round"/>' +
-        '<circle cx="78" cy="19" r="2.2" fill="#FF78B4"/>';
+        '<g stroke="' + ink + '" stroke-width="1.7" stroke-linejoin="round">' +
+          '<path d="M72 26 L75 12 L83 20 L88 9 L93 20 L101 12 L104 26 Z" fill="#FFE066"/>' +
+          '<circle cx="88" cy="20" r="2.5" fill="#FF75B5"/><circle cx="77" cy="21" r="1.8" fill="#56CCF2"/><circle cx="99" cy="21" r="1.8" fill="#56CCF2"/>' +
+        '</g>';
     } else if (headId === 'sakura-clip') {
       headAcc =
-        '<g transform="translate(99,36)">' +
-          '<circle cx="0" cy="-4" r="4.2" fill="#FFB8DC" stroke="' + ink + '" stroke-width="1.3"/>' +
-          '<circle cx="4" cy="1" r="4.2" fill="#FFB8DC" stroke="' + ink + '" stroke-width="1.3"/>' +
-          '<circle cx="-4" cy="1" r="4.2" fill="#FFB8DC" stroke="' + ink + '" stroke-width="1.3"/>' +
-          '<circle cx="0" cy="0" r="2.4" fill="#FFF08A"/>' +
+        '<g transform="translate(110,41)" stroke="' + ink + '" stroke-width="1.3">' +
+          '<circle cx="0" cy="-4.5" r="4.5" fill="#FFB8DC"/><circle cx="4.5" cy="0.5" r="4.5" fill="#FFB8DC"/>' +
+          '<circle cx="-4.5" cy="0.5" r="4.5" fill="#FFB8DC"/><circle cx="2.5" cy="4.5" r="4.2" fill="#FFB8DC"/>' +
+          '<circle cx="-2.5" cy="4.5" r="4.2" fill="#FFB8DC"/><circle cx="0" cy="1" r="2.6" fill="#FFF08A"/>' +
         '</g>';
     } else if (headId === 'neon-headphones') {
       headAcc =
-        '<path d="M40 58 C40 16, 116 16, 116 58" stroke="#38BDF8" stroke-width="4.5" fill="none" stroke-linecap="round"/>' +
-        '<rect x="34" y="54" width="10" height="20" rx="5" fill="#FF75B5" stroke="' + ink + '" stroke-width="1.8"/>' +
-        '<rect x="112" y="54" width="10" height="20" rx="5" fill="#FF75B5" stroke="' + ink + '" stroke-width="1.8"/>';
+        '<g>' +
+          '<path d="M47 64 C47 18, 129 18, 129 64" stroke="#38BDF8" stroke-width="5" fill="none" stroke-linecap="round"/>' +
+          '<rect x="40" y="58" width="11" height="22" rx="5.5" fill="#FF75B5" stroke="' + ink + '" stroke-width="1.9"/>' +
+          '<rect x="125" y="58" width="11" height="22" rx="5.5" fill="#FF75B5" stroke="' + ink + '" stroke-width="1.9"/>' +
+        '</g>';
     } else if (headId === 'bunny-band') {
       headAcc =
-        '<ellipse cx="64" cy="12" rx="6.5" ry="15" transform="rotate(-12 64 12)" fill="#FFFFFF" stroke="' + ink + '" stroke-width="1.9"/>' +
-        '<ellipse cx="64" cy="13" rx="3" ry="9" transform="rotate(-12 64 13)" fill="#FFB8DC"/>' +
-        '<ellipse cx="92" cy="12" rx="6.5" ry="15" transform="rotate(12 92 12)" fill="#FFFFFF" stroke="' + ink + '" stroke-width="1.9"/>' +
-        '<ellipse cx="92" cy="13" rx="3" ry="9" transform="rotate(12 92 13)" fill="#FFB8DC"/>';
+        '<g stroke="' + ink + '" stroke-width="1.9">' +
+          '<ellipse cx="72" cy="14" rx="7" ry="15" transform="rotate(-12 72 14)" fill="#FFFFFF"/>' +
+          '<ellipse cx="72" cy="15" rx="3.2" ry="9" transform="rotate(-12 72 15)" fill="#FFB8DC" stroke="none"/>' +
+          '<ellipse cx="104" cy="14" rx="7" ry="15" transform="rotate(12 104 14)" fill="#FFFFFF"/>' +
+          '<ellipse cx="104" cy="15" rx="3.2" ry="9" transform="rotate(12 104 15)" fill="#FFB8DC" stroke="none"/>' +
+        '</g>';
+    } else if (headId === 'winter-beret') {
+      headAcc =
+        '<g stroke="' + ink + '" stroke-width="1.9" stroke-linejoin="round">' +
+          '<path d="M51 37 C54 16, 122 16, 125 37 C108 30, 68 30, 51 37 Z" fill="#BAE6FD"/>' +
+          '<rect x="53" y="33" width="70" height="7.5" rx="3.7" fill="#FFFFFF"/>' +
+          '<circle cx="88" cy="16" r="6.5" fill="#FFFFFF"/>' +
+          '<circle cx="108" cy="27" r="3.6" fill="#FCD34D" stroke-width="1.3"/>' +
+        '</g>';
     }
 
-    var faceEyes = '';
-    var mouth = '<path d="M74 78.5 Q76 81.2 78 79 Q80 81.2 82 78.5" stroke="#6E495C" stroke-width="1.9" stroke-linecap="round"/>';
-    if (expr === 'happy') {
-      faceEyes =
-        '<path d="M56 67 C60 60, 68 60, 71 67" stroke="' + ink + '" stroke-width="3.2" stroke-linecap="round"/>' +
-        '<path d="M85 67 C88 60, 96 60, 100 67" stroke="' + ink + '" stroke-width="3.2" stroke-linecap="round"/>';
-      mouth = '<path d="M73 77 Q78 84 83 77 Z" fill="#FF8FA3" stroke="#6E495C" stroke-width="1.7" stroke-linejoin="round"/>';
-    } else if (expr === 'wink') {
-      faceEyes =
-        '<path d="M55 62 C59 56.5, 67 56.5, 70.5 62" stroke="' + ink + '" stroke-width="3.2" stroke-linecap="round"/>' +
-        '<ellipse cx="63" cy="67.5" rx="6.5" ry="7.8" fill="url(#' + uid + 'E)"/>' +
-        '<ellipse cx="63" cy="66.2" rx="3.4" ry="4.4" fill="' + ch.eyeTop + '"/>' +
-        '<path d="M58.5 72 C61 75, 65 75, 67.5 72" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" opacity="0.88"/>' +
-        '<circle cx="60" cy="63.4" r="2.7" fill="#FFFFFF"/>' +
-        '<circle cx="66" cy="70.6" r="1.2" fill="#FFFFFF"/>' +
-        '<path d="M85 67.5 C88.5 61, 96.5 61, 100 67.5" stroke="' + ink + '" stroke-width="3.1" stroke-linecap="round"/>';
-    } else {
-      faceEyes =
-        '<path d="M55 62 C59 56.5, 67 56.5, 70.5 62" stroke="' + ink + '" stroke-width="3.2" stroke-linecap="round"/>' +
-        '<ellipse cx="63" cy="67.5" rx="6.4" ry="7.6" fill="url(#' + uid + 'E)"/>' +
-        '<ellipse cx="63" cy="66.2" rx="3.4" ry="4.3" fill="' + ch.eyeTop + '"/>' +
-        '<path d="M58.5 72 C61 74.8, 65 74.8, 67.5 72" stroke="#FFFFFF" stroke-width="1.9" stroke-linecap="round" opacity="0.85"/>' +
-        '<circle cx="60" cy="63.4" r="2.6" fill="#FFFFFF"/>' +
-        '<circle cx="66" cy="70.5" r="1.2" fill="#FFFFFF"/>' +
-        '<path d="M85.5 62 C89.5 56.5, 97.5 56.5, 101 62" stroke="' + ink + '" stroke-width="3.2" stroke-linecap="round"/>' +
-        '<ellipse cx="93" cy="67.5" rx="6.4" ry="7.6" fill="url(#' + uid + 'E)"/>' +
-        '<ellipse cx="93" cy="66.2" rx="3.4" ry="4.3" fill="' + ch.eyeTop + '"/>' +
-        '<path d="M88.5 72 C91 74.8, 95 74.8, 97.5 72" stroke="#FFFFFF" stroke-width="1.9" stroke-linecap="round" opacity="0.85"/>' +
-        '<circle cx="90" cy="63.4" r="2.6" fill="#FFFFFF"/>' +
-        '<circle cx="96" cy="70.5" r="1.2" fill="#FFFFFF"/>';
-    }
-
+    // --- 9. ĐỒ CẦM TAY (PROP) TỈ MỈ ---
     var propSvg = '';
     if (propId === 'mic') {
       propSvg =
-        '<g transform="translate(106,96) rotate(22)">' +
-          '<rect x="-2.5" y="0" width="5" height="17" rx="2.5" fill="#475569" stroke="' + ink + '" stroke-width="1.6"/>' +
-          '<circle cx="0" cy="-2" r="6.5" fill="#FF75B5" stroke="' + ink + '" stroke-width="1.7"/>' +
-          '<path d="M-5 -2 L5 -2" stroke="#FFFFFF" stroke-width="1.5"/>' +
+        '<g transform="translate(122,110) rotate(22)" stroke="' + ink + '" stroke-width="1.7">' +
+          '<rect x="-2.8" y="0" width="5.6" height="18" rx="2.8" fill="#475569"/>' +
+          '<circle cx="0" cy="-2" r="7" fill="#FF75B5"/><path d="M-6 -2 L6 -2" stroke="#FFFFFF" stroke-width="1.6"/>' +
         '</g>';
     } else if (propId === 'lightstick') {
       propSvg =
-        '<g transform="translate(108,88) rotate(18)">' +
-          '<rect x="-3" y="14" width="6" height="14" rx="2" fill="#E2E8F0" stroke="' + ink + '" stroke-width="1.5"/>' +
-          '<rect x="-5" y="-12" width="10" height="27" rx="5" fill="#5EEAD4" stroke="' + ink + '" stroke-width="1.6"/>' +
-          '<circle cx="0" cy="-4" r="2.5" fill="#FFFFFF"/>' +
+        '<g transform="translate(124,100) rotate(18)" stroke="' + ink + '" stroke-width="1.6">' +
+          '<rect x="-3" y="14" width="6" height="14" rx="2" fill="#E2E8F0"/>' +
+          '<rect x="-5.5" y="-13" width="11" height="28" rx="5.5" fill="#5EEAD4"/>' +
+          '<circle cx="0" cy="-4" r="2.6" fill="#FFFFFF" stroke="none"/>' +
         '</g>';
     } else if (propId === 'prism') {
       propSvg =
-        '<g transform="translate(110,96)">' +
-          '<polygon points="0,-12 11,8 -11,8" fill="#7DD3FC" stroke="' + ink + '" stroke-width="1.7" stroke-linejoin="round"/>' +
-          '<polygon points="0,-12 4,8 -4,8" fill="#FFFFFF" opacity="0.55"/>' +
+        '<g transform="translate(126,110)" stroke="' + ink + '" stroke-width="1.7" stroke-linejoin="round">' +
+          '<polygon points="0,-13 12,9 -12,9" fill="#7DD3FC"/><polygon points="0,-13 4.5,9 -4.5,9" fill="#FFFFFF" opacity="0.58" stroke="none"/>' +
         '</g>';
     } else if (propId === 'matcha') {
       propSvg =
-        '<g transform="translate(108,96)">' +
-          '<path d="M-7 -6 L7 -6 L5 12 L-5 12 Z" fill="#86EFAC" stroke="' + ink + '" stroke-width="1.6" stroke-linejoin="round"/>' +
-          '<rect x="-8" y="-9" width="16" height="4" rx="2" fill="#FFFFFF" stroke="' + ink + '" stroke-width="1.4"/>' +
-          '<line x1="2" y1="-16" x2="0" y2="-8" stroke="#15803D" stroke-width="2.2" stroke-linecap="round"/>' +
+        '<g transform="translate(124,110)" stroke="' + ink + '" stroke-width="1.6" stroke-linejoin="round">' +
+          '<path d="M-7.5 -6 L7.5 -6 L5.5 12 L-5.5 12 Z" fill="#86EFAC"/>' +
+          '<path d="M-6.5 -2 L6.5 -2 L5.8 5 L-5.8 5 Z" fill="#ECFCCB" stroke="none"/>' +
+          '<rect x="-8.5" y="-9.5" width="17" height="4.5" rx="2.2" fill="#FFFFFF"/>' +
+          '<line x1="2.5" y1="-17" x2="0" y2="-8.5" stroke="#15803D" stroke-width="2.4" stroke-linecap="round"/>' +
         '</g>';
     } else if (propId === 'guitar') {
       propSvg =
-        '<g transform="translate(102,102) rotate(-25)">' +
-          '<rect x="-2" y="-26" width="4" height="22" fill="#78350F" stroke="' + ink + '" stroke-width="1.4"/>' +
-          '<ellipse cx="0" cy="4" rx="11" ry="13" fill="#60A5FA" stroke="' + ink + '" stroke-width="1.7"/>' +
-          '<circle cx="0" cy="2" r="3.5" fill="#FFFFFF"/>' +
+        '<g transform="translate(116,116) rotate(-25)" stroke="' + ink + '" stroke-width="1.6">' +
+          '<rect x="-2.2" y="-27" width="4.4" height="23" fill="#78350F"/>' +
+          '<ellipse cx="0" cy="4" rx="11.5" ry="13.5" fill="#60A5FA"/><circle cx="0" cy="2" r="3.8" fill="#FFFFFF"/>' +
         '</g>';
     }
 
+    var bodyGroup =
+      backHair +
+      legsSvg +
+      neckSvg +
+      outfitSvg +
+      faceBaseSvg +
+      eyesAndMouth +
+      frontBangs +
+      hairShineAndBrows +
+      headAcc +
+      propSvg;
+
     return (
-      '<svg viewBox="0 0 156 156" width="100%" height="100%" fill="none" xmlns="http://www.w3.org/2000/svg">' +
+      '<svg viewBox="0 -8 176 180" width="100%" height="100%" fill="none" xmlns="http://www.w3.org/2000/svg">' +
         '<defs>' +
-          '<linearGradient id="' + uid + 'H" x1="26" y1="18" x2="130" y2="126" gradientUnits="userSpaceOnUse">' +
+          '<linearGradient id="' + uid + 'H" x1="34" y1="20" x2="142" y2="136" gradientUnits="userSpaceOnUse">' +
             '<stop offset="0%" stop-color="' + ch.hairTop + '"/>' +
-            '<stop offset="65%" stop-color="' + ch.hairMid + '"/>' +
+            '<stop offset="62%" stop-color="' + ch.hairMid + '"/>' +
             '<stop offset="100%" stop-color="' + ch.hairTip + '"/>' +
           '</linearGradient>' +
           '<linearGradient id="' + uid + 'E" x1="0" y1="0" x2="0" y2="1">' +
             '<stop offset="0%" stop-color="' + ch.eyeTop + '"/>' +
-            '<stop offset="55%" stop-color="' + ch.eyeMid + '"/>' +
+            '<stop offset="56%" stop-color="' + ch.eyeMid + '"/>' +
             '<stop offset="100%" stop-color="' + ch.eyeBot + '"/>' +
           '</linearGradient>' +
+          // Viền trắng die-cut sticker thật sự bao trọn mọi đường cong + phụ kiện!
+          '<filter id="' + uid + 'S" x="-14%" y="-14%" width="128%" height="128%">' +
+            '<feMorphology in="SourceAlpha" result="DILATED" operator="dilate" radius="3.6"/>' +
+            '<feFlood flood-color="#FFFFFF" flood-opacity="1" result="WHITE"/>' +
+            '<feComposite in="WHITE" in2="DILATED" operator="in" result="OUTLINE"/>' +
+            '<feMerge><feMergeNode in="OUTLINE"/><feMergeNode in="SourceGraphic"/></feMerge>' +
+          '</filter>' +
         '</defs>' +
         auraSvg +
-        '<g transform="rotate(' + tilt + ' 78 82)">' +
-          '<g stroke="#FFFFFF" stroke-width="11" stroke-linejoin="round" stroke-linecap="round">' +
-            backSil +
-            '<path d="M46 58 C45 27, 111 27, 110 58 C110 80, 96 92, 78 92 C60 92, 46 80, 46 58 Z"/>' +
-            '<path d="M56 90 L100 90 L108 124 L48 124 Z"/>' +
-            '<rect x="59" y="122" width="11" height="20" rx="5"/>' +
-            '<rect x="86" y="122" width="11" height="20" rx="5"/>' +
-          '</g>' +
-          backDraw +
-          '<rect x="59" y="122" width="11" height="20" rx="5" fill="#FFFFFF" stroke="' + ink + '" stroke-width="2"/>' +
-          '<path d="M59 134 L70 134 L70 138 C70 142, 59 142, 59 138 Z" fill="' + out.acc + '" stroke="' + ink + '" stroke-width="1.8"/>' +
-          '<rect x="86" y="122" width="11" height="20" rx="5" fill="#FFFFFF" stroke="' + ink + '" stroke-width="2"/>' +
-          '<path d="M86 134 L97 134 L97 138 C97 142, 86 142, 86 138 Z" fill="' + out.acc + '" stroke="' + ink + '" stroke-width="1.8"/>' +
-          '<path d="M56 90 L100 90 L108 124 L48 124 Z" fill="' + out.body + '" stroke="' + ink + '" stroke-width="2.1" stroke-linejoin="round"/>' +
-          '<path d="M50 113 L106 113 L108 124 L48 124 Z" fill="' + out.shade + '"/>' +
-          '<path d="M62 90 L78 106 L94 90 Z" fill="#FFFFFF" stroke="' + ink + '" stroke-width="1.8" stroke-linejoin="round"/>' +
-          '<path d="M78 102 L70 97 L70 107 Z M78 102 L86 97 L86 107 Z" fill="' + out.acc + '" stroke="' + ink + '" stroke-width="1.6" stroke-linejoin="round"/>' +
-          '<circle cx="78" cy="102.5" r="2.9" fill="' + out.acc2 + '" stroke="' + ink + '" stroke-width="1.4"/>' +
-          '<path d="M56 95 C46 100, 44 110, 50 114 C54 115, 58 110, 57 104" fill="' + ch.skin + '" stroke="' + ink + '" stroke-width="1.9" stroke-linecap="round"/>' +
-          '<path d="M100 95 C109 98, 112 108, 106 113 C102 114, 99 109, 100 103" fill="' + ch.skin + '" stroke="' + ink + '" stroke-width="1.9" stroke-linecap="round"/>' +
-          '<path d="M47 60 C47 34, 109 34, 109 60 C109 80, 96 92, 78 92 C60 92, 47 80, 47 60 Z" fill="' + ch.skin + '" stroke="' + ink + '" stroke-width="2.1"/>' +
-          '<path d="M49 56 C59 64, 97 64, 107 56 C103 46, 53 46, 49 56 Z" fill="#F2C4BB" opacity="0.4"/>' +
-          faceEyes +
-          '<ellipse cx="55" cy="76" rx="5.6" ry="3.2" fill="#FFA4C8" opacity="0.62"/>' +
-          '<ellipse cx="101" cy="76" rx="5.6" ry="3.2" fill="#FFA4C8" opacity="0.62"/>' +
-          mouth +
-          '<path d="M44 61 C42 29, 62 20, 78 21 C94 20, 114 29, 112 61 C109 70, 106 78, 104 82 C105 69, 104 59, 100 50 C97 58, 92 63, 88 66 C89 58, 86 50, 81 45 C79 56, 75 62, 70 66 C71 57, 68 50, 63 46 C61 55, 57 60, 53 63 C52 58, 52 54, 51 50 C49 61, 50 71, 52 82 C49 76, 45 69, 44 61 Z" fill="url(#' + uid + 'H)" stroke="' + ink + '" stroke-width="2.1" stroke-linejoin="round"/>' +
-          '<path d="M55 39 Q64 34 72 38 Q78 34 86 38 Q94 34 101 39" stroke="' + ch.hl + '" stroke-width="3.2" stroke-linecap="round" opacity="0.86"/>' +
-          headAcc +
-          propSvg +
+        '<g transform="rotate(' + tilt + ' 88 92)" filter="url(#' + uid + 'S)">' +
+          bodyGroup +
         '</g>' +
       '</svg>'
     );
@@ -624,33 +923,58 @@
   function buildPeekingIconSvg(ic, idx, exprOverride) {
     var uid = 'skIc_' + idx;
     var expr = exprOverride || ic.expr || 'smile';
-    var ink = '#3D2F52';
+    var ink = '#4C385C';
+
+    // Cổ áo & vai chibi ló nhẹ phía đáy ô icon (giống poster 5th Anniversary!)
+    var shoulders =
+      '<path d="M24 100 C28 84, 72 84, 76 100 Z" fill="' + ic.hair + '" opacity="0.45"/>' +
+      '<path d="M30 100 C33 88, 67 88, 70 100 Z" fill="#FFFFFF" stroke="' + ink + '" stroke-width="2"/>' +
+      '<path d="M44 91 L50 98 L56 91" fill="' + ic.tip + '" stroke="' + ink + '" stroke-width="1.5" stroke-linejoin="round"/>';
+
+    var drawEye = function (cx, cy, flip) {
+      var d = flip ? -1 : 1;
+      return (
+        '<ellipse cx="' + cx + '" cy="' + cy + '" rx="7.6" ry="8.6" fill="#FFFFFF"/>' +
+        '<ellipse cx="' + cx + '" cy="' + (cy + 0.7) + '" rx="6.4" ry="7.8" fill="url(#' + uid + 'E)"/>' +
+        '<ellipse cx="' + cx + '" cy="' + (cy + 0.5) + '" rx="3.1" ry="3.8" fill="#2F3B66"/>' +
+        '<path d="M' + (cx - 4) + ' ' + (cy + 4.8) + ' Q' + cx + ' ' + (cy + 8) + ' ' + (cx + 4) + ' ' + (cy + 4.8) + '" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" opacity="0.9"/>' +
+        '<path d="M' + (cx - 7.8 * d) + ' ' + (cy - 4) + ' C' + (cx - 3.5 * d) + ' ' + (cy - 9.4) + ', ' + (cx + 4.5 * d) + ' ' + (cy - 9.4) + ', ' + (cx + 7.8 * d) + ' ' + (cy - 4.2) + '" stroke="' + ink + '" stroke-width="3" stroke-linecap="round"/>' +
+        '<circle cx="' + (cx - 2.8) + '" cy="' + (cy - 3) + '" r="2.6" fill="#FFFFFF"/>' +
+        '<circle cx="' + (cx + 2.8) + '" cy="' + (cy + 3) + '" r="1.3" fill="#FFFFFF"/>'
+      );
+    };
+
     var eyes = '';
+    var mouth = '<path d="M46 76 Q50 79.5 54 76" stroke="#6E495C" stroke-width="2" stroke-linecap="round"/>';
     if (expr === 'wink') {
       eyes =
-        '<path d="M23 58 C27 51, 35 51, 39 58" stroke="' + ink + '" stroke-width="3.3" stroke-linecap="round"/>' +
-        '<path d="M58 53 C62 47, 70 47, 74 53" stroke="' + ink + '" stroke-width="3.2" stroke-linecap="round"/>' +
-        '<ellipse cx="66" cy="59" rx="6.6" ry="8" fill="url(#' + uid + 'E)"/>' +
-        '<ellipse cx="66" cy="57.5" rx="3.4" ry="4.4" fill="#2F3B66"/>' +
-        '<circle cx="63" cy="54.5" r="2.6" fill="#FFFFFF"/>';
+        '<path d="M25 63 C29 56, 37 56, 40.5 63" stroke="' + ink + '" stroke-width="3.1" stroke-linecap="round"/>' +
+        drawEye(67, 62, true);
+      mouth = '<path d="M45 75.5 Q47.5 78.5 50 76 Q52.5 78.5 55 75.5" stroke="#6E495C" stroke-width="2" stroke-linecap="round"/>';
     } else if (expr === 'laugh') {
       eyes =
-        '<path d="M23 58 L31 50 L39 58" stroke="' + ink + '" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>' +
-        '<path d="M61 58 L69 50 L77 58" stroke="' + ink + '" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>';
+        '<path d="M25 63 C29 55, 37 55, 41 63" stroke="' + ink + '" stroke-width="3.2" stroke-linecap="round"/>' +
+        '<path d="M59 63 C63 55, 71 55, 75 63" stroke="' + ink + '" stroke-width="3.2" stroke-linecap="round"/>';
+      mouth = '<path d="M44.5 74.5 Q50 82 55.5 74.5 Z" fill="#FF8AA8" stroke="#6E495C" stroke-width="1.6" stroke-linejoin="round"/>';
     } else if (expr === 'star') {
       eyes =
-        '<path d="M31 48 L33.5 54 L40 54.8 L35 59 L36.3 65 L31 61.8 L25.7 65 L27 59 L22 54.8 L28.5 54 Z" fill="#FFE066" stroke="' + ink + '" stroke-width="1.8" stroke-linejoin="round"/>' +
-        '<path d="M69 48 L71.5 54 L78 54.8 L73 59 L74.3 65 L69 61.8 L63.7 65 L65 59 L60 54.8 L66.5 54 Z" fill="#FFE066" stroke="' + ink + '" stroke-width="1.8" stroke-linejoin="round"/>';
+        drawEye(33, 62, false) + drawEye(67, 62, true) +
+        '<path d="M33 56 L34.6 60 L38.6 61.5 L34.6 63 L33 67 L31.4 63 L27.4 61.5 L31.4 60 Z" fill="#FFF08A"/>' +
+        '<path d="M67 56 L68.6 60 L72.6 61.5 L68.6 63 L67 67 L65.4 63 L61.4 61.5 L65.4 60 Z" fill="#FFF08A"/>';
+      mouth = '<path d="M45 75 Q50 81.5 55 75 Z" fill="#FF8AA8" stroke="#6E495C" stroke-width="1.6" stroke-linejoin="round"/>';
     } else {
-      eyes =
-        '<path d="M24 53 C28 47, 36 47, 40 53" stroke="' + ink + '" stroke-width="3.2" stroke-linecap="round"/>' +
-        '<ellipse cx="32" cy="59" rx="6.6" ry="8" fill="url(#' + uid + 'E)"/>' +
-        '<ellipse cx="32" cy="57.5" rx="3.4" ry="4.4" fill="#2F3B66"/>' +
-        '<circle cx="29" cy="54.5" r="2.6" fill="#FFFFFF"/>' +
-        '<path d="M60 53 C64 47, 72 47, 76 53" stroke="' + ink + '" stroke-width="3.2" stroke-linecap="round"/>' +
-        '<ellipse cx="68" cy="59" rx="6.6" ry="8" fill="url(#' + uid + 'E)"/>' +
-        '<ellipse cx="68" cy="57.5" rx="3.4" ry="4.4" fill="#2F3B66"/>' +
-        '<circle cx="65" cy="54.5" r="2.6" fill="#FFFFFF"/>';
+      eyes = drawEye(33, 62, false) + drawEye(67, 62, true);
+    }
+
+    // 3 kiểu mái khác nhau xoay vòng cho 10 ô icon khỏi bị giống hệt nhau!
+    var bangPath = '';
+    var bType = (typeof idx === 'number' ? idx : parseInt(String(idx).replace(/\D/g, ''), 10) || 0) % 3;
+    if (bType === 0) {
+      bangPath = 'M12 58 C10 20, 32 10, 50 11 C68 10, 90 20, 88 58 C86 70, 82 79, 78 84 C80 68, 79 56, 74 47 C70 55, 65 60, 60 62 C62 52, 58 44, 52 39 C49 50, 44 57, 39 60 C40 50, 36 43, 31 41 C28 50, 24 56, 20 59 C19 67, 20 75, 22 84 C17 78, 14 69, 12 58 Z';
+    } else if (bType === 1) {
+      bangPath = 'M12 58 C10 20, 32 10, 50 11 C68 10, 90 20, 88 58 C86 72, 81 82, 76 86 C79 70, 77 56, 71 45 C65 54, 57 59, 49 60 C52 50, 50 42, 46 38 C42 48, 36 55, 29 59 C27 52, 25 48, 22 46 C19 58, 19 72, 23 85 C17 79, 14 69, 12 58 Z';
+    } else {
+      bangPath = 'M12 58 C10 20, 32 10, 50 11 C68 10, 90 20, 88 58 C85 69, 82 77, 79 82 C81 66, 80 55, 76 47 C71 57, 65 61, 59 61 C59 51, 55 43, 50 40 C45 43, 41 51, 41 61 C35 61, 29 57, 24 47 C20 55, 19 66, 21 82 C18 77, 15 69, 12 58 Z';
     }
 
     return (
@@ -664,37 +988,69 @@
           '</linearGradient>' +
         '</defs>' +
         '<rect width="100" height="100" fill="' + ic.bg + '"/>' +
-        '<path d="M12 18 L14 12 L16 18 L22 20 L16 22 L14 28 L12 22 L6 20 Z" fill="#FFFFFF" opacity="0.9"/>' +
-        '<path d="M12 62 C12 24, 88 24, 88 62 C88 86, 72 96, 50 96 C28 96, 12 86, 12 62 Z" fill="#FFF3EA" stroke="' + ink + '" stroke-width="2.6"/>' +
-        '<path d="M14 55 C26 65, 74 65, 86 55 C82 42, 18 42, 14 55 Z" fill="#F2C4BB" opacity="0.4"/>' +
+        // Bokeh sao pastel nền ô icon
+        '<circle cx="84" cy="18" r="5" fill="#FFFFFF" opacity="0.6"/>' +
+        '<path d="M13 18 Q15 11 17 18 Q24 20 17 22 Q15 29 13 22 Q6 20 13 18 Z" fill="#FFFFFF" opacity="0.92"/>' +
+        shoulders +
+        // Mặt chibi má mochi mềm
+        '<path d="M16 56 C16 26, 84 26, 84 56 C84 74, 72 88, 50 88 C28 88, 16 74, 16 56 Z" fill="#FFF3EA" stroke="' + ink + '" stroke-width="2.3"/>' +
+        '<path d="M18 52 C28 61, 72 61, 82 52 C78 40, 22 40, 18 52 Z" fill="#F2BEB5" opacity="0.4"/>' +
         eyes +
-        '<ellipse cx="20" cy="69" rx="6" ry="3.4" fill="#FFA4C8" opacity="0.65"/>' +
-        '<ellipse cx="80" cy="69" rx="6" ry="3.4" fill="#FFA4C8" opacity="0.65"/>' +
-        '<path d="M45 73 Q50 78 55 73" stroke="#6E495C" stroke-width="2.4" stroke-linecap="round"/>' +
-        '<path d="M8 62 C7 18, 32 8, 50 9 C68 8, 93 18, 92 62 C89 72, 85 80, 82 84 C84 68, 82 54, 76 44 C72 54, 66 59, 60 62 C62 52, 58 43, 52 38 C49 50, 44 57, 38 61 C40 50, 36 42, 30 40 C27 49, 23 55, 18 59 C17 67, 17 75, 19 84 C15 78, 10 70, 8 62 Z" fill="url(#' + uid + 'H)" stroke="' + ink + '" stroke-width="2.6" stroke-linejoin="round"/>' +
-        '<path d="M24 30 Q36 24 48 29 Q60 24 76 30" stroke="#FFFFFF" stroke-width="3.6" stroke-linecap="round" opacity="0.82"/>' +
+        '<ellipse cx="23" cy="70" rx="6.2" ry="3.4" fill="#FFA2C8" opacity="0.58"/>' +
+        '<ellipse cx="77" cy="70" rx="6.2" ry="3.4" fill="#FFA2C8" opacity="0.58"/>' +
+        '<path d="M21 71 L23 69 M24 71.5 L26 69.5 M74 71.5 L76 69.5 M77 71 L79 69" stroke="#FF74AC" stroke-width="1.1" stroke-linecap="round" opacity="0.72"/>' +
+        mouth +
+        '<path d="' + bangPath + '" fill="url(#' + uid + 'H)" stroke="' + ink + '" stroke-width="2.2" stroke-linejoin="round"/>' +
+        '<path d="M24 31 Q35 25 46 30 Q58 25 74 31" stroke="#FFFFFF" stroke-width="3.6" stroke-linecap="round" opacity="0.78"/>' +
       '</svg>'
     );
   }
 
   function buildStampSvg(stObj) {
     var ch = getChar(stObj.charId);
-    var ink = '#3D2F52';
-    var eyes = stObj.expr === 'happy'
-      ? '<path d="M26 52 C30 46, 36 46, 40 52 M60 52 C64 46, 70 46, 74 52" stroke="' + ink + '" stroke-width="3.2" stroke-linecap="round"/>'
-      : (stObj.expr === 'sweat'
-        ? '<circle cx="34" cy="52" r="4.5" fill="' + ink + '"/><circle cx="66" cy="52" r="4.5" fill="' + ink + '"/><path d="M80 34 C84 41, 84 46, 80 46 C76 46, 76 41, 80 34 Z" fill="#38BDF8"/>'
-        : '<circle cx="34" cy="52" r="5.5" fill="' + ink + '"/><circle cx="66" cy="52" r="5.5" fill="' + ink + '"/><circle cx="32" cy="50" r="2" fill="#FFFFFF"/><circle cx="64" cy="50" r="2" fill="#FFFFFF"/>');
+    var uid = 'st_' + stObj.id.replace(/[^a-z0-9]/gi, '');
+    var ink = '#4C385C';
+    var eyes = '';
+    var emote = '';
+    if (stObj.expr === 'happy') {
+      eyes = '<path d="M28 56 C32 49, 39 49, 43 56 M57 56 C61 49, 68 49, 72 56" stroke="' + ink + '" stroke-width="3.2" stroke-linecap="round"/>';
+      emote = '<path d="M80 22 Q82 15 84 22 Q91 24 84 26 Q82 33 80 26 Q73 24 80 22 Z" fill="#FFF08A" stroke="' + ink + '" stroke-width="1.1"/>';
+    } else if (stObj.expr === 'sweat') {
+      eyes = '<circle cx="36" cy="56" r="4.8" fill="' + ink + '"/><circle cx="64" cy="56" r="4.8" fill="' + ink + '"/><circle cx="34.5" cy="54" r="1.8" fill="#FFFFFF"/><circle cx="62.5" cy="54" r="1.8" fill="#FFFFFF"/>';
+      emote = '<path d="M79 30 C84 38, 84 44, 79 44 C74 44, 74 38, 79 30 Z" fill="#56CCF2" stroke="#FFFFFF" stroke-width="1.4"/>';
+    } else if (stObj.expr === 'wink') {
+      eyes =
+        '<path d="M28 56 C32 50, 39 50, 42 56" stroke="' + ink + '" stroke-width="3.1" stroke-linecap="round"/>' +
+        '<ellipse cx="64" cy="56" rx="5.6" ry="6.6" fill="' + ch.eyeMid + '" stroke="' + ink + '" stroke-width="1.5"/>' +
+        '<circle cx="62" cy="53.5" r="2.2" fill="#FFFFFF"/>';
+      emote = '<text x="74" y="34" font-size="16" font-weight="900" fill="#FF75B5">♪</text>';
+    } else {
+      eyes =
+        '<ellipse cx="36" cy="56" rx="5.5" ry="6.5" fill="' + ch.eyeMid + '" stroke="' + ink + '" stroke-width="1.5"/>' +
+        '<ellipse cx="64" cy="56" rx="5.5" ry="6.5" fill="' + ch.eyeMid + '" stroke="' + ink + '" stroke-width="1.5"/>' +
+        '<circle cx="34" cy="53.5" r="2.2" fill="#FFFFFF"/><circle cx="62" cy="53.5" r="2.2" fill="#FFFFFF"/>';
+      emote = '<circle cx="80" cy="26" r="4" fill="#FFF08A"/>';
+    }
 
     return (
-      '<svg viewBox="0 0 100 100" width="100%" height="100%" fill="none">' +
-        '<circle cx="50" cy="50" r="46" fill="' + stObj.bg + '" stroke="' + stObj.ring + '" stroke-width="5"/>' +
-        '<circle cx="50" cy="56" r="30" fill="#FFF3EA" stroke="' + ink + '" stroke-width="2.5"/>' +
-        '<path d="M20 56 C19 26, 40 19, 50 20 C60 19, 81 26, 80 56 C74 44, 64 49, 56 42 C50 50, 40 43, 32 49 C26 45, 22 50, 20 56 Z" fill="' + ch.hairMid + '" stroke="' + ink + '" stroke-width="2.4" stroke-linejoin="round"/>' +
+      '<svg viewBox="0 0 100 100" width="100%" height="100%" fill="none" xmlns="http://www.w3.org/2000/svg">' +
+        '<defs>' +
+          '<linearGradient id="' + uid + 'H" x1="16" y1="16" x2="84" y2="80" gradientUnits="userSpaceOnUse">' +
+            '<stop offset="0%" stop-color="' + ch.hairTop + '"/><stop offset="100%" stop-color="' + ch.hairTip + '"/>' +
+          '</linearGradient>' +
+        '</defs>' +
+        // Viền ngoài die-cut trắng + vòng màu stamp PJSK
+        '<circle cx="50" cy="50" r="47" fill="#FFFFFF"/>' +
+        '<circle cx="50" cy="50" r="43" fill="' + stObj.bg + '" stroke="' + stObj.ring + '" stroke-width="4.2"/>' +
+        // Mặt chibi tròn mochi
+        '<path d="M22 56 C22 30, 78 30, 78 56 C78 72, 67 82, 50 82 C33 82, 22 72, 22 56 Z" fill="#FFF3EA" stroke="' + ink + '" stroke-width="2.2"/>' +
         eyes +
-        '<ellipse cx="26" cy="60" rx="4.5" ry="2.5" fill="#FFA4C8" opacity="0.7"/>' +
-        '<ellipse cx="74" cy="60" rx="4.5" ry="2.5" fill="#FFA4C8" opacity="0.7"/>' +
-        '<path d="M46 64 Q50 68 54 64" stroke="#6E495C" stroke-width="2.2" stroke-linecap="round"/>' +
+        '<ellipse cx="29" cy="64" rx="5" ry="2.8" fill="#FFA2C8" opacity="0.65"/>' +
+        '<ellipse cx="71" cy="64" rx="5" ry="2.8" fill="#FFA2C8" opacity="0.65"/>' +
+        '<path d="M46 68 Q50 72.5 54 68" stroke="#6E495C" stroke-width="2" stroke-linecap="round"/>' +
+        '<path d="M19 56 C18 26, 38 18, 50 19 C62 18, 82 26, 81 56 C77 65, 74 71, 71 74 C73 61, 71 50, 65 43 C60 51, 55 54, 50 55 C51 47, 47 41, 43 39 C40 47, 35 52, 29 54 C27 61, 27 68, 29 74 C25 70, 21 64, 19 56 Z" fill="url(#' + uid + 'H)" stroke="' + ink + '" stroke-width="2.2" stroke-linejoin="round"/>' +
+        '<path d="M30 33 Q40 28 50 32 Q60 28 70 33" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round" opacity="0.8"/>' +
+        emote +
       '</svg>'
     );
   }
@@ -868,16 +1224,53 @@
         100% { opacity: 0; }
       }
 
-      /* Ẩn sạch 4 Mùa khi bật SEKAI -> 0 xung đột */
+      /* === ĐỒNG BỘ 100% HỆ THỐNG 4 MÙA (SEASONS-ADDON) SANG GIAO DIỆN SEKAI === */
       html.sekai-active #sdSeasonsCanvas,
-      html.sekai-active #sdCornerDock,
-      html.sekai-active #sdCountdownPill,
-      html.sekai-active #sdFloatingBubble,
       html.sekai-active #sdSeasonDecorLayer,
       html.sekai-active .sd-corner-foliage {
-        display: none !important;
-        visibility: hidden !important;
         pointer-events: none !important;
+        opacity: 0.92;
+      }
+      html.sekai-active #sdCornerDock,
+      html.sekai-active.px-mode #sdCornerDock,
+      html.sekai-active #sdCountdownPill,
+      html.sekai-active.px-mode #sdCountdownPill,
+      html.sekai-active #sdFloatingBubble,
+      html.sekai-active.px-mode #sdFloatingBubble,
+      html.sekai-active #sdWishPopup,
+      html.sekai-active.px-mode #sdWishPopup {
+        border: 2px solid var(--sk-line) !important;
+        border-radius: 18px !important;
+        background: var(--sk-win) !important;
+        color: var(--sk-ink) !important;
+        box-shadow: 0 5px 16px var(--sk-shadow) !important;
+        font-family: "Quicksand", "Nunito", ui-rounded, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif !important;
+        letter-spacing: 0.1px !important;
+      }
+      html.sekai-active #sdControlModal,
+      html.sekai-active.px-mode #sdControlModal,
+      html.sekai-active #sdControlModal *,
+      html.sekai-active.px-mode #sdControlModal *,
+      html.sekai-active #sdCornerDock *,
+      html.sekai-active.px-mode #sdCornerDock *,
+      html.sekai-active #sdCountdownPill *,
+      html.sekai-active #sdFloatingBubble * {
+        font-family: "Quicksand", "Nunito", ui-rounded, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif !important;
+        letter-spacing: 0.1px !important;
+      }
+      html.sekai-active #sdControlModal .sd-modal-card,
+      html.sekai-active #sdControlModal .sd-panel,
+      html.sekai-active #sdControlModal .modal-card {
+        border: 2.2px solid var(--sk-line) !important;
+        border-radius: 20px !important;
+        background: var(--sk-win) !important;
+        color: var(--sk-ink) !important;
+        box-shadow: 0 12px 32px var(--sk-shadow) !important;
+      }
+      html.sekai-active #sdCornerDock button,
+      html.sekai-active #sdControlModal button {
+        border-radius: 12px !important;
+        border-color: var(--sk-line) !important;
       }
 
       /* === 3. BẢNG MÀU 5 THẾ GIỚI SEKAI & VÁ SẠCH FONT PIXEL 100% === */
@@ -1013,7 +1406,7 @@
       html.sekai-active #skMainMascot { display: flex; }
 
       .sk-hero-fig {
-        width: 100px; height: 100px;
+        width: 112px; height: 112px;
         flex-shrink: 0;
         cursor: pointer;
         animation: skBob 3.2s ease-in-out infinite;
@@ -1127,13 +1520,13 @@
       }
       html.sekai-active #skCalChibis { display: flex; }
       .sk-cal-chibi {
-        width: 74px; height: 78px;
+        width: 82px; height: 82px;
         cursor: pointer; pointer-events: auto;
         filter: drop-shadow(0 4px 7px rgba(80, 60, 120, 0.25));
         animation: skBob 3.4s ease-in-out infinite;
         user-select: none;
       }
-      .sk-cal-chibi:nth-child(2) { width: 68px; height: 72px; margin-left: -12px; animation-delay: -1.6s; }
+      .sk-cal-chibi:nth-child(2) { width: 76px; height: 76px; margin-left: -14px; animation-delay: -1.6s; }
       .sk-cal-chibi.hop { animation: skHop 0.42s cubic-bezier(0.34, 1.56, 0.64, 1); }
       .sk-cal-chibi img { width: 100%; height: 100%; object-fit: contain; display: block; filter: drop-shadow(0 0 2px #FFFFFF) drop-shadow(0 0 2px #FFFFFF); }
 
@@ -1279,6 +1672,53 @@
     g.fill(); g.stroke(); g.restore();
   }
 
+  function drawSeasonalParticle(g, seasonId, x, y, r, rot, a) {
+    g.save();
+    g.globalAlpha = a;
+    g.translate(x, y);
+    g.rotate(rot);
+    if (seasonId === 'spring') {
+      // Cánh hoa Sakura pastel
+      g.fillStyle = '#FFB8DC';
+      g.beginPath();
+      g.moveTo(0, -r * 0.85);
+      g.bezierCurveTo(r * 0.8, -r * 0.4, r * 0.65, r * 0.7, 0, r * 0.85);
+      g.bezierCurveTo(-r * 0.65, r * 0.7, -r * 0.8, -r * 0.4, 0, -r * 0.85);
+      g.fill();
+    } else if (seasonId === 'summer') {
+      // Đom đóm mùa Hạ phát sáng dịu
+      g.fillStyle = '#FEF08A';
+      g.beginPath(); g.arc(0, 0, r * 0.55, 0, Math.PI * 2); g.fill();
+      g.globalAlpha = a * 0.35;
+      g.fillStyle = '#5EEAD4';
+      g.beginPath(); g.arc(0, 0, r * 1.1, 0, Math.PI * 2); g.fill();
+    } else if (seasonId === 'autumn') {
+      // Lá phong cam vàng
+      g.fillStyle = r > 10 ? '#FB923C' : '#FACC15';
+      g.beginPath();
+      g.moveTo(0, -r);
+      g.lineTo(r * 0.45, -r * 0.25); g.lineTo(r * 0.95, 0);
+      g.lineTo(r * 0.35, r * 0.45); g.lineTo(0, r * 0.9);
+      g.lineTo(-r * 0.35, r * 0.45); g.lineTo(-r * 0.95, 0);
+      g.lineTo(-r * 0.45, -r * 0.25);
+      g.closePath(); g.fill();
+    } else {
+      // Bông tuyết 6 cánh + đèn ấm #FCD34D mùa Đông
+      if (r > 10.5) {
+        g.fillStyle = '#FCD34D';
+        g.beginPath(); g.arc(0, 0, r * 0.42, 0, Math.PI * 2); g.fill();
+      } else {
+        g.strokeStyle = '#E0F2FE';
+        g.lineWidth = 1.4;
+        for (var k = 0; k < 3; k++) {
+          g.rotate(Math.PI / 3);
+          g.beginPath(); g.moveTo(-r * 0.8, 0); g.lineTo(r * 0.8, 0); g.stroke();
+        }
+      }
+    }
+    g.restore();
+  }
+
   function resizeCanvases() {
     bgW = window.innerWidth || 360;
     bgH = window.innerHeight || 640;
@@ -1306,7 +1746,7 @@
     }
     resizeCanvases();
     if (!bgParts.length) {
-      for (var i = 0; i < 18; i++) {
+      for (var i = 0; i < 14; i++) {
         bgParts.push({
           x: Math.random() * bgW, y: Math.random() * bgH,
           vy: -7 - Math.random() * 10, vx: (Math.random() - 0.5) * 6,
@@ -1327,25 +1767,32 @@
       bgRaf = window.requestAnimationFrame(loopBg);
       return;
     }
-    // Giới hạn ~30fps cho hạt trôi nền nhẹ nhàng -> mượt gấp đôi
-    if (lastBgTs && (ts - lastBgTs) < 32) {
+    // Giới hạn ~26fps để chạy song song cực êm với #sdSeasonsCanvas (0 lag!)
+    if (lastBgTs && (ts - lastBgTs) < 38) {
       bgRaf = window.requestAnimationFrame(loopBg);
       return;
     }
-    var dt = lastBgTs ? Math.min(0.08, (ts - lastBgTs) / 1000) : 0.033;
+    var dt = lastBgTs ? Math.min(0.08, (ts - lastBgTs) / 1000) : 0.038;
     lastBgTs = ts;
 
     bgCtx.clearRect(0, 0, bgW, bgH);
     var isDark = cfg.world === 'empty' || cfg.world === 'street';
+    var seasonId = detectActiveSeason();
+    var fallingSeason = (seasonId === 'spring' || seasonId === 'autumn' || seasonId === 'winter');
     for (var i = 0; i < bgParts.length; i++) {
       var p = bgParts[i];
-      p.x += p.vx * dt; p.y += p.vy * dt; p.phase += dt * 2.1; p.rot += p.vrot * dt;
+      var isSeasonKind = cfg.syncSeasonParticles && (i % 2 === 0);
+      var dy = (isSeasonKind && fallingSeason) ? Math.abs(p.vy) : p.vy;
+      p.x += p.vx * dt; p.y += dy * dt; p.phase += dt * 2.0; p.rot += p.vrot * dt;
       if (p.y < -20) { p.y = bgH + 18; p.x = Math.random() * bgW; }
+      if (p.y > bgH + 22) { p.y = -18; p.x = Math.random() * bgW; }
       if (p.x < -20) p.x = bgW + 18;
       if (p.x > bgW + 20) p.x = -18;
-      var a = 0.28 + 0.48 * Math.abs(Math.sin(p.phase));
-      if (p.isTri || cfg.world === 'empty') {
-        drawTri(bgCtx, p.x, p.y, p.size * 1.15, p.rot, isDark ? 'rgba(56,189,248,0.34)' : 'rgba(255,255,255,0.65)', a);
+      var a = 0.28 + 0.46 * Math.abs(Math.sin(p.phase));
+      if (isSeasonKind) {
+        drawSeasonalParticle(bgCtx, seasonId, p.x, p.y, p.size, p.rot, a);
+      } else if (p.isTri || cfg.world === 'empty') {
+        drawTri(bgCtx, p.x, p.y, p.size * 1.1, p.rot, isDark ? 'rgba(56,189,248,0.34)' : 'rgba(255,255,255,0.65)', a);
       } else {
         drawStar4(bgCtx, p.x, p.y, p.size, isDark ? '#7DD3FC' : (i % 2 === 0 ? '#FFFFFF' : '#FFF08A'), a);
       }
@@ -1502,18 +1949,36 @@
       if (!document.getElementById('sekaiWorldsStrip')) {
         var ws = document.createElement('div');
         ws.id = 'sekaiWorldsStrip';
-        ws.innerHTML = WORLDS.map(function (w) {
-          return '<button type="button" class="sk-pill" data-sk-world="' + w.id + '">' + w.icon + ' ' + w.name + '</button>';
-        }).join('');
+        ws.innerHTML =
+          WORLDS.map(function (w) {
+            return '<button type="button" class="sk-pill" data-sk-world="' + w.id + '">' + w.icon + ' ' + w.name + '</button>';
+          }).join('') +
+          '<button type="button" class="sk-pill" id="skSyncSeasonBtn" title="Bật để tự đổi Thế giới SEKAI theo Mùa Xuân/Hạ/Thu/Đông">🔄 Theo Mùa</button>';
         document.getElementById('sekaiDualBar').after(ws);
 
         // Gắn listener 1 LẦN DUY NHẤT (không bao giờ innerHTML lại!)
         ws.addEventListener('click', function (e) {
+          var syncBtn = e.target && e.target.closest ? e.target.closest('#skSyncSeasonBtn') : null;
+          if (syncBtn) {
+            cfg.syncWorldWithSeason = !cfg.syncWorldWithSeason;
+            if (cfg.syncWorldWithSeason) {
+              var sm = getSeasonMeta();
+              cfg.world = sm.worldPair;
+              if (cfg.autoDuoByWorld) cfg.calDuo = getWorld(cfg.world).duo.slice();
+              safeToast('🔄 Đã bật đồng bộ Thế giới SEKAI theo Mùa (' + sm.icon + ' ' + sm.name + ' → ' + getWorld(cfg.world).name + ')!');
+            } else {
+              safeToast('✨ Đã tắt khóa theo Mùa — bạn tự chọn mọi Thế giới SEKAI thoải mái (vẫn giữ hiệu ứng 4 Mùa)!');
+            }
+            saveCfg();
+            applyState(cfg.syncWorldWithSeason);
+            return;
+          }
           var b = e.target && e.target.closest ? e.target.closest('[data-sk-world]') : null;
           if (!b) return;
           var wid = b.getAttribute('data-sk-world');
           if (!wid) return;
           cfg.world = wid;
+          cfg.syncWorldWithSeason = false;
           if (cfg.autoDuoByWorld) {
             cfg.calDuo = getWorld(wid).duo.slice();
           }
@@ -1540,6 +2005,12 @@
       ws.querySelectorAll('[data-sk-world]').forEach(function (btn) {
         btn.classList.toggle('active', btn.getAttribute('data-sk-world') === cfg.world);
       });
+      var sb = document.getElementById('skSyncSeasonBtn');
+      if (sb) {
+        var sm = getSeasonMeta();
+        sb.classList.toggle('active', Boolean(cfg.syncWorldWithSeason));
+        sb.textContent = cfg.syncWorldWithSeason ? ('🔄 Theo ' + sm.icon + ' ' + sm.name) : ('🔄 Theo Mùa');
+      }
     }
   }
 
@@ -1573,7 +2044,12 @@
         '<b>' + escHtml(partner.name) + ':</b> Wonderhoy! Đóng 1 Stamp lên Lịch để khoe thành tích nào ✨'
       ];
     }
+    var sm = getSeasonMeta();
     var pairs = [
+      [
+        '<b>' + escHtml(ch.name) + ' (' + sm.icon + ' ' + sm.name + '):</b> ' + escHtml(sm.line),
+        '<b>' + escHtml(partner.name) + ':</b> Còn ' + (stats.total - stats.done) + ' việc hôm nay — vào <b>👗 Tủ SEKAI</b> bấm <i>Mặc theo Mùa</i> nha ♪'
+      ],
       [
         '<b>' + escHtml(ch.name) + ':</b> Còn ' + (stats.total - stats.done) + ' bài nữa là Full Combo hôm nay nè!',
         '<b>' + escHtml(partner.name) + ':</b> Bấm <b>👯 Đổi 2 bé Lịch</b> để thay cặp chibi ngồi góc lịch bất cứ lúc nào ♪'
@@ -1727,7 +2203,7 @@
           el.innerHTML = '<img src="' + cfg.customCalPng[slot] + '" alt="Chibi ' + (slot + 1) + '" />';
         } else {
           var cid = cfg.calDuo[slot] || (slot === 0 ? 'miku-stage' : 'miku-empty');
-          el.innerHTML = buildChibiSvg(cid, { expr: calExpr[slot], tilt: slot === 0 ? -5 : 5, uid: 'cal' + slot });
+          el.innerHTML = buildChibiSvg(cid, { expr: calExpr[slot], tilt: slot === 0 ? -4 : 4, sitting: true, uid: 'cal' + slot });
         }
       });
     });
@@ -1813,7 +2289,10 @@
       }
 
       var tag = document.getElementById('skCalTag');
-      if (tag) tag.textContent = getWorld(cfg.world).title;
+      if (tag) {
+        var smTag = getSeasonMeta();
+        tag.textContent = getWorld(cfg.world).name.toUpperCase() + ' SEKAI × ' + smTag.icon + ' ' + smTag.en;
+      }
     });
 
     renderCalChibis();
@@ -2225,7 +2704,8 @@
           '<div style="font-size:14px;font-weight:900;">' + escHtml(ch.name) + '</div>' +
           '<div style="font-size:11px;font-weight:700;color:#766694;margin-bottom:6px;">Ví: <b>✦ ' + coins + ' xu</b> • Mảnh: <b>💎 ' + cfg.wishPieces + '</b></div>' +
           '<div style="display:flex;gap:5px;flex-wrap:wrap;">' +
-            '<button type="button" class="sk-pill active" id="skUpHero">🖼️ Ảnh PNG riêng</button>' +
+            '<button type="button" class="sk-pill active" id="skDressSeason">' + getSeasonMeta().icon + ' Mặc theo Mùa ' + getSeasonMeta().name + '</button>' +
+            '<button type="button" class="sk-pill" id="skUpHero">🖼️ Ảnh PNG riêng</button>' +
             (cfg.customMascotPng ? '<button type="button" class="sk-pill" id="skClrHero">↺ Nét vẽ SEKAI</button>' : '') +
             (origShopBtn ? '<button type="button" class="sk-pill" id="skGoOrigShop">🐰 Tủ InkDay gốc</button>' : '') +
           '</div>' +
@@ -2280,6 +2760,19 @@
       });
     });
 
+    body.querySelector('#skDressSeason').addEventListener('click', function () {
+      var sm = getSeasonMeta();
+      cfg.customMascotPng = null;
+      cfg.head = sm.head;
+      cfg.prop = sm.prop;
+      cfg.aura = sm.aura;
+      if (cfg.ownedItems.indexOf(sm.head) === -1) cfg.ownedItems.push(sm.head);
+      if (cfg.ownedItems.indexOf(sm.prop) === -1) cfg.ownedItems.push(sm.prop);
+      if (cfg.ownedItems.indexOf(sm.aura) === -1) cfg.ownedItems.push(sm.aura);
+      saveCfg(); playSfx('fullcombo');
+      renderMainMascot(); renderTabWardrobe(body);
+      safeToast(sm.icon + ' Đã phối full set phụ kiện & hào quang Mùa ' + sm.name + '!');
+    });
     body.querySelector('#skUpHero').addEventListener('click', function () { uploadCtx = { kind: 'hero', idx: 0 }; ensureUploadInput().click(); });
     var chb = body.querySelector('#skClrHero');
     if (chb) chb.addEventListener('click', function () { cfg.customMascotPng = null; saveCfg(); renderMainMascot(); renderTabWardrobe(body); });
@@ -2648,7 +3141,7 @@
     g.fillStyle = inkCol; g.font = 'bold 20px monospace'; g.textAlign = 'right'; g.fillText('_   □   ×', 648, 166);
 
     g.textAlign = 'center'; g.fillStyle = '#EC2B7A'; g.font = 'bold 16px sans-serif';
-    g.fillText('INKDAY × ' + w.name.toUpperCase() + ' SEKAI', 360, 242);
+    g.fillText('INKDAY × ' + w.name.toUpperCase() + ' SEKAI × ' + getSeasonMeta().icon + ' ' + getSeasonMeta().en, 360, 242);
     g.fillStyle = inkCol; g.font = '900 40px sans-serif'; g.fillText('Profile Icons Card', 360, 290);
     g.font = 'bold 16px sans-serif'; g.fillStyle = w.dark ? '#A4B5D0' : '#766694';
     g.fillText('✦ ' + Math.round(Number(st.coins) || 0) + ' XU   •   🔥 CHUỖI ' + (Number(st.maxStreak) || 0) + ' NGÀY', 360, 324);
@@ -2681,7 +3174,7 @@
       if (cfg.customCalPng[slot]) {
         var im = new Image(); im.onload = function () { drawM(im); }; im.onerror = function () { drawM(null); }; im.src = cfg.customCalPng[slot];
       } else {
-        svgToImg(buildChibiSvg(cfg.calDuo[slot], { expr: slot === 0 ? 'wink' : 'default', tilt: slot === 0 ? -5 : 5, uid: 'ex' + slot }), 280, 280, drawM);
+        svgToImg(buildChibiSvg(cfg.calDuo[slot], { expr: slot === 0 ? 'wink' : 'default', tilt: slot === 0 ? -4 : 4, sitting: true, uid: 'ex' + slot }), 280, 280, drawM);
       }
     });
     PROFILE_ICONS.forEach(function (ic, idx) {
@@ -2788,6 +3281,33 @@
   var watchTarget = document.getElementById('inkdayUtilityTray') || document.querySelector('.app-shell');
   if (watchTarget) safeObs.observe(watchTarget, { childList: true, subtree: true });
 
+  // Đồng bộ tức thì khi đổi Mùa (Xuân/Hạ/Thu/Đông) từ seasons-addon.js
+  var lastKnownSeason = detectActiveSeason();
+  function handleSeasonChange() {
+    var curS = detectActiveSeason();
+    if (curS === lastKnownSeason) return;
+    lastKnownSeason = curS;
+    if (!cfg.enabled) return;
+    var sm = getSeasonMeta();
+    if (cfg.syncWorldWithSeason) {
+      cfg.world = sm.worldPair;
+      if (cfg.autoDuoByWorld) cfg.calDuo = getWorld(cfg.world).duo.slice();
+      saveCfg();
+      applyState(true);
+    } else {
+      updateSwitcherVisuals();
+      ensureCalendarDecor();
+      renderMainMascot();
+    }
+  }
+  var seasonAttrObs = new MutationObserver(handleSeasonChange);
+  seasonAttrObs.observe(document.documentElement, { attributes: true, attributeFilter: ['data-season'] });
+  document.addEventListener('click', function (e) {
+    if (!cfg.enabled) return;
+    var btn = e.target && e.target.closest ? e.target.closest('.top-bar button, #sdControlModal button, #sdCornerDock button') : null;
+    if (btn) setTimeout(handleSeasonChange, 120);
+  }, { passive: true });
+
   window.addEventListener('resize', resizeCanvases, { passive: true });
   document.addEventListener('keydown', function (e) {
     if (e.key === 'Escape') {
@@ -2798,7 +3318,7 @@
   });
 
   window.InkDaySekai = {
-    version: '3.0-unified',
+    version: '3.0-complete',
     openHub: openHub,
     openDuo: function () { openHub('duo'); },
     openWardrobe: function () { openHub('wardrobe'); },
