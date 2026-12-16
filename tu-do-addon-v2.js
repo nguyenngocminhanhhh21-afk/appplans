@@ -1,5 +1,5 @@
 /* =====================================================================
-   INKDAY UNIFIED: TỦ ĐỒ & LINH VẬT v2.0 (tu-do-addon-v2.js)
+   INKDAY UNIFIED: TỦ ĐỒ & LINH VẬT v3.0 (tu-do-addon-v3.0.js)
    Gộp hoàn chỉnh mascots-addon.js + kho-do.js vào 1 file duy nhất,
    đã vá toàn bộ lỗi tiềm ẩn & nâng cấp chi tiết:
    - Vá lỗi: chống nạp trùng script/timer, bỏ toàn bộ toán tử ES2020
@@ -15,13 +15,19 @@
      + 3 Slot Lưu Bộ Phối Đồ nhanh (Preset 1 / 2 / 3) lưu gọn trong state.khoDo
      + Bộ lọc Sở hữu (Tất cả / Đã mở / Chưa mở) + Thanh tiến độ sưu tầm
      + Đồng bộ 100% với pixel.js, inkday-plaza-addon.js, seasons-addon.js & Cloud Sync
+   - INKDAY ART ENGINE v3: bộ nét vẽ tay nhận diện riêng cho Thỏ / Hải Cẩu / Thiên Nga.
+   - PRE-RENDER CACHE: dựng thumbnail SVG sang Canvas ngoài màn hình, lưu cache LRU,
+     ưu tiên OffscreenCanvas và tự fallback Canvas + Image cho Safari/iOS.
+   - Tự làm mới cache khi đổi theme, resize / xoay màn hình; giới hạn DPR và bộ nhớ
+     để chạy ổn định trên điện thoại lẫn desktop.
    ===================================================================== */
 (function () {
   'use strict';
 
-  // Chống nạp trùng lặp gây chồng timer / sự kiện
-  if (window.__INKDAY_TUDO_V2_LOADED) return;
+  // Chống nạp trùng v2/v3 để không nhân đôi timer, listener và observer.
+  if (window.__INKDAY_TUDO_V3_LOADED || window.__INKDAY_TUDO_V2_LOADED) return;
   if (typeof state === 'undefined' || typeof window.renderAll !== 'function') return;
+  window.__INKDAY_TUDO_V3_LOADED = true;
   window.__INKDAY_TUDO_V2_LOADED = true;
 
   /* -------------------------------------------------
@@ -834,6 +840,63 @@
       }
     `;
     document.head.appendChild(tdStyle);
+  }
+
+  /* -------------------------------------------------
+     INKDAY ART ENGINE v3 — HAND-DRAWN + PRE-RENDER PRESENTATION
+     ------------------------------------------------- */
+  if (!document.getElementById('inkday-art-engine-v3-styles')) {
+    const artStyle = document.createElement('style');
+    artStyle.id = 'inkday-art-engine-v3-styles';
+    artStyle.textContent = `
+      .inkday-pencil-art { overflow: visible !important; }
+      .inkday-pencil-marks {
+        fill: none;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+        pointer-events: none;
+      }
+      .inkday-pencil-marks path,
+      .inkday-pencil-marks circle,
+      .inkday-pencil-marks ellipse {
+        vector-effect: non-scaling-stroke;
+      }
+      .td-thumb-frame canvas.inkday-prerender-canvas,
+      .lx-preview-frame canvas.inkday-prerender-canvas {
+        display: block;
+        flex: 0 0 auto;
+        object-fit: contain;
+        image-rendering: auto;
+        pointer-events: none;
+        vertical-align: middle;
+        max-width: 100%;
+      }
+      .td-thumb-frame canvas.inkday-prerender-canvas {
+        width: 68px;
+        height: 68px;
+      }
+      .td-thumb-frame .td-thumb-icon-badge { z-index: 2; }
+      .lx-preview-frame canvas.inkday-prerender-canvas {
+        width: 74px;
+        height: 74px;
+      }
+      @media (max-width: 460px) {
+        .td-thumb-frame canvas.inkday-prerender-canvas {
+          width: 62px;
+          height: 62px;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .inkday-prerender-canvas.kd-dance-bunny,
+        .inkday-prerender-canvas.kd-dance-seal,
+        .inkday-prerender-canvas.kd-chew-body,
+        .inkday-prerender-canvas.swan-pirouette,
+        .inkday-prerender-canvas.swan-curtsy {
+          animation: none !important;
+        }
+      }
+    `;
+    document.head.appendChild(artStyle);
   }
 
   /* -------------------------------------------------
@@ -2198,22 +2261,104 @@
     return '';
   }
 
+  // Nét ký tên của Inkday: đường viền hơi lệch tự nhiên + vài nét bút chì riêng
+  // cho từng linh vật. Không thay đổi ID dữ liệu / luồng mặc trang phục hiện hữu.
+  let inkdaySvgSequence = 0;
+  function finishInkdayMascotSvg(svgMarkup, mascotKind) {
+    if (typeof svgMarkup !== 'string' || !svgMarkup) return svgMarkup;
+    const filterId = 'inkday-pencil-filter-' + (++inkdaySvgSequence);
+    const filterAndStyle = `
+      <defs>
+        <filter id="${filterId}" x="-5%" y="-5%" width="110%" height="110%" color-interpolation-filters="sRGB">
+          <feTurbulence type="fractalNoise" baseFrequency="0.035 0.045" numOctaves="2" seed="17" result="paperGrain" />
+          <feDisplacementMap in="SourceGraphic" in2="paperGrain" scale="0.42" xChannelSelector="R" yChannelSelector="G" />
+        </filter>
+      </defs>
+      <style>
+        .inkday-silhouette { filter: url(#${filterId}); stroke-linecap: round; stroke-linejoin: round; }
+        .inkday-wing-line { stroke-linecap: round; stroke-linejoin: round; }
+        .inkday-pencil-art path, .inkday-pencil-art ellipse, .inkday-pencil-art circle,
+        .inkday-pencil-art rect, .inkday-pencil-art polygon, .inkday-pencil-art line,
+        .inkday-pencil-art polyline { stroke-linecap: round; stroke-linejoin: round; }
+        .inkday-pencil-art [stroke="#221A26"] { filter: url(#${filterId}); }
+        .inkday-pencil-marks { stroke-linecap: round; stroke-linejoin: round; }
+      </style>`;
+
+    let signature = '';
+    if (mascotKind === 'bunny') {
+      signature = `
+        <g class="inkday-pencil-marks inkday-pencil-bunny" stroke="#755E67" stroke-width="1.05" opacity="0.43">
+          <path d="M35.5 31.5 C32.5 25.5 33.5 20.5 38.5 18.2" />
+          <path d="M64.5 30.5 C68 24.7 67.5 20.8 63.8 18.8" />
+          <path d="M26.8 70.2 Q28.8 76.2 34.2 78.4" />
+          <path d="M66.1 79.1 Q72.1 77.4 74.5 71.9" />
+          <path d="M29.5 62.2 l-2.3 1.7 M31.2 65.8 l-2.2 1.5" />
+          <path d="M70.5 65.6 l2.1 1.6 M68.8 62.1 l2.2 1.5" />
+          <path d="M48.8 85.5 Q51 87.1 53.3 85.3" stroke-width="0.85" />
+        </g>
+        <g class="inkday-pencil-marks" stroke="#FE7BBF" stroke-width="1.15" opacity="0.58">
+          <path d="M18 40 Q20 37.5 22 40" />
+          <path d="M78 39 Q80 36.8 82 39" />
+        </g>`;
+    } else if (mascotKind === 'seal') {
+      signature = `
+        <g class="inkday-pencil-marks inkday-pencil-seal" stroke="#71899A" stroke-width="1.05" opacity="0.48">
+          <path d="M27 44 Q24.5 46 25.5 49" />
+          <path d="M73 44 Q75.5 46 74.5 49" />
+          <path d="M29 57 Q34 56 37.5 58" />
+          <path d="M28.5 61 Q33.5 60 36.5 61.8" />
+          <path d="M70.5 58 Q75 56 78 57" />
+          <path d="M71.5 61.8 Q76 60 79 61" />
+          <path d="M37 77 Q49 81 62 77" />
+          <path d="M22.5 68 Q20 71 23.5 73" />
+          <path d="M77.5 70 Q80 73 76.5 75" />
+        </g>
+        <g class="inkday-pencil-marks" stroke="#FFFFFF" stroke-width="1.35" opacity="0.72">
+          <path d="M38 33 Q43 29.5 47 31" />
+          <path d="M55 31 Q60 29.5 64 33" />
+        </g>`;
+    } else {
+      signature = `
+        <g class="inkday-pencil-marks inkday-pencil-swan" stroke="#8CA8BC" stroke-width="1.05" opacity="0.48">
+          <path d="M43 58 Q48 61.5 52 67" />
+          <path d="M50 56.5 Q57 60 61 66" />
+          <path d="M58 56.5 Q65 59.5 69 64" />
+          <path d="M38.5 23.5 Q34.5 30 37.5 37" />
+          <path d="M28 87.5 Q39 90 48 88.5" />
+        </g>
+        <g class="inkday-pencil-marks" stroke="#FFFFFF" stroke-width="1.2" opacity="0.78">
+          <path d="M17 80 Q27 77.5 36 80" />
+          <path d="M65 84 Q76 81.5 84 84" />
+        </g>`;
+    }
+
+    // Đặt nét trang trí trước lớp mặt để không che biểu cảm hoặc phụ kiện.
+    svgMarkup = svgMarkup.replace(/(<svg\b[^>]*>)/, '$1' + filterAndStyle);
+    if (svgMarkup.indexOf('<g class="mascot-face-layer">') >= 0) {
+      svgMarkup = svgMarkup.replace('<g class="mascot-face-layer">', signature + '<g class="mascot-face-layer">');
+    } else {
+      svgMarkup = svgMarkup.replace('</svg>', signature + '</svg>');
+    }
+    svgMarkup = svgMarkup.replace(/(<svg\b[^>]*\bclass=")([^"]*)(")/, '$1$2 inkday-pencil-art$3');
+    return svgMarkup;
+  }
+
   function renderBunnySvg(expr, overrideAcc) {
     const acc = typeof overrideAcc === 'string' ? overrideAcc : state.equippedAccessory;
-    return `
+    const svg = `
       <svg class="bunny-svg" id="bunnySvgEl" viewBox="0 0 100 100" fill="none">
         <path d="M32 36 C28 16 40 12 45 28 C48 27 53 27 57 28 C61 12 74 15 69 36 C82 44 85 66 76 78 C68 88 34 88 25 78 C15 66 19 45 32 36 Z"
               fill="none" stroke="var(--bunny-aura)" stroke-width="9" stroke-linejoin="round" opacity="0.6"/>
         <path d="M32 36 C28 16 40 12 45 28 C48 27 53 27 57 28 C61 12 74 15 69 36 C82 44 85 66 76 78 C68 88 34 88 25 78 C15 66 19 45 32 36 Z"
-              fill="#FFFFFF" stroke="var(--bunny-outline)" stroke-width="3.2" stroke-linejoin="round"/>
+              fill="#FFFFFF" class="inkday-silhouette" stroke="var(--bunny-outline)" stroke-width="3.2" stroke-linejoin="round"/>
         <path d="M27 65 Q33 63 34 69" stroke="#221A26" stroke-width="2.6" stroke-linecap="round"/>
         <path d="M74 65 Q68 63 67 69" stroke="#221A26" stroke-width="2.6" stroke-linecap="round"/>
         <g class="mascot-face-layer">${getBunnyFaceSvg(expr)}</g>
         ${getBunnyBaseAccSvg(acc)}
         ${getBunnyLolitaSvg(acc)}
       </svg>`;
+    return finishInkdayMascotSvg(svg, 'bunny');
   }
-
   /* -------------------------------------------------
      5. BÉ HẢI CẨU MÚP SVG + 12 BỘ ĐỒ (7 NGÀY)
      ------------------------------------------------- */
@@ -2306,14 +2451,14 @@
 
   function renderSealSvg(expr, overrideOutfit) {
     const outfit = typeof overrideOutfit === 'string' ? overrideOutfit : state.sealEquipped;
-    return `
+    const svg = `
       <svg class="bunny-svg" id="bunnySvgEl" viewBox="0 0 100 100" fill="none">
         <path d="M50 26 C70 26 78 44 78 60 C87 58 92 66 86 73 C81 79 75 84 50 84 C26 84 18 72 21 56 C24 38 32 26 50 26 Z"
               fill="none" stroke="var(--bunny-aura)" stroke-width="8" stroke-linejoin="round" opacity="0.58"/>
         <path d="M75 68 C87 60 93 67 87 74 C92 79 84 85 73 79 Z"
               fill="#E8F6FF" stroke="var(--bunny-outline)" stroke-width="2.8" stroke-linejoin="round"/>
         <path d="M50 26 C69 26 78 43 78 61 C78 78 67 85 49 85 C30 85 19 76 20 59 C21 41 31 26 50 26 Z"
-              fill="#F2F9FF" stroke="var(--bunny-outline)" stroke-width="3.2" stroke-linejoin="round"/>
+              fill="#F2F9FF" class="inkday-silhouette" stroke="var(--bunny-outline)" stroke-width="3.2" stroke-linejoin="round"/>
         <path d="M23 64 C14 68 16 76 28 74" fill="#E8F6FF" stroke="var(--bunny-outline)" stroke-width="2.6" stroke-linecap="round"/>
         <path d="M64 68 C71 72 70 78 60 76" fill="#E8F6FF" stroke="var(--bunny-outline)" stroke-width="2.6" stroke-linecap="round"/>
         <path d="M25 51 L31 52 M25 56 L31 55" stroke="#221A26" stroke-width="1.8" stroke-linecap="round"/>
@@ -2321,8 +2466,8 @@
         <g class="mascot-face-layer">${getSealFaceSvg(expr)}</g>
         ${getSealOutfitSvg(outfit)}
       </svg>`;
+    return finishInkdayMascotSvg(svg, 'seal');
   }
-
   /* -------------------------------------------------
      6. BÉ THIÊN NGA VIP PRO SVG + 10 BỘ BALLET / TRƯỢT BĂNG / CỔ ĐIỂN
      ------------------------------------------------- */
@@ -2444,18 +2589,19 @@
     const bodyFill = isBlackSwan ? '#332C3B' : '#FFFFFF';
     const wingFill = isBlackSwan ? '#221A26' : '#FFFDF8';
 
-    return `
+    const svg = `
       <svg class="bunny-svg swan-svg" id="swanSvgEl" viewBox="0 0 100 100" fill="none">
         <path d="M44 18 C54 18 59 26 57 35 C55 41 51 44 52 51 C63 50 74 52 84 48 C83 62 79 81 52 85 C27 87 19 74 23 60 C26 51 32 48 34 42 C29 35 31 18 44 18 Z"
               fill="none" stroke="var(--bunny-aura)" stroke-width="8" stroke-linejoin="round" opacity="0.58"/>
         <path d="M44 18 C54 18 59 26 57 35 C55 41 51 44 52 51 C63 50 74 52 84 48 C83 62 79 81 52 85 C27 87 19 74 23 60 C26 51 32 48 34 42 C29 35 31 18 44 18 Z"
-              fill="${bodyFill}" stroke="var(--bunny-outline)" stroke-width="3" stroke-linejoin="round"/>
+              fill="${bodyFill}" class="inkday-silhouette" stroke="var(--bunny-outline)" stroke-width="3" stroke-linejoin="round"/>
         <path d="M42 58 C53 51 70 55 75 65 C65 73 48 73 41 65 C45 63 45 60 42 58 Z"
-              fill="${wingFill}" stroke="var(--bunny-outline)" stroke-width="2.4" stroke-linejoin="round"/>
+              fill="${wingFill}" class="inkday-wing-line" stroke="var(--bunny-outline)" stroke-width="2.4" stroke-linejoin="round"/>
         <path d="M26 89 Q44 93 62 89 Q72 87 80 89" stroke="var(--accent-4, #93C5FD)" stroke-width="2.4" fill="none" stroke-linecap="round" opacity="0.8"/>
         <g class="mascot-face-layer">${getSwanFaceSvg(expr)}</g>
         ${getSwanOutfitSvg(outfit)}
       </svg>`;
+    return finishInkdayMascotSvg(svg, 'swan');
   }
 
 
@@ -4133,7 +4279,7 @@
 
   /* API công khai sạch sẽ cho các addon khác (pixel.js, plaza, seasons...) */
   window.InkDayTuDo = {
-    version: '2.0',
+    version: '3.0',
     open: openTuDoModal,
     getActiveMascot: getActiveMascotType,
     getCurrentStreak: getCurrentStreak,
@@ -4253,12 +4399,390 @@
   }
 
   /* -------------------------------------------------
+     9B. OFFSCREEN CANVAS CACHE — THUMBNAIL / WARDROBE ART
+     -------------------------------------------------
+     Mascot chính vẫn giữ SVG sống để đổi nét mặt và chạy animation mượt.
+     Các hình tĩnh trong Tủ Đồ được prerender thành Canvas, cache LRU và tái dùng.
+     OffscreenCanvas được ưu tiên; Safari/iOS hoặc trình duyệt cũ dùng Canvas + Image.
+     ------------------------------------------------- */
+  const inkdayRasterCache = new Map();
+  const INKDAY_CACHE_LIMIT = 120;
+  const INKDAY_RENDER_CONCURRENCY = 2;
+  let inkdayRenderQueue = [];
+  let inkdayActiveRenders = 0;
+  let inkdayScanQueued = false;
+  let inkdayThemeObserver = null;
+  let inkdayShopObserver = null;
+
+  function inkdayHashString(value) {
+    let hash = 2166136261;
+    for (let i = 0; i < value.length; i++) {
+      hash ^= value.charCodeAt(i);
+      hash = Math.imul(hash, 16777619);
+    }
+    return (hash >>> 0).toString(36);
+  }
+
+  function inkdayResolveCssVars(value, sourceSvg) {
+    if (typeof value !== 'string' || value.indexOf('var(') < 0) return value;
+    const sourceStyle = window.getComputedStyle ? window.getComputedStyle(sourceSvg) : null;
+    const rootStyle = window.getComputedStyle ? window.getComputedStyle(document.documentElement) : null;
+    const bodyStyle = document.body && window.getComputedStyle ? window.getComputedStyle(document.body) : null;
+    return value.replace(/var\(\s*(--[\w-]+)\s*(?:,\s*([^()]*))?\)/g, function (full, name, fallback) {
+      let resolved = '';
+      if (sourceStyle) resolved = sourceStyle.getPropertyValue(name).trim();
+      if (!resolved && bodyStyle) resolved = bodyStyle.getPropertyValue(name).trim();
+      if (!resolved && rootStyle) resolved = rootStyle.getPropertyValue(name).trim();
+      return resolved || (fallback ? fallback.trim() : 'transparent');
+    });
+  }
+
+  function inkdayBuildRasterMarkup(sourceSvg, pixelWidth, pixelHeight) {
+    const clone = sourceSvg.cloneNode(true);
+    clone.removeAttribute('id');
+    clone.removeAttribute('aria-hidden');
+    // Source SVG được ẩn sau khi cache lần đầu; không để display:none lọt vào bản raster mới.
+    if (sourceSvg.__inkdayOriginalDisplaySet) {
+      if (sourceSvg.__inkdayOriginalDisplay === null) clone.style.removeProperty('display');
+      else clone.style.setProperty('display', sourceSvg.__inkdayOriginalDisplay);
+    }
+    clone.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+    clone.setAttribute('width', String(pixelWidth));
+    clone.setAttribute('height', String(pixelHeight));
+    clone.setAttribute('preserveAspectRatio', 'xMidYMid meet');
+
+    const computed = window.getComputedStyle ? window.getComputedStyle(sourceSvg) : null;
+    if (computed) {
+      const rootCss = 'font-family:' + computed.fontFamily + ';color:' + computed.color + ';';
+      const previousStyle = clone.getAttribute('style') || '';
+      clone.setAttribute('style', previousStyle + ';' + rootCss);
+    }
+
+    const nodes = [clone];
+    const descendants = clone.querySelectorAll ? clone.querySelectorAll('*') : [];
+    const sourceNodes = [sourceSvg];
+    const sourceDescendants = sourceSvg.querySelectorAll ? sourceSvg.querySelectorAll('*') : [];
+    for (let i = 0; i < descendants.length; i++) nodes.push(descendants[i]);
+    for (let i = 0; i < sourceDescendants.length; i++) sourceNodes.push(sourceDescendants[i]);
+
+    // Chốt style tính toán từ DOM thật vào từng node SVG. Cách này giữ màu theme,
+    // nét viền và các class trang trí khi SVG được giải mã như một ảnh độc lập.
+    const rasterStyleProps = [
+      'fill', 'fill-opacity', 'fill-rule', 'stroke', 'stroke-width', 'stroke-opacity',
+      'stroke-dasharray', 'stroke-dashoffset', 'stroke-linecap', 'stroke-linejoin',
+      'stroke-miterlimit', 'opacity', 'display', 'visibility', 'filter', 'clip-path',
+      'mask', 'transform', 'transform-origin', 'vector-effect', 'paint-order',
+      'stop-color', 'stop-opacity', 'color'
+    ];
+    for (let n = 0; n < nodes.length; n++) {
+      const element = nodes[n];
+      if (!element.attributes) continue;
+      const attrs = [];
+      for (let a = 0; a < element.attributes.length; a++) {
+        attrs.push({ name: element.attributes[a].name, value: element.attributes[a].value });
+      }
+      for (let a = 0; a < attrs.length; a++) {
+        const item = attrs[a];
+        let value = inkdayResolveCssVars(item.value, sourceSvg);
+        if (value === 'currentColor' && computed) value = computed.color;
+        if (value !== item.value) element.setAttribute(item.name, value);
+      }
+
+      const sourceNode = sourceNodes[n];
+      if (sourceNode && window.getComputedStyle) {
+        const resolvedStyle = window.getComputedStyle(sourceNode);
+        const existingStyle = element.getAttribute('style') || '';
+        const styleParts = existingStyle ? [existingStyle.replace(/;?\s*$/, ';')] : [];
+        for (let p = 0; p < rasterStyleProps.length; p++) {
+          const property = rasterStyleProps[p];
+          const propertyValue = resolvedStyle.getPropertyValue(property);
+          if (propertyValue) styleParts.push(property + ':' + propertyValue + ';');
+        }
+        if (styleParts.length) element.setAttribute('style', styleParts.join(''));
+      }
+    }
+
+    let markup = new XMLSerializer().serializeToString(clone);
+    // Filter IDs are unique in the live DOM, but normalized here to maximize cache hits.
+    markup = markup.replace(/inkday-pencil-filter-\d+/g, 'inkday-pencil-filter-cached');
+    return markup;
+  }
+
+  function inkdayGetCache(key) {
+    const item = inkdayRasterCache.get(key);
+    if (!item) return null;
+    inkdayRasterCache.delete(key);
+    inkdayRasterCache.set(key, item);
+    return item.surface;
+  }
+
+  function inkdaySetCache(key, surface) {
+    const old = inkdayRasterCache.get(key);
+    if (old) inkdayRasterCache.delete(key);
+    inkdayRasterCache.set(key, { surface: surface });
+    while (inkdayRasterCache.size > INKDAY_CACHE_LIMIT) {
+      const firstKey = inkdayRasterCache.keys().next().value;
+      inkdayRasterCache.delete(firstKey);
+    }
+  }
+
+  function inkdayGetDisplaySize(sourceSvg, frame) {
+    const svgStyle = window.getComputedStyle ? window.getComputedStyle(sourceSvg) : null;
+    const frameRect = frame && frame.getBoundingClientRect ? frame.getBoundingClientRect() : { width: 0, height: 0 };
+    const svgRect = sourceSvg.getBoundingClientRect ? sourceSvg.getBoundingClientRect() : { width: 0, height: 0 };
+    let width = svgStyle ? parseFloat(svgStyle.width) : 0;
+    let height = svgStyle ? parseFloat(svgStyle.height) : 0;
+    if (!width || !isFinite(width)) width = svgRect.width;
+    if (!height || !isFinite(height)) height = svgRect.height;
+
+    if (frame && frame.classList.contains('td-thumb-frame')) {
+      if (!width || width > 120) width = window.innerWidth <= 460 ? 62 : 68;
+      if (!height || height > 120) height = width;
+      width = Math.min(width, 68);
+      height = Math.min(height, 68);
+    } else {
+      if (!width || width > 180) width = frameRect.width ? Math.min(74, frameRect.width - 12) : 74;
+      if (!height || height > 180) height = frameRect.height ? Math.min(74, frameRect.height - 8) : 74;
+      width = Math.max(32, Math.min(74, width));
+      height = Math.max(32, Math.min(74, height));
+    }
+    return { width: Math.max(24, Math.round(width)), height: Math.max(24, Math.round(height)) };
+  }
+
+  function inkdayCreateSurface(width, height) {
+    let surface = null;
+    if (typeof window.OffscreenCanvas === 'function') {
+      try {
+        surface = new window.OffscreenCanvas(width, height);
+        if (!surface.getContext || !surface.getContext('2d')) surface = null;
+      } catch (e) {
+        surface = null;
+      }
+    }
+    // Safari/iOS có thể có constructor nhưng chưa cấp context 2D; thử Canvas thường.
+    if (!surface) surface = document.createElement('canvas');
+    surface.width = width;
+    surface.height = height;
+    return surface;
+  }
+
+  function inkdayLoadSvgImage(markup) {
+    const blob = new Blob([markup], { type: 'image/svg+xml;charset=utf-8' });
+    if (typeof window.createImageBitmap === 'function') {
+      return window.createImageBitmap(blob).catch(function () {
+        return inkdayLoadSvgWithImageElement(blob);
+      });
+    }
+    return inkdayLoadSvgWithImageElement(blob);
+  }
+
+  function inkdayLoadSvgWithImageElement(blob) {
+    return new Promise(function (resolve, reject) {
+      const objectUrl = URL.createObjectURL(blob);
+      const image = new Image();
+      image.onload = function () {
+        URL.revokeObjectURL(objectUrl);
+        resolve(image);
+      };
+      image.onerror = function () {
+        URL.revokeObjectURL(objectUrl);
+        reject(new Error('SVG image decode failed'));
+      };
+      image.src = objectUrl;
+    });
+  }
+
+  function inkdayDrawSurface(surface, canvas, width, height) {
+    canvas.width = width;
+    canvas.height = height;
+    const context = canvas.getContext('2d', { alpha: true });
+    if (!context) throw new Error('Canvas 2D context is unavailable');
+    context.clearRect(0, 0, width, height);
+    context.imageSmoothingEnabled = true;
+    if ('imageSmoothingQuality' in context) context.imageSmoothingQuality = 'high';
+    context.drawImage(surface, 0, 0, width, height);
+  }
+
+  function inkdayRestoreOriginalSvg(sourceSvg) {
+    if (!sourceSvg || !sourceSvg.__inkdayOriginalDisplaySet) return;
+    if (sourceSvg.__inkdayOriginalDisplay === null) sourceSvg.style.removeProperty('display');
+    else sourceSvg.style.setProperty('display', sourceSvg.__inkdayOriginalDisplay);
+    sourceSvg.removeAttribute('aria-hidden');
+  }
+
+  async function inkdayRenderQueuedItem(job) {
+    const sourceSvg = job.source;
+    const canvas = job.canvas;
+    const cacheKey = job.key;
+    if (!sourceSvg || !canvas || !sourceSvg.parentNode) return;
+
+    let surface = inkdayGetCache(cacheKey);
+    if (!surface) {
+      const image = await inkdayLoadSvgImage(job.markup);
+      surface = inkdayCreateSurface(job.pixelWidth, job.pixelHeight);
+      const context = surface.getContext('2d', { alpha: true });
+      if (!context) throw new Error('Offscreen canvas context is unavailable');
+      context.clearRect(0, 0, job.pixelWidth, job.pixelHeight);
+      context.imageSmoothingEnabled = true;
+      if ('imageSmoothingQuality' in context) context.imageSmoothingQuality = 'high';
+      context.drawImage(image, 0, 0, job.pixelWidth, job.pixelHeight);
+      if (image && typeof image.close === 'function') image.close();
+      inkdaySetCache(cacheKey, surface);
+    }
+
+    // Bỏ kết quả cũ nếu theme / kích thước vừa đổi trong lúc đang rasterize.
+    if (sourceSvg.__inkdayQueuedKey !== cacheKey) return;
+    inkdayDrawSurface(surface, canvas, job.pixelWidth, job.pixelHeight);
+    canvas.style.width = job.cssWidth + 'px';
+    canvas.style.height = job.cssHeight + 'px';
+    canvas.style.visibility = 'visible';
+    canvas.dataset.inkdayRenderKey = cacheKey;
+    sourceSvg.style.display = 'none';
+    sourceSvg.setAttribute('aria-hidden', 'true');
+  }
+
+  function inkdayPumpRenderQueue() {
+    while (inkdayActiveRenders < INKDAY_RENDER_CONCURRENCY && inkdayRenderQueue.length) {
+      const job = inkdayRenderQueue.shift();
+      inkdayActiveRenders++;
+      inkdayRenderQueuedItem(job).catch(function () {
+        if (job.source && job.source.__inkdayQueuedKey === job.key) {
+          if (!job.canvas.dataset.inkdayRenderKey) job.canvas.remove();
+          inkdayRestoreOriginalSvg(job.source);
+        }
+      }).then(function () {
+        inkdayActiveRenders--;
+        inkdayPumpRenderQueue();
+      });
+    }
+  }
+
+  function inkdayQueueSourceSvg(sourceSvg) {
+    const frame = sourceSvg.closest ? sourceSvg.closest('.td-thumb-frame, .lx-preview-frame') : sourceSvg.parentElement;
+    if (!frame) return;
+
+    let canvas = sourceSvg.__inkdayDisplayCanvas;
+    if (!canvas) {
+      canvas = document.createElement('canvas');
+      canvas.className = 'inkday-prerender-canvas';
+      canvas.setAttribute('aria-hidden', 'true');
+      canvas.style.visibility = 'hidden';
+      canvas.style.position = 'absolute';
+      canvas.style.left = '50%';
+      canvas.style.top = '50%';
+      canvas.style.transform = 'translate(-50%, -50%)';
+      canvas.style.zIndex = '1';
+      sourceSvg.__inkdayOriginalDisplay = sourceSvg.style.display || null;
+      sourceSvg.__inkdayOriginalDisplaySet = true;
+      sourceSvg.__inkdayDisplayCanvas = canvas;
+      sourceSvg.parentNode.insertBefore(canvas, sourceSvg);
+    }
+
+    const displaySize = inkdayGetDisplaySize(sourceSvg, frame);
+    const ratio = Math.max(1, Math.min(2, Number(window.devicePixelRatio) || 1));
+    const pixelWidth = Math.max(1, Math.round(displaySize.width * ratio));
+    const pixelHeight = Math.max(1, Math.round(displaySize.height * ratio));
+    const markup = inkdayBuildRasterMarkup(sourceSvg, pixelWidth, pixelHeight);
+    const cacheKey = inkdayHashString(markup + '|' + pixelWidth + 'x' + pixelHeight);
+
+    canvas.style.width = displaySize.width + 'px';
+    canvas.style.height = displaySize.height + 'px';
+    if (canvas.dataset.inkdayRenderKey === cacheKey) return;
+    if (sourceSvg.__inkdayQueuedKey === cacheKey) return;
+    sourceSvg.__inkdayQueuedKey = cacheKey;
+
+    // Cache hit: paint immediately without decoding the SVG again.
+    const cachedSurface = inkdayGetCache(cacheKey);
+    if (cachedSurface) {
+      inkdayDrawSurface(cachedSurface, canvas, pixelWidth, pixelHeight);
+      canvas.style.visibility = 'visible';
+      canvas.dataset.inkdayRenderKey = cacheKey;
+      sourceSvg.style.display = 'none';
+      sourceSvg.setAttribute('aria-hidden', 'true');
+      return;
+    }
+
+    inkdayRenderQueue.push({
+      source: sourceSvg,
+      canvas: canvas,
+      key: cacheKey,
+      markup: markup,
+      pixelWidth: pixelWidth,
+      pixelHeight: pixelHeight,
+      cssWidth: displaySize.width,
+      cssHeight: displaySize.height
+    });
+    inkdayPumpRenderQueue();
+  }
+
+  function inkdayScanForPreRender() {
+    const modal = document.getElementById('shopModal');
+    if (!modal) return;
+    const selectors = '.td-thumb-frame > svg, .lx-preview-frame > svg';
+    const sources = modal.querySelectorAll(selectors);
+    for (let i = 0; i < sources.length; i++) {
+      inkdayQueueSourceSvg(sources[i]);
+    }
+  }
+
+  function scheduleInkdayPreRender() {
+    if (inkdayScanQueued) return;
+    inkdayScanQueued = true;
+    const requestFrame = window.requestAnimationFrame || function (callback) { return window.setTimeout(callback, 16); };
+    requestFrame(function () {
+      inkdayScanQueued = false;
+      inkdayScanForPreRender();
+    });
+  }
+
+  function bindInkdayPreRenderObservers() {
+    const modal = document.getElementById('shopModal');
+    if (modal && !inkdayShopObserver && typeof MutationObserver !== 'undefined') {
+      inkdayShopObserver = new MutationObserver(function () {
+        scheduleInkdayPreRender();
+      });
+      inkdayShopObserver.observe(modal, { childList: true, subtree: true });
+    }
+    if (!inkdayThemeObserver && typeof MutationObserver !== 'undefined') {
+      inkdayThemeObserver = new MutationObserver(function () {
+        scheduleInkdayPreRender();
+      });
+      inkdayThemeObserver.observe(document.documentElement, {
+        attributes: true,
+        attributeFilter: ['class', 'style', 'data-theme']
+      });
+      if (document.body) {
+        inkdayThemeObserver.observe(document.body, {
+          attributes: true,
+          attributeFilter: ['class', 'style', 'data-theme']
+        });
+      }
+    }
+  }
+
+  // Hook the existing public render functions; all game state and shop logic stay intact.
+  if (typeof window.renderShop === 'function' && !window.__INKDAY_RENDER_CACHE_HOOKED) {
+    const originalRenderShopForInkdayCache = window.renderShop;
+    window.renderShop = function () {
+      const result = originalRenderShopForInkdayCache.apply(this, arguments);
+      scheduleInkdayPreRender();
+      return result;
+    };
+    window.__INKDAY_RENDER_CACHE_HOOKED = true;
+  }
+
+  window.addEventListener('resize', scheduleInkdayPreRender, { passive: true });
+  window.addEventListener('orientationchange', scheduleInkdayPreRender, { passive: true });
+  bindInkdayPreRenderObservers();
+
+  /* -------------------------------------------------
      10. KHỞI CHẠY LẦN ĐẦU
      ------------------------------------------------- */
   ensureUnifiedState();
   selectedMascotTab = getActiveMascotType();
   paintAllCoinDisplays();
   window.renderAll();
+  scheduleInkdayPreRender();
   resetExpressionCycle();
 
   setTimeout(() => {
