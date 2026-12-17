@@ -1,22 +1,24 @@
 /* ============================================================================
-   INKDAY PIXEL ENGINE v1.3 (pixel.js — Fix Khít 100% Cột Lịch Thứ/Ngày Mobile + 12 Hoa)
-   Chuyển đổi mượt mà giữa 3 chế độ hiển thị:
-     1. ✏️ Nét vẽ gốc (sketch)      — Giữ nguyên 100% giao diện vẽ tay InkDay
-     2. 👾 Pixel 100% Tủ Đồ (auto)  — Hướng 1: Ép pixel toàn bộ SVG (100% đồ mặc + hoa)
-     3. 🐾 Pixel Tamagotchi (tama)  — Hướng 2: Sprite vẽ tay từng ô vuông sắc nét + LCD
-
-   CẤU TRÚC FILE (dễ tìm chỗ sửa bằng Ctrl + F):
-     PHẦN 1: Cấu hình mặc định & lưu trạng thái (localStorage)
-     PHẦN 2: Nạp Font Pixel tiếng Việt (VT323 + Chakra Petch) & CSS toàn app
-     PHẦN 3: Âm thanh Chiptune 8-bit (bọc playSound an toàn, tắt được)
-     PHẦN 4: HƯỚNG 1 — Bộ ép Pixel tự động qua Offscreen Canvas (100% tủ đồ)
-     PHẦN 5: HƯỚNG 2 — Kho Sprite Pixel Art vẽ tay (3 bé + 10 phụ kiện + 12 hoa)
-     PHẦN 6: Hiệu ứng màn hình CRT cổ điển & bụi vuông 8-bit khi chạm
-     PHẦN 7: Nút chuyển chế độ trên Top Bar & bảng điều khiển Pixel Studio
-     PHẦN 8: Khởi chạy, đồng bộ tự động & API điều khiển (window.InkDayPixel)
+   INKDAY PIXEL ENGINE v2.0 (pixel.js — Đồ Họa 16-Bit Cozy "Food Truck Pup" Style)
+   Bản nâng cấp & vá lỗi hoàn chỉnh (giữ nguyên tên file pixel.js & phiên bản v2.0):
+     - Viền nâu cà phê ấm (#3D2621) + viền sticker trắng cắt khối pixel (#FFFFFF)
+     - Họa tiết ca-rô bạc hà (Mint Gingham), ô quả trám vàng mật ong (Honey Diamond),
+       thanh đáy cam quýt chấm sao (Tangerine Polka Dock) & nút cỏ xanh nổi khối 3D
+     - 3 Bối cảnh sân khấu Cozy 16-Bit ngay sau linh vật:
+         🍳 Tiệm Bánh Crepe (kèm phiên bản Đèn Lồng Đêm cho theme tối)
+         🌼 Đồng Cỏ Hoa Nắng
+         🏝️ Đảo Nghỉ Dưỡng Biển Ngọc
+     - Bộ Sprite 24×24 căn trục đối xứng chuẩn từng pixel (Thỏ, Hải Cẩu, Thiên Nga +
+       Cún Shiba Đầu Bếp), 11 phụ kiện khớp 3 vùng Đầu/Mắt/Cổ & 12 bình hoa 16-bit
+     - Vá sạch 100%: chống lặp MutationObserver gây lag, sửa tương phản chữ theme tối,
+       tự nghỉ vòng lặp khi ẩn tab/bật SEKAI (tiết kiệm pin iPhone), giữ nguyên vị trí
+       cuộn khi bấm nút trong Studio, khóa chống nạp trùng & tối ưu cache Hướng 1
    ============================================================================ */
 (function () {
   'use strict';
+
+  if (window.__INKDAY_PIXEL_V2_LOADED__) return;
+  window.__INKDAY_PIXEL_V2_LOADED__ = true;
 
   /* ==========================================================================
      PHẦN 1: CẤU HÌNH MẶC ĐỊNH & LƯU TRẠNG THÁI
@@ -26,24 +28,30 @@
 
   const DEFAULT_CFG = {
     mode: 'sketch',      // 'sketch' | 'auto' | 'tamagotchi'
-    autoRes: 48,         // Độ mịn Hướng 1: 36 (Siêu Retro) | 48 (Cân bằng) | 60 (Sắc nét)
-    sfx8bit: true,       // Âm thanh Chiptune 8-bit khi ở chế độ Pixel
+    autoRes: 48,         // Độ mịn Hướng 1: 36 | 48 | 60
+    scene: 'crepe',      // 'crepe' | 'meadow' | 'island'
+    accPin: 'auto',      // 'auto' | 'chef' | 'angel'
+    sfx8bit: true,       // Âm thanh Chiptune 8-bit ấm
     crt: false,          // Sọc màn hình CRT cổ điển siêu nhẹ
-    sparks: true,        // Bụi ô vuông 8-bit khi click/chạm
-    fullRetroFont: false // true = VT323 toàn tập | false = VT323 tiêu đề + Chakra Petch chữ nhỏ
+    sparks: true,        // Bụi ô vuông 16-bit khi click/chạm
+    fullRetroFont: false,// true = VT323 toàn tập | false = VT323 tiêu đề + Chakra Petch chữ nhỏ
+    shibaMode: false     // Bật Cún Shiba Đầu Bếp (Chế độ 3)
   };
 
   function loadCfg() {
     try {
       const raw = localStorage.getItem(PX_CFG_KEY);
-      if (!raw) return { ...DEFAULT_CFG };
+      if (!raw) return Object.assign({}, DEFAULT_CFG);
       const parsed = JSON.parse(raw);
-      const merged = { ...DEFAULT_CFG, ...(parsed && typeof parsed === 'object' ? parsed : {}) };
-      if (!['sketch', 'auto', 'tamagotchi'].includes(merged.mode)) merged.mode = 'sketch';
-      if (![36, 48, 60].includes(Number(merged.autoRes))) merged.autoRes = 48;
+      const merged = Object.assign({}, DEFAULT_CFG, parsed && typeof parsed === 'object' ? parsed : {});
+      if (['sketch', 'auto', 'tamagotchi'].indexOf(merged.mode) === -1) merged.mode = 'sketch';
+      if ([36, 48, 60].indexOf(Number(merged.autoRes)) === -1) merged.autoRes = 48;
+      if (['crepe', 'meadow', 'island'].indexOf(merged.scene) === -1) merged.scene = 'crepe';
+      if (['auto', 'chef', 'angel'].indexOf(merged.accPin) === -1) merged.accPin = 'auto';
+      merged.shibaMode = Boolean(merged.shibaMode);
       return merged;
-    } catch {
-      return { ...DEFAULT_CFG };
+    } catch (_) {
+      return Object.assign({}, DEFAULT_CFG);
     }
   }
 
@@ -52,31 +60,194 @@
   function saveCfg() {
     try {
       localStorage.setItem(PX_CFG_KEY, JSON.stringify(cfg));
-    } catch (e) {}
+    } catch (_) {}
   }
 
   function isPixelActive() {
     return cfg.mode === 'auto' || cfg.mode === 'tamagotchi';
   }
 
+  function isSekaiActive() {
+    return document.documentElement.classList.contains('sekai-active');
+  }
+
   /* ==========================================================================
-     PHẦN 2: NẠP FONT PIXEL TIẾNG VIỆT & CSS TOÀN APP (KHÓA TRONG html.px-mode)
+     PHẦN 2: NẠP FONT PIXEL TIẾNG VIỆT & CSS ĐỒ HỌA 16-BIT COZY FOOD TRUCK PUP
      ========================================================================== */
   function injectPixelFonts() {
     if (document.getElementById('px-google-fonts')) return;
     const link = document.createElement('link');
     link.id = 'px-google-fonts';
     link.rel = 'stylesheet';
-    link.href = 'https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=VT323&display=swap';
+    link.href = 'https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=VT323&display=swap';
     document.head.appendChild(link);
   }
+
+  /* Các SVG Pattern pixel sắc nét (khớp từng ô màu 4 ảnh Food Truck Pup!) */
+  const SVG_MEADOW_DAY =
+    "url(\"data:image/svg+xml;utf8," +
+    "<svg xmlns='http://www.w3.org/2000/svg' width='64' height='64' shape-rendering='crispEdges'>" +
+      "<rect width='64' height='64' fill='%23F3D86B'/>" +
+      "<rect x='12' y='12' width='4' height='4' fill='%23E7C552'/>" +
+      "<rect x='8' y='16' width='4' height='4' fill='%23E7C552'/>" +
+      "<rect x='16' y='16' width='4' height='4' fill='%23E7C552'/>" +
+      "<rect x='12' y='20' width='4' height='4' fill='%23E7C552'/>" +
+      "<rect x='44' y='40' width='4' height='4' fill='%23E7C552'/>" +
+      "<rect x='40' y='44' width='4' height='4' fill='%23E7C552'/>" +
+      "<rect x='48' y='44' width='4' height='4' fill='%23E7C552'/>" +
+      "<rect x='44' y='48' width='4' height='4' fill='%23E7C552'/>" +
+    "</svg>\")";
+
+  const SVG_MEADOW_NIGHT =
+    "url(\"data:image/svg+xml;utf8," +
+    "<svg xmlns='http://www.w3.org/2000/svg' width='64' height='64' shape-rendering='crispEdges'>" +
+      "<rect width='64' height='64' fill='%234A462B'/>" +
+      "<rect x='12' y='12' width='4' height='4' fill='%233E3B23'/>" +
+      "<rect x='8' y='16' width='4' height='4' fill='%233E3B23'/>" +
+      "<rect x='16' y='16' width='4' height='4' fill='%233E3B23'/>" +
+      "<rect x='12' y='20' width='4' height='4' fill='%233E3B23'/>" +
+      "<rect x='44' y='40' width='4' height='4' fill='%23595536'/>" +
+      "<rect x='40' y='44' width='4' height='4' fill='%23595536'/>" +
+      "<rect x='48' y='44' width='4' height='4' fill='%23595536'/>" +
+      "<rect x='44' y='48' width='4' height='4' fill='%23595536'/>" +
+    "</svg>\")";
+
+  const SVG_HONEY_DIAMOND =
+    "url(\"data:image/svg+xml;utf8," +
+    "<svg xmlns='http://www.w3.org/2000/svg' width='24' height='24' shape-rendering='crispEdges'>" +
+      "<rect width='24' height='24' fill='%23FFE47A'/>" +
+      "<polygon points='12,2 22,12 12,22 2,12' fill='%23FFD44F'/>" +
+    "</svg>\")";
+
+  const SVG_MINT_DIAMOND =
+    "url(\"data:image/svg+xml;utf8," +
+    "<svg xmlns='http://www.w3.org/2000/svg' width='20' height='20' shape-rendering='crispEdges'>" +
+      "<rect width='20' height='20' fill='%238CE6CB'/>" +
+      "<polygon points='10,1 19,10 10,19 1,10' fill='%2363D1B0'/>" +
+    "</svg>\")";
+
+  const SVG_TANGERINE_DOCK =
+    "url(\"data:image/svg+xml;utf8," +
+    "<svg xmlns='http://www.w3.org/2000/svg' width='16' height='16' shape-rendering='crispEdges'>" +
+      "<rect width='16' height='16' fill='%23FF9E44'/>" +
+      "<rect x='2' y='2' width='4' height='4' fill='%23FFB566'/>" +
+      "<rect x='10' y='10' width='4' height='4' fill='%23FFB566'/>" +
+      "<rect x='11' y='3' width='2' height='2' fill='%23FFE0AD'/>" +
+      "<rect x='3' y='11' width='2' height='2' fill='%23FFE0AD'/>" +
+    "</svg>\")";
+
+  const SVG_SKY_DIAMOND =
+    "url(\"data:image/svg+xml;utf8," +
+    "<svg xmlns='http://www.w3.org/2000/svg' width='20' height='20' shape-rendering='crispEdges'>" +
+      "<rect width='20' height='20' fill='%2386D3EC'/>" +
+      "<polygon points='10,1 19,10 10,19 1,10' fill='%236EC2E0'/>" +
+    "</svg>\")";
+
+  /* 3 Bối cảnh sân khấu 16-bit sau linh vật (ảnh 1: Tiệm Crepe, ảnh 2: Đêm Đèn Lồng, ảnh 3: Đảo Biển) */
+  const SVG_STAGE_CREPE_SHOP =
+    "url(\"data:image/svg+xml;utf8," +
+    "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64' shape-rendering='crispEdges'>" +
+      "<rect width='64' height='64' fill='%23F4E7C1'/>" +
+      "<rect x='6' y='4' width='52' height='26' fill='%23F3D86B'/>" +
+      "<rect x='6' y='4' width='52' height='2' fill='%233D2621'/>" +
+      "<rect x='6' y='28' width='52' height='2' fill='%233D2621'/>" +
+      "<rect x='6' y='4' width='2' height='26' fill='%233D2621'/>" +
+      "<rect x='56' y='4' width='2' height='26' fill='%233D2621'/>" +
+      "<rect x='8' y='18' width='6' height='10' fill='%2378B245'/>" +
+      "<rect x='14' y='22' width='4' height='6' fill='%2378B245'/>" +
+      "<rect x='50' y='16' width='6' height='12' fill='%2378B245'/>" +
+      "<rect x='46' y='22' width='4' height='6' fill='%2378B245'/>" +
+      "<rect x='14' y='9' width='4' height='4' fill='%23E85D75'/>" +
+      "<rect x='15' y='10' width='2' height='2' fill='%23FFF3A1'/>" +
+      "<rect x='22' y='13' width='4' height='4' fill='%23FFFFFF'/>" +
+      "<rect x='23' y='14' width='2' height='2' fill='%23FFD447'/>" +
+      "<rect x='44' y='9' width='4' height='4' fill='%23E85D75'/>" +
+      "<rect x='45' y='10' width='2' height='2' fill='%23FFF3A1'/>" +
+      "<rect x='0' y='32' width='64' height='12' fill='%23C88B52'/>" +
+      "<rect x='0' y='32' width='64' height='2' fill='%23E2A96E'/>" +
+      "<rect x='4' y='33' width='12' height='9' fill='%23EAEAEA'/>" +
+      "<rect x='6' y='34' width='8' height='7' fill='%233D2621'/>" +
+      "<rect x='8' y='35' width='4' height='4' fill='%23E84A5F'/>" +
+      "<rect x='48' y='33' width='12' height='9' fill='%23EAEAEA'/>" +
+      "<rect x='50' y='34' width='8' height='7' fill='%233D2621'/>" +
+      "<rect x='52' y='35' width='4' height='4' fill='%23E84A5F'/>" +
+      "<rect x='0' y='44' width='64' height='2' fill='%233D2621'/>" +
+      "<rect x='0' y='46' width='64' height='18' fill='%23D94B57'/>" +
+      "<rect x='0' y='48' width='64' height='2' fill='%23EC6D78'/>" +
+      "<rect x='0' y='52' width='64' height='2' fill='%23EC6D78'/>" +
+      "<rect x='0' y='56' width='64' height='2' fill='%23EC6D78'/>" +
+      "<rect x='0' y='60' width='64' height='2' fill='%23EC6D78'/>" +
+    "</svg>\")";
+
+  const SVG_STAGE_MEADOW =
+    "url(\"data:image/svg+xml;utf8," +
+    "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64' shape-rendering='crispEdges'>" +
+      "<rect width='64' height='64' fill='%23F3D86B'/>" +
+      "<rect x='0' y='0' width='16' height='14' fill='%2386C64E'/>" +
+      "<rect x='16' y='0' width='8' height='8' fill='%2386C64E'/>" +
+      "<rect x='0' y='14' width='14' height='2' fill='%23559430'/>" +
+      "<rect x='46' y='0' width='18' height='16' fill='%2386C64E'/>" +
+      "<rect x='46' y='16' width='18' height='2' fill='%23559430'/>" +
+      "<rect x='0' y='48' width='14' height='16' fill='%2386C64E'/>" +
+      "<rect x='50' y='50' width='14' height='14' fill='%2386C64E'/>" +
+      "<rect x='10' y='24' width='5' height='5' fill='%23E85D75'/>" +
+      "<rect x='12' y='26' width='1' height='1' fill='%23FFF3A1'/>" +
+      "<rect x='50' y='26' width='5' height='5' fill='%23FFFFFF'/>" +
+      "<rect x='52' y='28' width='1' height='1' fill='%23FFD447'/>" +
+      "<rect x='16' y='44' width='5' height='5' fill='%23FFFFFF'/>" +
+      "<rect x='18' y='46' width='1' height='1' fill='%23FFD447'/>" +
+      "<rect x='44' y='42' width='5' height='5' fill='%23E85D75'/>" +
+      "<rect x='46' y='44' width='1' height='1' fill='%23FFF3A1'/>" +
+      "<rect x='28' y='12' width='4' height='4' fill='%23E7C552'/>" +
+      "<rect x='34' y='52' width='4' height='4' fill='%23E7C552'/>" +
+    "</svg>\")";
+
+  const SVG_STAGE_ISLAND =
+    "url(\"data:image/svg+xml;utf8," +
+    "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64' shape-rendering='crispEdges'>" +
+      "<rect width='64' height='64' fill='%237BCBE6'/>" +
+      "<rect x='4' y='4' width='6' height='6' fill='%2367B9D6'/>" +
+      "<rect x='24' y='8' width='6' height='6' fill='%2367B9D6'/>" +
+      "<rect x='48' y='6' width='6' height='6' fill='%2367B9D6'/>" +
+      "<rect x='12' y='52' width='6' height='6' fill='%2367B9D6'/>" +
+      "<rect x='46' y='54' width='6' height='6' fill='%2367B9D6'/>" +
+      "<rect x='6' y='22' width='52' height='30' fill='%23F7DC79'/>" +
+      "<rect x='10' y='18' width='44' height='36' fill='%23F7DC79'/>" +
+      "<rect x='12' y='22' width='40' height='26' fill='%2386C64E'/>" +
+      "<rect x='16' y='20' width='32' height='4' fill='%23B2E26C'/>" +
+      "<rect x='10' y='48' width='44' height='2' fill='%23559430'/>" +
+      "<rect x='14' y='24' width='6' height='6' fill='%23559430'/>" +
+      "<rect x='46' y='26' width='6' height='6' fill='%23559430'/>" +
+      "<rect x='44' y='38' width='4' height='4' fill='%23E85D75'/>" +
+      "<rect x='45' y='39' width='2' height='2' fill='%23FFF3A1'/>" +
+    "</svg>\")";
+
+  const SVG_STAGE_NIGHT_LAMP =
+    "url(\"data:image/svg+xml;utf8," +
+    "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64' shape-rendering='crispEdges'>" +
+      "<rect width='64' height='64' fill='%23383526'/>" +
+      "<rect x='6' y='4' width='52' height='26' fill='%2323283B'/>" +
+      "<rect x='6' y='4' width='52' height='2' fill='%231C1614'/>" +
+      "<rect x='6' y='28' width='52' height='2' fill='%231C1614'/>" +
+      "<rect x='14' y='10' width='2' height='2' fill='%23FFF3A1'/>" +
+      "<rect x='44' y='8' width='2' height='2' fill='%23FFD447'/>" +
+      "<rect x='30' y='14' width='2' height='2' fill='%23FFFFFF'/>" +
+      "<rect x='0' y='32' width='64' height='12' fill='%23785134'/>" +
+      "<rect x='0' y='44' width='64' height='2' fill='%231C1614'/>" +
+      "<rect x='0' y='46' width='64' height='18' fill='%238A3340'/>" +
+      "<rect x='0' y='48' width='64' height='2' fill='%23A1404F'/>" +
+      "<rect x='0' y='54' width='64' height='2' fill='%23A1404F'/>" +
+      "<rect x='0' y='60' width='64' height='2' fill='%23A1404F'/>" +
+      "<rect x='46' y='34' width='14' height='12' fill='%23FFD447' opacity='0.28'/>" +
+      "<rect x='51' y='36' width='4' height='6' fill='%23FFF3A1'/>" +
+    "</svg>\")";
 
   function injectPixelStyles() {
     if (document.getElementById('px-engine-styles')) return;
     const style = document.createElement('style');
     style.id = 'px-engine-styles';
     style.textContent = `
-      /* === NÚT CHUYỂN CHẾ ĐỘ TRÊN TOP BAR (HIỆN Ở CẢ 3 CHẾ ĐỘ) === */
+      /* === 1. NÚT CHUYỂN CHẾ ĐỘ TRÊN TOP BAR (PHONG CÁCH HUY HIỆU COZY PIXEL) === */
       #pxModeBtn {
         display: inline-flex;
         align-items: center;
@@ -85,47 +256,37 @@
         height: 36px;
         padding: 0 11px;
         border-radius: 999px;
-        border: 2px solid var(--ink, #221A26);
+        border: 2px solid var(--ink, #3D2621);
         background: var(--surface-soft, #FFF2F8);
-        color: var(--ink, #221A26);
+        color: var(--ink, #3D2621);
         font-family: var(--font-hand, 'Mali', cursive);
         font-size: 12.5px;
         font-weight: 800;
         cursor: pointer;
-        box-shadow: 2px 2px 0px var(--shadow-color, #221A26);
+        box-shadow: 2px 2px 0px var(--shadow-color, #3D2621);
         white-space: nowrap;
         flex-shrink: 0;
-        transition: transform 0.12s ease, box-shadow 0.12s ease;
+        transition: transform 0.1s ease, box-shadow 0.1s ease;
       }
-      #pxModeBtn:hover {
-        transform: translateY(-1px);
-      }
-      #pxModeBtn:active {
-        transform: translate(1.5px, 1.5px);
-        box-shadow: none;
-      }
-      html.px-mode #pxModeBtn {
-        border-radius: 0 !important;
-        background: var(--accent-3, #FFF099) !important;
-        color: var(--badge-text, #221A26) !important;
+      #pxModeBtn:hover { transform: translateY(-1px); }
+      #pxModeBtn:active { transform: translate(1.5px, 1.5px); box-shadow: none; }
+
+      html.px-mode:not(.sekai-active) #pxModeBtn {
+        border-radius: 6px !important;
+        border: 2.5px solid #3D2621 !important;
+        background-image: ${SVG_MINT_DIAMOND} !important;
+        background-color: #67D5B5 !important;
+        color: #FFFFFF !important;
+        text-shadow: 1.5px 1.5px 0 #3D2621, -1px -1px 0 #3D2621, 1px -1px 0 #3D2621, -1px 1px 0 #3D2621 !important;
+        box-shadow: 0 0 0 2px #FFFFFF, 0 3px 0 2px #3D2621 !important;
         font-family: 'VT323', monospace !important;
-        font-size: 18px !important;
-        letter-spacing: 0.4px;
-        padding: 0 10px !important;
-      }
-      [data-theme="electric-tundra"] #pxModeBtn {
-        border-color: #00FFFF;
-        box-shadow: 2px 2px 0px rgba(0, 255, 255, 0.55);
-      }
-      [data-theme="ink-cream"] #pxModeBtn {
-        border-color: #E5C169;
-        box-shadow: 2px 2px 0px rgba(229, 193, 105, 0.55);
+        font-size: 19px !important;
+        letter-spacing: 0.5px;
+        padding: 0 11px !important;
       }
 
-      /* === LỚP HIỂN THỊ PIXEL TRÊN KHUNG LINH VẬT (#bunnyStage) === */
-      #bunnyStage {
-        position: relative;
-      }
+      /* === 2. LỚP HIỂN THỊ PIXEL TRÊN KHUNG LINH VẬT (#bunnyStage) === */
+      #bunnyStage { position: relative; }
       #pxMascotLayer {
         display: none;
         position: absolute;
@@ -136,96 +297,81 @@
         z-index: 4;
         overflow: hidden;
       }
-      html.px-mode #pxMascotLayer {
-        display: flex;
-      }
-      html.px-mode #bunnySvgHost {
-        opacity: 0 !important;
-      }
-      html.px-mode #bunnySvgHost.px-fallback-visible {
-        opacity: 1 !important;
-      }
+      html.px-mode:not(.sekai-active) #pxMascotLayer { display: flex; }
+      html.px-mode:not(.sekai-active) #bunnySvgHost { opacity: 0 !important; }
+      html.px-mode:not(.sekai-active) #bunnySvgHost.px-fallback-visible { opacity: 1 !important; }
 
-      /* Hướng 1: Canvas ép pixel sắc nét */
       #pxAutoCanvas {
         width: 96%;
         height: 96%;
         image-rendering: pixelated;
         image-rendering: crisp-edges;
-        animation: pxStepHop 0.9s steps(2, end) infinite;
+        animation: pxStepHop 0.85s steps(2, end) infinite;
       }
       @keyframes pxStepHop {
         0% { transform: translateY(0px); }
         100% { transform: translateY(-3px); }
       }
 
-      /* Hướng 2: Khung Tamagotchi LCD cầm tay */
-      html.px-tama #bunnyStage {
-        background:
-          linear-gradient(rgba(34, 26, 38, 0.055) 1px, transparent 1px),
-          linear-gradient(90deg, rgba(34, 26, 38, 0.055) 1px, transparent 1px),
-          linear-gradient(160deg, #E8F5E9 0%, #D9F2E6 100%) !important;
-        background-size: 6px 6px, 6px 6px, 100% 100% !important;
-        box-shadow: inset 0 0 0 3px var(--ink, #221A26), 3px 3px 0px var(--shadow-color, #221A26) !important;
+      /* 3 Bối cảnh sân khấu Cozy 16-Bit cho #bunnyStage */
+      html.px-mode:not(.sekai-active) #bunnyStage {
+        border-radius: 8px !important;
+        border: 3px solid #3D2621 !important;
+        background-image: ${SVG_STAGE_CREPE_SHOP} !important;
+        background-size: cover !important;
+        background-position: center !important;
+        image-rendering: pixelated !important;
+        box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.55), 0 0 0 2.5px #FFFFFF, 0 4px 0 2.5px #3D2621 !important;
       }
-      html.px-tama[data-theme="electric-tundra"] #bunnyStage,
-      html.px-tama [data-theme="electric-tundra"] #bunnyStage {
-        background:
-          linear-gradient(rgba(0, 255, 255, 0.1) 1px, transparent 1px),
-          linear-gradient(90deg, rgba(0, 255, 255, 0.1) 1px, transparent 1px),
-          linear-gradient(160deg, #091326 0%, #10243E 100%) !important;
-        background-size: 6px 6px, 6px 6px, 100% 100% !important;
+      html.px-mode:not(.sekai-active)[data-px-scene="meadow"] #bunnyStage {
+        background-image: ${SVG_STAGE_MEADOW} !important;
       }
-      html.px-tama[data-theme="ink-cream"] #bunnyStage,
-      html.px-tama [data-theme="ink-cream"] #bunnyStage {
-        background:
-          linear-gradient(rgba(229, 193, 105, 0.11) 1px, transparent 1px),
-          linear-gradient(90deg, rgba(229, 193, 105, 0.11) 1px, transparent 1px),
-          linear-gradient(160deg, #101B33 0%, #1B2C4D 100%) !important;
-        background-size: 6px 6px, 6px 6px, 100% 100% !important;
+      html.px-mode:not(.sekai-active)[data-px-scene="island"] #bunnyStage {
+        background-image: ${SVG_STAGE_ISLAND} !important;
       }
+      html.px-mode:not(.sekai-active)[data-theme="electric-tundra"] #bunnyStage,
+      html.px-mode:not(.sekai-active) [data-theme="electric-tundra"] #bunnyStage,
+      html.px-mode:not(.sekai-active)[data-theme="ink-cream"] #bunnyStage,
+      html.px-mode:not(.sekai-active) [data-theme="ink-cream"] #bunnyStage {
+        background-image: ${SVG_STAGE_NIGHT_LAMP} !important;
+        box-shadow: inset 0 0 0 2px rgba(255, 212, 71, 0.35), 0 0 0 2.5px #FFE47A, 0 4px 0 2.5px #1E130F !important;
+      }
+
       .px-tama-svg {
-        width: 92%;
-        height: 92%;
+        width: 94%;
+        height: 94%;
         shape-rendering: crispEdges;
         image-rendering: pixelated;
+        filter: drop-shadow(0 0 1px #FFFFFF);
       }
-      .px-tama-corner {
-        position: absolute;
-        width: 4px;
-        height: 4px;
-        background: var(--ink, #221A26);
-        opacity: 0.45;
-        z-index: 5;
-      }
-      .px-tama-corner.tl { top: 4px; left: 4px; }
-      .px-tama-corner.tr { top: 4px; right: 4px; }
-      .px-tama-corner.bl { bottom: 4px; left: 4px; }
-      .px-tama-corner.br { bottom: 4px; right: 4px; }
-
       .px-tama-mood-pop {
         position: absolute;
         top: 3px;
-        right: 5px;
+        right: 4px;
+        padding: 1px 6px;
+        border-radius: 4px;
+        background: #67D5B5;
+        border: 2px solid #3D2621;
+        box-shadow: 0 0 0 1.5px #FFFFFF;
         font-family: 'VT323', monospace;
         font-size: 16px;
+        font-weight: 700;
         line-height: 1;
-        color: #EC2B7A;
+        color: #E84A5F;
         text-shadow: 1px 1px 0 #FFFFFF;
         z-index: 6;
-        animation: pxMoodBlink 0.9s steps(2, end) infinite;
+        animation: pxMoodBlink 0.75s steps(2, end) infinite;
       }
       @keyframes pxMoodBlink {
         0% { transform: translateY(0); }
         100% { transform: translateY(-2px); }
       }
 
-      /* Bình hoa cạnh linh vật ở chế độ Pixel */
-      html.px-mode #ghMascotVase {
-        filter: drop-shadow(2px 2px 0px var(--ink, #221A26)) !important;
+      html.px-mode:not(.sekai-active) #ghMascotVase {
+        filter: drop-shadow(0 0 1.5px #FFFFFF) drop-shadow(0 2px 0 #3D2621) !important;
       }
-      html.px-mode #ghMascotVase canvas,
-      html.px-mode #ghMascotVase .px-flower-svg {
+      html.px-mode:not(.sekai-active) #ghMascotVase canvas,
+      html.px-mode:not(.sekai-active) #ghMascotVase .px-flower-svg {
         width: 100%;
         height: 100%;
         image-rendering: pixelated;
@@ -233,206 +379,310 @@
       }
 
       /* ==============================================================
-         TOÀN BỘ GIAO DIỆN 8-BIT PIXEL (CHỈ KÍCH HOẠT KHI CÓ html.px-mode)
+         3. BẢNG MÀU & ĐỒ HỌA 16-BIT COZY "FOOD TRUCK PUP" TOÀN APP
          ============================================================== */
-      html.px-mode {
+      html.px-mode:not(.sekai-active) {
         --font-hand: 'VT323', 'Chakra Petch', monospace;
         --font-body: 'Chakra Petch', 'VT323', monospace;
+        --px-ink: #3D2621;
+        --px-cream: #FFF7E0;
+        --px-panel: #FFE47A;
+        --px-mint: #67D5B5;
+        --px-grass: #86C64E;
+        --px-grass-hi: #B2E26C;
+        --px-grass-sh: #5E9A32;
+        --px-orange: #FF9E44;
+        --px-coral: #F25C54;
+        --ink: #3D2621 !important;
+        --ink-muted: #755342 !important;
+        --shadow-color: #3D2621 !important;
       }
-      html.px-mode.px-full-retro {
+      html.px-mode:not(.sekai-active).px-full-retro {
         --font-body: 'VT323', monospace;
       }
 
-      html.px-mode body {
+      /* Nền Đồng Cỏ Hoa Vàng Nắng ấm */
+      html.px-mode:not(.sekai-active) body {
         font-family: var(--font-body) !important;
-        background-image:
-          linear-gradient(rgba(34, 26, 38, 0.06) 1px, transparent 1px),
-          linear-gradient(90deg, rgba(34, 26, 38, 0.06) 1px, transparent 1px) !important;
-        background-size: 16px 16px !important;
+        background-color: #F3D86B !important;
+        background-image: ${SVG_MEADOW_DAY} !important;
+        background-size: 64px 64px !important;
         image-rendering: pixelated;
+        color: #3D2621 !important;
       }
-      html.px-mode[data-theme="electric-tundra"] body,
-      html.px-mode body[data-theme="electric-tundra"] {
-        background-image:
-          linear-gradient(rgba(0, 255, 255, 0.09) 1px, transparent 1px),
-          linear-gradient(90deg, rgba(0, 255, 255, 0.09) 1px, transparent 1px) !important;
+
+      /* Theme tối -> Đêm Đèn Lồng Đồng Cỏ + vá tương phản chữ sáng dễ đọc! */
+      html.px-mode:not(.sekai-active)[data-theme="electric-tundra"] body,
+      html.px-mode:not(.sekai-active) body[data-theme="electric-tundra"],
+      html.px-mode:not(.sekai-active)[data-theme="ink-cream"] body,
+      html.px-mode:not(.sekai-active) body[data-theme="ink-cream"] {
+        background-color: #4A462B !important;
+        background-image: ${SVG_MEADOW_NIGHT} !important;
+        background-size: 64px 64px !important;
+        color: #FFF6E5 !important;
+      }
+      html.px-mode:not(.sekai-active)[data-theme="electric-tundra"] .top-bar .brand-title,
+      html.px-mode:not(.sekai-active) [data-theme="electric-tundra"] .top-bar .brand-title,
+      html.px-mode:not(.sekai-active)[data-theme="ink-cream"] .top-bar .brand-title,
+      html.px-mode:not(.sekai-active) [data-theme="ink-cream"] .top-bar .brand-title {
+        color: #FFF3A1 !important;
+        text-shadow: 2px 2px 0 #241612 !important;
+      }
+
+      /* Khung thẻ chính: Kem bơ ấm + viền nâu + viền sticker trắng */
+      html.px-mode:not(.sekai-active) .sketch-card,
+      html.px-mode:not(.sekai-active) .mascot-card,
+      html.px-mode:not(.sekai-active) .calendar-card,
+      html.px-mode:not(.sekai-active) .task-card,
+      html.px-mode:not(.sekai-active) .control-strip,
+      html.px-mode:not(.sekai-active) #inkdayCountdownBox,
+      html.px-mode:not(.sekai-active) #inkdayUtilityTray,
+      html.px-mode:not(.sekai-active) .pz-modal,
+      html.px-mode:not(.sekai-active) .modal-sheet {
+        border-radius: 10px !important;
+        border: 3px solid #3D2621 !important;
+        background-color: #FFF7E0 !important;
+        background-image: none !important;
+        color: #3D2621 !important;
+        box-shadow:
+          inset 0 3px 0 #FFFFFF,
+          inset 0 -3px 0 #EEDBB3,
+          0 0 0 2.5px #FFFFFF,
+          0 5px 0 2.5px rgba(61, 38, 33, 0.88) !important;
+      }
+
+      /* Khung điều khiển & Thẻ Linh Vật: Nền Quả Trám Vàng Mật Ong */
+      html.px-mode:not(.sekai-active) .mascot-card,
+      html.px-mode:not(.sekai-active) .control-strip {
+        background-color: #FFE47A !important;
+        background-image: ${SVG_HONEY_DIAMOND} !important;
+        background-size: 24px 24px !important;
+        box-shadow:
+          inset 0 3px 0 #FFF6BF,
+          inset 0 -3px 0 #E2AE36,
+          0 0 0 2.5px #FFFFFF,
+          0 5px 0 2.5px rgba(61, 38, 33, 0.88) !important;
+      }
+
+      /* Tiêu đề modal/phố xu: Nền Biển Ngọc Ca-rô (ảnh 3) khi ở chế độ Pixel */
+      html.px-mode:not(.sekai-active) .pz-header,
+      html.px-mode:not(.sekai-active) .modal-header {
+        border-radius: 8px !important;
+        background-color: #86D3EC !important;
+        background-image: ${SVG_SKY_DIAMOND} !important;
+        background-size: 20px 20px !important;
+        border-bottom: 2.5px solid #3D2621 !important;
+      }
+
+      /* Bong bóng thoại Linh Vật -> Hộp thoại Bạc Hà Mint viền trắng (ảnh 3) */
+      html.px-mode:not(.sekai-active) .mascot-speech,
+      html.px-mode:not(.sekai-active) .speech-bubble {
+        border-radius: 8px !important;
+        border: 2.5px solid #3D2621 !important;
+        background: #67D5B5 !important;
+        color: #1B4236 !important;
+        font-weight: 700 !important;
+        box-shadow:
+          inset 0 3px 0 #A2F0D8,
+          inset 0 -3px 0 #46B594,
+          0 0 0 2px #FFFFFF !important;
+      }
+
+      /* Thanh Đáy Bottom Dock -> Thanh Cam Quýt Chấm Sao (ảnh 2, 3, 4) */
+      html.px-mode:not(.sekai-active) .bottom-dock {
+        border-radius: 14px !important;
+        border: 3px solid #3D2621 !important;
+        background-color: #FF9E44 !important;
+        background-image: ${SVG_TANGERINE_DOCK} !important;
         background-size: 16px 16px !important;
-      }
-      html.px-mode[data-theme="ink-cream"] body,
-      html.px-mode body[data-theme="ink-cream"] {
-        background-image:
-          linear-gradient(rgba(229, 193, 105, 0.09) 1px, transparent 1px),
-          linear-gradient(90deg, rgba(229, 193, 105, 0.09) 1px, transparent 1px) !important;
-        background-size: 16px 16px !important;
+        box-shadow:
+          inset 0 3px 0 #FFC98A,
+          inset 0 -3px 0 #D97724,
+          0 0 0 3px #FFFFFF,
+          0 5px 0 3px rgba(61, 38, 33, 0.9) !important;
       }
 
-      /* Ép vuông 8-bit toàn bộ khung, thẻ, nút, input, modal */
-      html.px-mode .sketch-card,
-      html.px-mode .sketch-btn,
-      html.px-mode .sketch-input,
-      html.px-mode .choice-chip,
-      html.px-mode .icon-pill,
-      html.px-mode .stat-pill,
-      html.px-mode .badge,
-      html.px-mode .mascot-speech,
-      html.px-mode .speech-bubble,
-      html.px-mode .calendar-card,
-      html.px-mode .cal-day,
-      html.px-mode .day-cell,
-      html.px-mode .task-item,
-      html.px-mode .task-card,
-      html.px-mode .task-check,
-      html.px-mode .bottom-dock,
-      html.px-mode .modal-sheet,
-      html.px-mode .shop-item,
-      html.px-mode .shop-tab-btn,
-      html.px-mode .shop-filter-chip,
-      html.px-mode .lx-boutique-banner,
-      html.px-mode .lx-preview-frame,
-      html.px-mode .lx-rarity-pill,
-      html.px-mode #inkdayUtilityTray,
-      html.px-mode .tidy-toggle-btn,
-      html.px-mode .tidy-adopted-btn,
-      html.px-mode #inkdayCountdownBox,
-      html.px-mode .cd-card,
-      html.px-mode .cd-mini-btn,
-      html.px-mode .cd-badge,
-      html.px-mode .pz-modal,
-      html.px-mode .pz-card,
-      html.px-mode .pz-btn,
-      html.px-mode .pz-tab,
-      html.px-mode .pz-close,
-      html.px-mode .pz-coin-pill,
-      html.px-mode .pz-bond-box,
-      html.px-mode .pz-pet-avatar,
-      html.px-mode .pz-fav-tag,
-      html.px-mode .pz-buff-pill,
-      html.px-mode .pz-tarot-table,
-      html.px-mode .pz-tarot-subtabs button,
-      html.px-mode .pz-tcard-face,
-      html.px-mode .pz-tcard-back,
-      html.px-mode .pz-album-slot,
-      html.px-mode .pz-pot-card,
-      html.px-mode .gh-jar,
-      html.px-mode .gh-jar-art,
-      html.px-mode .gh-count,
-      html.px-mode .gh-sheet,
-      html.px-mode .gh-stage,
-      html.px-mode #bunnyStage,
-      html.px-mode .id-dock-btn,
-      html.px-mode .id-chip,
-      html.px-mode .control-strip,
-      html.px-mode .mascot-card,
-      html.px-mode .brand-title,
-      html.px-mode #toast {
-        border-radius: 0 !important;
-      }
-
-      /* Giữ riêng các chấm chọn màu Theme vẫn vuông kiểu bảng màu 8-bit siêu gọn */
-      html.px-mode .theme-dot {
-        border-radius: 0 !important;
-        border-width: 2.5px !important;
-      }
-
-      /* Đổ bóng cứng chuẩn 8-bit RPG */
-      html.px-mode .sketch-card,
-      html.px-mode .mascot-card,
-      html.px-mode .calendar-card,
-      html.px-mode .control-strip,
-      html.px-mode #inkdayUtilityTray,
-      html.px-mode .pz-modal,
-      html.px-mode .modal-sheet {
-        border-width: 3px !important;
-        box-shadow: 4px 4px 0px var(--shadow-color, #221A26) !important;
-      }
-
-      html.px-mode .sketch-btn,
-      html.px-mode .pz-btn,
-      html.px-mode .tidy-adopted-btn {
-        border-width: 2.5px !important;
-        box-shadow: 3px 3px 0px var(--shadow-color, #221A26) !important;
+      /* Các nút chính -> Nút Cỏ Xanh nổi khối 16-bit */
+      html.px-mode:not(.sekai-active) .sketch-btn,
+      html.px-mode:not(.sekai-active) .pz-btn,
+      html.px-mode:not(.sekai-active) .tidy-adopted-btn,
+      html.px-mode:not(.sekai-active) .tidy-toggle-btn,
+      html.px-mode:not(.sekai-active) .cd-mini-btn {
+        border-radius: 8px !important;
+        border: 2.5px solid #3D2621 !important;
+        background: #86C64E !important;
+        color: #FFFFFF !important;
+        text-shadow: 1.5px 1.5px 0 #3D2621, -1px -1px 0 #3D2621, 1px -1px 0 #3D2621, -1px 1px 0 #3D2621 !important;
+        box-shadow:
+          inset 0 3px 0 #B5E673,
+          inset 0 -3px 0 #5E9A32,
+          0 0 0 2px #FFFFFF,
+          0 3px 0 2px #3D2621 !important;
+        font-family: 'VT323', 'Chakra Petch', monospace !important;
+        font-size: 17.5px !important;
+        letter-spacing: 0.4px !important;
         transition: transform 0.06s steps(2, end), box-shadow 0.06s steps(2, end) !important;
       }
-      html.px-mode .sketch-btn:active,
-      html.px-mode .pz-btn:active,
-      html.px-mode .tidy-adopted-btn:active {
-        transform: translate(3px, 3px) !important;
-        box-shadow: none !important;
+
+      /* Nút Primary (Thêm Lịch / Xác nhận) -> Đỏ Dâu nổi bật */
+      html.px-mode:not(.sekai-active) .sketch-btn.primary,
+      html.px-mode:not(.sekai-active) .pz-btn.primary {
+        background: #F25C54 !important;
+        box-shadow:
+          inset 0 3px 0 #FF948C,
+          inset 0 -3px 0 #C43730,
+          0 0 0 2px #FFFFFF,
+          0 3px 0 2px #3D2621 !important;
       }
 
-      /* Căn cỡ chữ VT323 cho rõ nét & đầy đủ dấu tiếng Việt */
-      html.px-mode h1,
-      html.px-mode h2,
-      html.px-mode h3,
-      html.px-mode .brand-title,
-      html.px-mode .modal-title,
-      html.px-mode .pz-title,
-      html.px-mode .cal-month-title,
-      html.px-mode .section-title {
+      html.px-mode:not(.sekai-active) .sketch-btn:active,
+      html.px-mode:not(.sekai-active) .pz-btn:active,
+      html.px-mode:not(.sekai-active) .tidy-adopted-btn:active {
+        transform: translateY(3px) !important;
+        box-shadow:
+          inset 0 2px 0 rgba(0, 0, 0, 0.12),
+          0 0 0 2px #FFFFFF !important;
+      }
+
+      /* Huy hiệu Xu & Level trên Top Bar */
+      html.px-mode:not(.sekai-active) .stat-pill,
+      html.px-mode:not(.sekai-active) .pz-coin-pill,
+      html.px-mode:not(.sekai-active) .badge,
+      html.px-mode:not(.sekai-active) .cd-badge {
+        border-radius: 10px !important;
+        border: 2.5px solid #3D2621 !important;
+        background-image: ${SVG_HONEY_DIAMOND} !important;
+        background-size: 20px 20px !important;
+        color: #3D2621 !important;
+        font-family: 'VT323', monospace !important;
+        font-size: 19px !important;
+        font-weight: 700 !important;
+        box-shadow: 0 0 0 2px #FFFFFF, 0 3px 0 2px #3D2621 !important;
+      }
+      html.px-mode:not(.sekai-active) .stat-pill:first-child {
+        background-image: ${SVG_MINT_DIAMOND} !important;
+      }
+
+      /* Các ô ngày trên Lịch & thẻ công việc */
+      html.px-mode:not(.sekai-active) .cal-day,
+      html.px-mode:not(.sekai-active) .day-cell,
+      html.px-mode:not(.sekai-active) .cal-cell {
+        border-radius: 6px !important;
+        border: 2px solid #CBB282 !important;
+        background: #FFFDF5 !important;
+        color: #3D2621 !important;
+        box-shadow: inset 0 -2px 0 #EFE0BD !important;
+      }
+      html.px-mode:not(.sekai-active) .cal-day.today,
+      html.px-mode:not(.sekai-active) .day-cell.today,
+      html.px-mode:not(.sekai-active) .cal-cell.today {
+        border: 2.5px solid #3D2621 !important;
+        background: #86C64E !important;
+        color: #FFFFFF !important;
+        box-shadow: inset 0 2px 0 #B5E673, inset 0 -2px 0 #5E9A32 !important;
+      }
+      html.px-mode:not(.sekai-active) .cal-day.selected,
+      html.px-mode:not(.sekai-active) .day-cell.selected,
+      html.px-mode:not(.sekai-active) .cal-cell.selected {
+        border: 2.5px solid #3D2621 !important;
+        background: #FFE47A !important;
+        color: #3D2621 !important;
+        box-shadow: inset 0 2px 0 #FFF6BF, 0 0 0 2px #FF9E44 !important;
+      }
+
+      html.px-mode:not(.sekai-active) .task-item,
+      html.px-mode:not(.sekai-active) .shop-item,
+      html.px-mode:not(.sekai-active) .pz-card,
+      html.px-mode:not(.sekai-active) .cd-card,
+      html.px-mode:not(.sekai-active) .sketch-input {
+        border-radius: 8px !important;
+        border: 2.2px solid #3D2621 !important;
+        background: #FFFDF6 !important;
+        color: #3D2621 !important;
+        box-shadow: inset 0 -2px 0 #EEDDB8, 0 2px 0 rgba(61, 38, 33, 0.22) !important;
+      }
+
+      html.px-mode:not(.sekai-active) .task-check {
+        border-radius: 5px !important;
+        border: 2.5px solid #3D2621 !important;
+      }
+
+      /* Thanh XP / Năng Lượng kiểu thanh đỏ-cam bóng 16-bit */
+      html.px-mode:not(.sekai-active) .xp-track,
+      html.px-mode:not(.sekai-active) .pz-bar-track,
+      html.px-mode:not(.sekai-active) .energy-track {
+        border-radius: 5px !important;
+        border: 2.5px solid #3D2621 !important;
+        background: #5B3D32 !important;
+        box-shadow: 0 0 0 1.5px #FFFFFF !important;
+      }
+      html.px-mode:not(.sekai-active) .xp-bar-fill,
+      html.px-mode:not(.sekai-active) .pz-bar-fill,
+      html.px-mode:not(.sekai-active) .energy-fill {
+        background: #F25C54 !important;
+        background-image: linear-gradient(180deg, #FF9990 0%, #FF9990 32%, #F25C54 32%, #F25C54 78%, #C73A32 78%) !important;
+      }
+
+      html.px-mode:not(.sekai-active) .theme-dot {
+        border-radius: 5px !important;
+        border: 2px solid #3D2621 !important;
+        box-shadow: 0 0 0 1.5px #FFFFFF !important;
+      }
+
+      /* Tiêu đề & chữ Pixel ấm áp đầy đủ dấu tiếng Việt */
+      html.px-mode:not(.sekai-active) h1,
+      html.px-mode:not(.sekai-active) h2,
+      html.px-mode:not(.sekai-active) h3,
+      html.px-mode:not(.sekai-active) .brand-title,
+      html.px-mode:not(.sekai-active) .modal-title,
+      html.px-mode:not(.sekai-active) .pz-title,
+      html.px-mode:not(.sekai-active) .cal-month-title,
+      html.px-mode:not(.sekai-active) .section-title {
         font-family: 'VT323', monospace !important;
         letter-spacing: 0.6px !important;
         font-size: 1.38em;
         line-height: 1.15;
+        color: #3D2621 !important;
       }
 
-      html.px-mode .sketch-btn,
-      html.px-mode .pz-btn,
-      html.px-mode .pz-tab,
-      html.px-mode .tidy-adopted-btn,
-      html.px-mode .tidy-toggle-btn,
-      html.px-mode .cd-mini-btn,
-      html.px-mode .cd-badge,
-      html.px-mode .stat-pill {
+      html.px-mode:not(.sekai-active) .pz-tab,
+      html.px-mode:not(.sekai-active) .shop-tab-btn {
+        border-radius: 7px !important;
+        border: 2px solid #3D2621 !important;
+        background: #FFF3C4 !important;
+        color: #3D2621 !important;
         font-family: 'VT323', 'Chakra Petch', monospace !important;
-        font-size: 16.5px !important;
-        letter-spacing: 0.3px;
+        font-size: 16px !important;
       }
-      html.px-mode .pz-tab {
-        font-size: 15px !important;
+      html.px-mode:not(.sekai-active) .pz-tab.active,
+      html.px-mode:not(.sekai-active) .shop-tab-btn.active {
+        background: #86C64E !important;
+        color: #FFFFFF !important;
+        text-shadow: 1px 1px 0 #3D2621 !important;
       }
 
-      html.px-mode.px-full-retro body,
-      html.px-mode.px-full-retro p,
-      html.px-mode.px-full-retro span,
-      html.px-mode.px-full-retro div,
-      html.px-mode.px-full-retro input,
-      html.px-mode.px-full-retro textarea {
+      html.px-mode:not(.sekai-active).px-full-retro body,
+      html.px-mode:not(.sekai-active).px-full-retro p,
+      html.px-mode:not(.sekai-active).px-full-retro span,
+      html.px-mode:not(.sekai-active).px-full-retro div,
+      html.px-mode:not(.sekai-active).px-full-retro input,
+      html.px-mode:not(.sekai-active).px-full-retro textarea {
         font-family: 'VT323', monospace !important;
         letter-spacing: 0.35px;
       }
-      html.px-mode.px-full-retro .task-title,
-      html.px-mode.px-full-retro .speech-bubble,
-      html.px-mode.px-full-retro .mascot-speech {
+      html.px-mode:not(.sekai-active).px-full-retro .task-title,
+      html.px-mode:not(.sekai-active).px-full-retro .speech-bubble,
+      html.px-mode:not(.sekai-active).px-full-retro .mascot-speech {
         font-size: 18px !important;
         line-height: 1.25 !important;
       }
 
-      /* Thanh XP / Thân mật chia ô RPG 8-bit */
-      html.px-mode .xp-bar-fill,
-      html.px-mode .pz-bar-fill,
-      html.px-mode .energy-fill {
-        background-image: repeating-linear-gradient(
-          90deg,
-          transparent 0px,
-          transparent 8px,
-          rgba(34, 26, 38, 0.28) 8px,
-          rgba(34, 26, 38, 0.28) 10px
-        ) !important;
-      }
-      html.px-mode .xp-track,
-      html.px-mode .pz-bar-track,
-      html.px-mode .energy-track {
-        border-radius: 0 !important;
-        border-width: 2px !important;
-      }
-
-      /* Vòng quay trong Phố Xu vẫn giữ hình tròn cho quay đúng góc nhưng viền sắc nét */
-      html.px-mode .pz-wheel-rotator,
-      html.px-mode .pz-wheel-center {
+      html.px-mode:not(.sekai-active) .pz-wheel-rotator,
+      html.px-mode:not(.sekai-active) .pz-wheel-center {
         border-radius: 50% !important;
       }
 
-      /* Hiệu ứng màn hình CRT cổ điển (chỉ bật khi cfg.crt === true) */
+      /* Hiệu ứng màn hình CRT cổ điển */
       #px-overlay-crt {
         position: fixed;
         inset: 0;
@@ -441,37 +691,55 @@
         display: none;
         background: repeating-linear-gradient(
           0deg,
-          rgba(0, 0, 0, 0.048) 0px,
-          rgba(0, 0, 0, 0.048) 1px,
+          rgba(61, 38, 33, 0.045) 0px,
+          rgba(61, 38, 33, 0.045) 1px,
           transparent 1px,
           transparent 3px
         );
       }
-      html.px-mode.px-crt-on #px-overlay-crt {
-        display: block;
-      }
+      html.px-mode:not(.sekai-active).px-crt-on #px-overlay-crt { display: block; }
 
-      /* Bụi ô vuông 8-bit khi chạm/click */
+      /* Bụi ô vuông 16-bit & nhãn phản ứng GOOD!/AWES! khi chạm */
       .px-spark-bit {
         position: fixed;
-        width: 6px;
-        height: 6px;
+        width: 7px;
+        height: 7px;
         pointer-events: none;
         z-index: 99995;
-        box-shadow: 1px 1px 0 #221A26;
+        border: 1.5px solid #3D2621;
+        box-shadow: 0 0 0 1px #FFFFFF;
         animation: pxSparkFly 0.48s steps(5, end) forwards;
       }
       @keyframes pxSparkFly {
         0%   { opacity: 1; transform: translate(0, 0) scale(1); }
         100% { opacity: 0; transform: translate(var(--dx), var(--dy)) scale(0.5); }
       }
+      .px-pop-tag {
+        position: fixed;
+        pointer-events: none;
+        z-index: 99996;
+        padding: 1px 7px;
+        border-radius: 5px;
+        background: #67D5B5;
+        border: 2px solid #3D2621;
+        box-shadow: 0 0 0 1.5px #FFFFFF;
+        font-family: 'VT323', monospace;
+        font-size: 18px;
+        font-weight: 700;
+        color: #E84A5F;
+        text-shadow: 1px 1px 0 #FFFFFF;
+        animation: pxTagRise 0.85s steps(6, end) forwards;
+      }
+      @keyframes pxTagRise {
+        0%   { opacity: 1; transform: translate(-50%, 0); }
+        100% { opacity: 0; transform: translate(-50%, -34px); }
+      }
 
-      /* === MODAL BẢNG ĐIỀU KHIỂN PIXEL STUDIO (#pxStudioModal) === */
+      /* === 4. MODAL BẢNG ĐIỀU KHIỂN PIXEL STUDIO (#pxStudioModal) === */
       #pxStudioModal {
         position: fixed;
         inset: 0;
-        background: rgba(18, 14, 28, 0.62);
-        backdrop-filter: blur(3px);
+        background: rgba(34, 24, 18, 0.62);
         z-index: 10050;
         display: none;
         align-items: center;
@@ -479,54 +747,61 @@
         padding: 14px;
         color-scheme: light;
       }
-      #pxStudioModal.open {
-        display: flex;
-      }
+      #pxStudioModal.open { display: flex; }
       .px-studio-box {
         width: 100%;
         max-width: 470px;
         max-height: 90vh;
+        max-height: 90dvh;
         overflow-y: auto;
-        background: #FFFDF7;
-        color: #221A26;
-        border: 3px solid #221A26;
-        border-radius: 18px;
-        box-shadow: 6px 6px 0 #221A26;
-        padding: 16px;
+        -webkit-overflow-scrolling: touch;
+        background-color: #FFE47A;
+        background-image: ${SVG_HONEY_DIAMOND};
+        background-size: 24px 24px;
+        color: #3D2621;
+        border: 3px solid #3D2621;
+        border-radius: 14px;
+        box-shadow: 0 0 0 3px #FFFFFF, 0 6px 0 3px #3D2621;
+        padding: 15px;
         font-family: 'Chakra Petch', 'Quicksand', sans-serif;
-      }
-      html.px-mode .px-studio-box {
-        border-radius: 0 !important;
       }
       .px-studio-head {
         display: flex;
         align-items: center;
         justify-content: space-between;
-        padding-bottom: 10px;
-        margin-bottom: 12px;
-        border-bottom: 2px dashed #221A26;
+        padding: 8px 12px;
+        margin: -4px -4px 12px -4px;
+        border-radius: 10px;
+        border: 2.5px solid #3D2621;
+        background-color: #FF9E44;
+        background-image: ${SVG_TANGERINE_DOCK};
+        background-size: 16px 16px;
+        box-shadow: 0 0 0 2px #FFFFFF;
       }
       .px-studio-title {
         margin: 0;
         font-family: 'VT323', monospace !important;
-        font-size: 27px !important;
+        font-size: 26px !important;
         line-height: 1;
         letter-spacing: 0.6px;
+        color: #FFFFFF !important;
+        text-shadow: 2px 2px 0 #3D2621, -1px -1px 0 #3D2621;
       }
       .px-studio-close {
         width: 32px;
         height: 32px;
-        border: 2.2px solid #221A26;
-        background: #FFB5C2;
-        color: #221A26;
+        border-radius: 7px;
+        border: 2.5px solid #3D2621;
+        background: #F25C54;
+        color: #FFFFFF;
         font-weight: 900;
         cursor: pointer;
-        box-shadow: 2px 2px 0 #221A26;
+        box-shadow: inset 0 2px 0 #FF948C, 0 0 0 1.5px #FFFFFF;
       }
       .px-mode-grid {
         display: grid;
         grid-template-columns: 1fr;
-        gap: 9px;
+        gap: 10px;
         margin-bottom: 13px;
       }
       .px-mode-card {
@@ -534,35 +809,43 @@
         align-items: center;
         gap: 11px;
         padding: 10px 11px;
-        border: 2.4px solid #221A26;
-        background: #FFFFFF;
+        border-radius: 10px;
+        border: 2.5px solid #3D2621;
+        background: #FFF9E6;
+        color: #3D2621;
         cursor: pointer;
         text-align: left;
-        box-shadow: 3px 3px 0 #221A26;
-        transition: transform 0.1s ease, background 0.12s ease;
+        box-shadow: inset 0 -3px 0 #EEDDB8, 0 0 0 2px #FFFFFF, 0 3px 0 2px #3D2621;
+        transition: transform 0.08s ease;
       }
-      .px-mode-card:hover {
-        transform: translateY(-1px);
-      }
+      .px-mode-card:hover { transform: translateY(-1px); }
       .px-mode-card.active {
-        background: #FFF6CC;
-        border-color: #EC2B7A;
-        box-shadow: 3px 3px 0 #EC2B7A;
+        background: #86C64E;
+        color: #FFFFFF;
+        box-shadow: inset 0 3px 0 #B5E673, inset 0 -3px 0 #5E9A32, 0 0 0 2.5px #FFFFFF, 0 4px 0 2.5px #3D2621;
       }
+      .px-mode-card.active .px-mode-card-title {
+        color: #FFFFFF !important;
+        text-shadow: 1.5px 1.5px 0 #3D2621;
+      }
+      .px-mode-card.active .px-mode-card-desc { color: #FFFDE7; }
       .px-mode-thumb {
-        width: 54px;
-        height: 54px;
-        border: 2px solid #221A26;
-        background: #F4F9F4;
+        width: 58px;
+        height: 58px;
+        border-radius: 8px;
+        border: 2.5px solid #3D2621;
+        background: #FFFDF6;
+        box-shadow: 0 0 0 1.5px #FFFFFF;
         display: flex;
         align-items: center;
         justify-content: center;
         flex-shrink: 0;
         font-size: 26px;
+        overflow: hidden;
       }
       .px-mode-card-title {
         font-family: 'VT323', monospace !important;
-        font-size: 20px !important;
+        font-size: 21px !important;
         font-weight: 700;
         line-height: 1.1;
         display: flex;
@@ -572,7 +855,7 @@
       }
       .px-mode-card-desc {
         font-size: 12px;
-        color: #554B60;
+        color: #6B4C3E;
         line-height: 1.35;
         margin-top: 3px;
       }
@@ -580,14 +863,18 @@
         font-family: 'Chakra Petch', sans-serif !important;
         font-size: 10px !important;
         font-weight: 700;
-        padding: 1px 6px;
-        border: 1.5px solid #221A26;
-        background: #D8F3DC;
-        color: #166534;
+        padding: 1px 7px;
+        border-radius: 5px;
+        border: 1.8px solid #3D2621;
+        background: #FFE47A;
+        color: #3D2621;
+        text-shadow: none !important;
       }
       .px-opt-panel {
-        background: #F8F6F0;
-        border: 2px solid #221A26;
+        background: #FFF9E6;
+        border-radius: 10px;
+        border: 2.5px solid #3D2621;
+        box-shadow: 0 0 0 2px #FFFFFF;
         padding: 11px;
         margin-bottom: 10px;
       }
@@ -597,60 +884,62 @@
         justify-content: space-between;
         gap: 8px;
         padding: 6px 0;
-        border-bottom: 1.5px dashed rgba(34, 26, 38, 0.2);
+        border-bottom: 2px dashed rgba(61, 38, 33, 0.2);
         font-size: 13px;
-        font-weight: 600;
+        font-weight: 700;
       }
-      .px-opt-row:last-child {
-        border-bottom: none;
-        padding-bottom: 0;
-      }
+      .px-opt-row:last-child { border-bottom: none; padding-bottom: 0; }
       .px-switch {
-        min-width: 58px;
+        min-width: 60px;
         padding: 4px 10px;
-        border: 2px solid #221A26;
-        background: #E5E7EB;
-        color: #221A26;
+        border-radius: 7px;
+        border: 2.2px solid #3D2621;
+        background: #E6D7C3;
+        color: #3D2621;
         font-family: 'VT323', monospace !important;
-        font-size: 16px !important;
+        font-size: 17px !important;
         font-weight: 700;
         cursor: pointer;
-        box-shadow: 2px 2px 0 #221A26;
+        box-shadow: inset 0 -2px 0 #C9B6A1, 0 0 0 1.5px #FFFFFF;
       }
       .px-switch.on {
-        background: #86EFAC;
+        background: #86C64E;
+        color: #FFFFFF;
+        text-shadow: 1px 1px 0 #3D2621;
+        box-shadow: inset 0 2px 0 #B5E673, inset 0 -2px 0 #5E9A32, 0 0 0 1.5px #FFFFFF;
       }
-      .px-res-row {
-        display: flex;
-        gap: 6px;
-        margin-top: 6px;
-      }
+      .px-res-row { display: flex; gap: 6px; margin-top: 6px; }
       .px-res-btn {
         flex: 1;
         padding: 5px 6px;
-        border: 2px solid #221A26;
+        border-radius: 7px;
+        border: 2px solid #3D2621;
         background: #FFFFFF;
-        color: #221A26;
+        color: #3D2621;
         font-family: 'VT323', monospace !important;
-        font-size: 16px !important;
+        font-size: 15.5px !important;
         cursor: pointer;
-        box-shadow: 2px 2px 0 #221A26;
+        box-shadow: 0 2px 0 #3D2621;
       }
       .px-res-btn.active {
-        background: #EC2B7A;
+        background: #FF9E44;
         color: #FFFFFF;
+        text-shadow: 1px 1px 0 #3D2621;
       }
       .px-status-foot {
         font-size: 11.5px;
-        color: #5C5268;
+        font-weight: 700;
+        color: #1B4236;
         text-align: center;
-        background: #FFF0F6;
-        border: 1.8px dashed #221A26;
+        border-radius: 8px;
+        background: #67D5B5;
+        border: 2.2px solid #3D2621;
+        box-shadow: inset 0 2px 0 #A2F0D8, 0 0 0 2px #FFFFFF;
         padding: 7px 9px;
       }
 
       /* ==============================================================
-         FIX CHUẨN LỊCH TRÊN ĐIỆN THOẠI (KHỚP THẲNG CỘT THỨ & NGÀY Ở MỌI CHẾ ĐỘ)
+         5. FIX CHUẨN LỊCH TRÊN ĐIỆN THOẠI (KHỚP THẲNG CỘT THỨ & NGÀY Ở MỌI CHẾ ĐỘ)
          ============================================================== */
       .calendar-card {
         overflow-x: hidden !important;
@@ -692,9 +981,6 @@
         max-width: 100% !important;
         box-sizing: border-box !important;
       }
-      html.px-mode .px-cal-days-fixed > * {
-        border-radius: 0 !important;
-      }
 
       @media (max-width: 540px) {
         .calendar-card {
@@ -717,8 +1003,6 @@
           padding-bottom: 4px !important;
           gap: 1px !important;
         }
-
-        /* Gọn chữ tiêu đề Thanh Đếm Ngược không bị rớt chữ xấu */
         #inkdayCountdownBox .cd-head {
           flex-wrap: nowrap !important;
           gap: 6px !important;
@@ -740,36 +1024,30 @@
           padding: 3px 7px !important;
           font-size: 11px !important;
         }
-
-        /* Chỉnh cỡ chữ Pixel trên điện thoại cho gọn & không bị tràn nút */
-        html.px-mode .px-cal-weekdays-fixed > * {
+        html.px-mode:not(.sekai-active) .px-cal-weekdays-fixed > *,
+        html.px-mode:not(.sekai-active) .px-cal-days-fixed > * {
           font-size: 14px !important;
         }
-        html.px-mode .px-cal-days-fixed > * {
-          font-size: 14px !important;
-        }
-        html.px-mode .pz-tabs {
-          gap: 4px !important;
-        }
-        html.px-mode .pz-tab {
+        html.px-mode:not(.sekai-active) .pz-tabs { gap: 4px !important; }
+        html.px-mode:not(.sekai-active) .pz-tab {
           font-size: 12.5px !important;
           padding: 5px 2px !important;
           line-height: 1.08 !important;
           letter-spacing: 0 !important;
         }
-        html.px-mode .pz-btn {
+        html.px-mode:not(.sekai-active) .pz-btn {
           font-size: 14px !important;
           padding: 6px 7px !important;
         }
-        html.px-mode .bottom-dock .sketch-btn {
+        html.px-mode:not(.sekai-active) .bottom-dock .sketch-btn {
           font-size: 14.5px !important;
           padding: 7px 6px !important;
           white-space: nowrap !important;
         }
-        html.px-mode #inkdayUtilityTray.collapsed {
+        html.px-mode:not(.sekai-active) #inkdayUtilityTray.collapsed {
           bottom: calc(84px + env(safe-area-inset-bottom)) !important;
         }
-        html.px-mode #inkdayCountdownBox .cd-title {
+        html.px-mode:not(.sekai-active) #inkdayCountdownBox .cd-title {
           font-size: 15px !important;
         }
       }
@@ -778,7 +1056,7 @@
   }
 
   /* ==========================================================================
-     PHẦN 3: ÂM THANH CHIPTUNE 8-BIT (BỌC window.playSound AN TOÀN)
+     PHẦN 3: ÂM THANH CHIPTUNE 8-BIT ẤM (BỌC window.playSound AN TOÀN)
      ========================================================================== */
   let chipAudio = null;
 
@@ -791,12 +1069,12 @@
       if (chipAudio.state === 'suspended') chipAudio.resume();
       const now = chipAudio.currentTime;
 
-      const beep = (freq, start, dur, wave = 'square', vol = 0.06) => {
+      const beep = function (freq, start, dur, wave, vol) {
         const osc = chipAudio.createOscillator();
         const gain = chipAudio.createGain();
-        osc.type = wave;
+        osc.type = wave || 'triangle';
         osc.frequency.setValueAtTime(freq, now + start);
-        gain.gain.setValueAtTime(vol, now + start);
+        gain.gain.setValueAtTime(vol || 0.055, now + start);
         gain.gain.exponentialRampToValueAtTime(0.001, now + start + dur);
         osc.connect(gain);
         gain.connect(chipAudio.destination);
@@ -805,37 +1083,33 @@
       };
 
       if (type === 'boss') {
-        // Nhạc chiến thắng kiểu NES 8-bit
-        beep(523.25, 0.00, 0.08, 'square', 0.07);
-        beep(659.25, 0.08, 0.08, 'square', 0.07);
-        beep(783.99, 0.16, 0.08, 'square', 0.07);
-        beep(1046.5, 0.24, 0.14, 'square', 0.08);
-        beep(783.99, 0.39, 0.08, 'square', 0.07);
-        beep(1046.5, 0.48, 0.26, 'square', 0.08);
+        beep(523.25, 0.00, 0.08, 'triangle', 0.075);
+        beep(659.25, 0.08, 0.08, 'triangle', 0.075);
+        beep(783.99, 0.16, 0.08, 'triangle', 0.075);
+        beep(1046.5, 0.24, 0.14, 'square', 0.055);
+        beep(783.99, 0.39, 0.08, 'triangle', 0.07);
+        beep(1046.5, 0.48, 0.26, 'square', 0.055);
       } else if (type === 'check') {
-        // Tiếng ăn xu Mario (B5 -> E6)
-        beep(987.77, 0.00, 0.07, 'square', 0.065);
-        beep(1318.51, 0.07, 0.18, 'square', 0.065);
+        beep(987.77, 0.00, 0.07, 'triangle', 0.07);
+        beep(1318.51, 0.07, 0.18, 'triangle', 0.07);
       } else if (type === 'switch') {
-        // Tiếng chuyển chế độ Pixel Studio
-        beep(440, 0.00, 0.05, 'triangle', 0.08);
-        beep(660, 0.05, 0.05, 'square', 0.06);
-        beep(880, 0.10, 0.11, 'square', 0.06);
+        beep(523.25, 0.00, 0.05, 'triangle', 0.075);
+        beep(659.25, 0.05, 0.05, 'triangle', 0.07);
+        beep(987.77, 0.10, 0.12, 'triangle', 0.065);
       } else if (type === 'poke') {
-        beep(620, 0.00, 0.05, 'square', 0.055);
-        beep(930, 0.05, 0.08, 'square', 0.055);
+        beep(660, 0.00, 0.05, 'triangle', 0.065);
+        beep(990, 0.05, 0.08, 'triangle', 0.065);
       } else {
-        // Tiếng bấm nút 8-bit gọn gàng
-        beep(720, 0.00, 0.045, 'square', 0.045);
+        beep(760, 0.00, 0.045, 'triangle', 0.05);
       }
-    } catch (e) {}
+    } catch (_) {}
   }
 
   function install8BitSoundHook() {
     if (typeof window.playSound !== 'function' || window.playSound._pxWrapped) return;
     const origPlaySound = window.playSound;
     window.playSound = function (type) {
-      if (isPixelActive() && cfg.sfx8bit) {
+      if (isPixelActive() && cfg.sfx8bit && !isSekaiActive()) {
         play8BitSfx(type || 'tap');
         return;
       }
@@ -845,37 +1119,37 @@
   }
 
   /* ==========================================================================
-     PHẦN 4: HƯỚNG 1 — BỘ ÉP PIXEL TỰ ĐỘNG 100% TỦ ĐỒ (OFFSCREEN CANVAS)
-     - Lấy trực tiếp SVG hiện tại của Thỏ / Hải Cẩu / Thiên Nga (kèm 100% đồ mặc)
-     - Giải mã biến màu CSS var(--...) để không bị mất màu ở Theme tối / Tarot
-     - Nén xuống lưới pixel (36/48/60px) + khóa viền alpha cứng không bị nhòe
+     PHẦN 4: HƯỚNG 1 — BỘ ÉP PIXEL TỰ ĐỘNG 100% TỦ ĐỒ (CACHE + DIE-CUT STICKER)
      ========================================================================== */
   let globalRasterSeq = 0;
 
   function resolveCssVarsInString(svgStr) {
     const cs = getComputedStyle(document.documentElement);
-    return svgStr.replace(/var\(\s*(--[a-zA-Z0-9-_]+)(?:\s*,\s*([^)]+))?\s*\)/g, (_, varName, fallback) => {
+    return svgStr.replace(/var\(\s*(--[a-zA-Z0-9-_]+)(?:\s*,\s*([^)]+))?\s*\)/g, function (_, varName, fallback) {
       const val = (cs.getPropertyValue(varName) || '').trim();
-      return val || (fallback ? fallback.trim() : '#221A26');
+      return val || (fallback ? fallback.trim() : '#3D2621');
     });
   }
 
-  function rasterizeSvgToPixelCanvas(sourceSvg, targetCanvas, gridW, gridH, onFallback) {
+  function rasterizeSvgToPixelCanvas(sourceSvg, targetCanvas, gridW, gridH, withDieCut, onFallback) {
     if (!sourceSvg || !targetCanvas) return;
-    const myToken = ++globalRasterSeq;
-    targetCanvas._pxToken = myToken;
 
     try {
       const clone = sourceSvg.cloneNode(true);
       clone.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
-      if (!clone.getAttribute('viewBox')) {
-        clone.setAttribute('viewBox', '0 0 100 100');
-      }
+      if (!clone.getAttribute('viewBox')) clone.setAttribute('viewBox', '0 0 100 100');
       clone.setAttribute('width', String(gridW * 3));
       clone.setAttribute('height', String(gridH * 3));
 
       let serialized = new XMLSerializer().serializeToString(clone);
       serialized = resolveCssVarsInString(serialized);
+
+      const cacheKey = gridW + 'x' + gridH + ':' + (withDieCut ? '1' : '0') + ':' + serialized.length + ':' + serialized.slice(0, 180) + ':' + serialized.slice(-120);
+      if (targetCanvas._pxCacheKey === cacheKey) return;
+      targetCanvas._pxCacheKey = cacheKey;
+
+      const myToken = ++globalRasterSeq;
+      targetCanvas._pxToken = myToken;
 
       const dataUrl = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(serialized);
       const img = new Image();
@@ -883,48 +1157,77 @@
       img.onload = function () {
         if (myToken !== targetCanvas._pxToken) return;
         try {
+          const pad = withDieCut ? 1 : 0;
+          const outW = gridW + pad * 2;
+          const outH = gridH + pad * 2;
           const tiny = document.createElement('canvas');
-          tiny.width = gridW;
-          tiny.height = gridH;
+          tiny.width = outW;
+          tiny.height = outH;
           const tctx = tiny.getContext('2d', { willReadFrequently: true });
           tctx.imageSmoothingEnabled = false;
-          tctx.clearRect(0, 0, gridW, gridH);
-          tctx.drawImage(img, 0, 0, gridW, gridH);
+          tctx.clearRect(0, 0, outW, outH);
+          tctx.drawImage(img, pad, pad, gridW, gridH);
 
-          // Khóa ngưỡng Alpha để cạnh pixel sắc đứt nét, không bị mờ nhoè
-          const imgData = tctx.getImageData(0, 0, gridW, gridH);
+          const imgData = tctx.getImageData(0, 0, outW, outH);
           const d = imgData.data;
           for (let i = 0; i < d.length; i += 4) {
             if (d[i + 3] < 85) {
               d[i + 3] = 0;
             } else {
               d[i + 3] = 255;
+              if (d[i] < 48 && d[i + 1] < 42 && d[i + 2] < 52) {
+                d[i] = 61; d[i + 1] = 38; d[i + 2] = 33;
+              }
             }
           }
+
+          if (withDieCut) {
+            const alphaSnap = new Uint8Array(outW * outH);
+            for (let p = 0; p < outW * outH; p++) alphaSnap[p] = d[p * 4 + 3];
+            for (let y = 0; y < outH; y++) {
+              for (let x = 0; x < outW; x++) {
+                const idx = y * outW + x;
+                if (alphaSnap[idx] > 0) continue;
+                const touch =
+                  (x > 0 && alphaSnap[idx - 1] > 0) ||
+                  (x + 1 < outW && alphaSnap[idx + 1] > 0) ||
+                  (y > 0 && alphaSnap[idx - outW] > 0) ||
+                  (y + 1 < outH && alphaSnap[idx + outW] > 0);
+                if (touch) {
+                  const o = idx * 4;
+                  d[o] = 255; d[o + 1] = 255; d[o + 2] = 255; d[o + 3] = 255;
+                }
+              }
+            }
+          }
+
           tctx.putImageData(imgData, 0, 0);
 
-          targetCanvas.width = gridW;
-          targetCanvas.height = gridH;
+          targetCanvas.width = outW;
+          targetCanvas.height = outH;
           const ctx = targetCanvas.getContext('2d');
           ctx.imageSmoothingEnabled = false;
-          ctx.clearRect(0, 0, gridW, gridH);
+          ctx.clearRect(0, 0, outW, outH);
           ctx.drawImage(tiny, 0, 0);
-        } catch (err) {
+        } catch (_) {
+          targetCanvas._pxCacheKey = '';
           if (onFallback) onFallback();
         }
       };
 
       img.onerror = function () {
+        targetCanvas._pxCacheKey = '';
         if (onFallback) onFallback();
       };
-
       img.src = dataUrl;
-    } catch (e) {
+    } catch (_) {
+      targetCanvas._pxCacheKey = '';
       if (onFallback) onFallback();
     }
   }
 
   function renderAutoPixelMascot() {
+    if (isSekaiActive()) return;
     const host = document.getElementById('bunnySvgHost');
     const layer = ensureMascotLayer();
     if (!host || !layer) return;
@@ -935,406 +1238,559 @@
     host.classList.remove('px-fallback-visible');
     let canvas = layer.querySelector('#pxAutoCanvas');
     if (!canvas) {
-      layer.innerHTML = `<canvas id="pxAutoCanvas"></canvas>`;
+      layer.innerHTML = '<canvas id="pxAutoCanvas"></canvas>';
       canvas = layer.querySelector('#pxAutoCanvas');
     }
     const res = Number(cfg.autoRes) || 48;
 
-    rasterizeSvgToPixelCanvas(svg, canvas, res, res, () => {
+    rasterizeSvgToPixelCanvas(svg, canvas, res, res, true, function () {
       host.classList.add('px-fallback-visible');
     });
   }
 
   /* ==========================================================================
-     PHẦN 5: HƯỚNG 2 — KHO SPRITE PIXEL ART VẼ TAY (TAMAGOTCHI 20x20)
-     Chị có thể chỉnh từng dấu chấm (.) hoặc mã màu chữ cái ngay tại đây!
+     PHẦN 5: HƯỚNG 2 — KHO SPRITE 16-BIT COZY 24×24 (FOOD TRUCK PUP STYLE)
      ========================================================================== */
   const PALETTE = {
     ".": null,
-    "K": "#221A26",
+    "K": "#3D2621",
+    "k": "#6B4436",
+    "Z": "#B8845A",
     "W": "#FFFFFF",
-    "S": "#E8E0F0",
-    "P": "#FFB5D0",
-    "R": "#EC2B7A",
-    "B": "#EBF6FF",
-    "D": "#C4E0F9",
-    "C": "#38BDF8",
-    "O": "#FF9F43",
-    "G": "#FACC15",
-    "Y": "#FEF08A",
-    "N": "#13213D",
-    "M": "#4D7C0F",
-    "L": "#84CC16",
-    "F": "#15803D",
-    "V": "#A855F7",
-    "U": "#DDD6FE",
-    "T": "#8FBDB3",
-    "H": "#78350F",
-    "A": "#BAE6FD",
-    "E": "#E11D48"
+    "C": "#FFF6E5",
+    "S": "#E6D7C3",
+    "s": "#C9B6A1",
+    "P": "#FFC2D1",
+    "p": "#FF8FA8",
+    "R": "#E84A5F",
+    "r": "#B8293D",
+    "Y": "#FFF3A1",
+    "G": "#FFD447",
+    "g": "#E6A127",
+    "O": "#FF9E44",
+    "o": "#E07428",
+    "H": "#A85626",
+    "A": "#E6F7FF",
+    "B": "#B6E2FA",
+    "b": "#7BBCE6",
+    "d": "#4A8BBD",
+    "M": "#8CE6CB",
+    "m": "#52C7A4",
+    "T": "#2E8F75",
+    "L": "#B2E26C",
+    "l": "#86C64E",
+    "F": "#559430",
+    "U": "#E6D4FF",
+    "V": "#B084F5",
+    "v": "#6F47B8",
+    "N": "#243154"
 };
 
   const MASCOT_SPRITES = {
     "bunny": [
         [
-            "....................",
-            ".....KK......KK.....",
-            "....KWWK....KWWK....",
-            "....KWPWK..KWPWK....",
-            "....KWPWK..KWPWK....",
-            "....KWPWK..KWPWK....",
-            "....KWWKKKKKKWWK....",
-            "...KWWWWWWWWWWWWK...",
-            "..KWWWWWWWWWWWWWWK..",
-            "..KWWWWWWWWWWWWWWK..",
-            "..KWWWKWWWWWWKWWWK..",
-            "..KWPPWWWWWWWWPPWK..",
-            "..KWWWWWWKKWWWWWWK..",
-            "..KWWWWWWWWWWWWWWK..",
-            "...KWWWWWWWWWWWWK...",
-            "...KWWSSWWWWSSWWK...",
-            "....KWWWWWWWWWWK....",
-            "....KKWWKKKKWWKK....",
-            ".....KKKK..KKKK.....",
-            "...................."
+            "........................",
+            "......KK........KK......",
+            ".....KWWK......KWWK.....",
+            ".....KWPWK....KWPWK.....",
+            ".....KWPWK....KWPWK.....",
+            ".....KWPWK....KWPWK.....",
+            ".....KWPWK....KWPWK.....",
+            ".....KWWCKKKKKKCWWK.....",
+            "....KWWWWWWWWWWWWWWK....",
+            "...KWWWWWWWWWWWWWWWCK...",
+            "...KWWWWWWWWWWWWWWWCK...",
+            "...KWWWKWWWWWWWWKWWCK...",
+            "...KWWpWWWWWWWWWWpWCK...",
+            "...KWWWWWWWkkWWWWWSCK...",
+            "....KWWWWWWpWWWWWSSK....",
+            "....KKWWWWWWWWWWWWKK....",
+            "...KWWKWWCCCCCCWWKWWK...",
+            "...KWWKWWWWWWWWWWKWWK...",
+            "...KSSKWWWWWWWWWWKSSK...",
+            "....KKKCCWWWWWWCCKKK....",
+            ".....KKCCSKKKKSCCKK.....",
+            "......KKKK....KKKK......",
+            ".....ZZZZZZZZZZZZZZ.....",
+            "........................"
         ],
         [
-            "....KK........KK....",
-            "...KWWK......KWWK...",
-            "...KWPWK....KWPWK...",
-            "....KWPWK..KWPWK....",
-            "....KWPWK..KWPWK....",
-            "....KWWKKKKKKWWK....",
-            "...KWWWWWWWWWWWWK...",
-            "..KWWWWWWWWWWWWWWK..",
-            "..KWWWWWWWWWWWWWWK..",
-            "..KWWWKWWWWWWKWWWK..",
-            "..KWPPWWWWWWWWPPWK..",
-            "..KWWWWWWKKWWWWWWK..",
-            "..KWWWWWWWWWWWWWWK..",
-            "...KWWWWWWWWWWWWK...",
-            "...KWWSSWWWWSSWWK...",
-            "....KWWWWWWWWWWK....",
-            "....KKWWKKKKWWKK....",
-            ".....KKKK..KKKK.....",
-            "......Y........Y....",
-            "...................."
+            ".....KK..........KK.....",
+            "....KWWK........KWWK....",
+            "....KWPWK......KWPWK....",
+            ".....KWPWK....KWPWK.....",
+            ".....KWPWK....KWPWK.....",
+            ".....KWPWK....KWPWK.....",
+            ".....KWWCKKKKKKCWWK.....",
+            "....KWWWWWWWWWWWWWWK....",
+            "...KWWWWWWWWWWWWWWWCK...",
+            "...KWWWWWWWWWWWWWWWCK...",
+            "...KWWWKWWWWWWWWKWWCK...",
+            "...KWWpWWWWWWWWWWpWCK...",
+            "...KWWWWWWWkkWWWWWSCK...",
+            "....KWWWWWWpWWWWWSSK....",
+            "...KKKWWWWWWWWWWWWKKK...",
+            "..KWWWKWWCCCCCCWWKWWWK..",
+            "..KSSWKWWWWWWWWWWKWSSK..",
+            "...KK.KWWWWWWWWWWK.KK...",
+            "......KCCWWWWWWCCK......",
+            ".....KKCCSKKKKSCCKK.....",
+            "......KKKK....KKKK......",
+            "........................",
+            "......ZZZZZZZZZZZZ......",
+            "........................"
+        ]
+    ],
+    "shiba": [
+        [
+            "........................",
+            "........................",
+            "........................",
+            "......KK........KK......",
+            ".....KooK......KooK.....",
+            "....KOOoK......KoOOK....",
+            "....KOoOKKKKKKKKoOOK....",
+            "....KOOOOOOOOOOOOOoK....",
+            "...KOOOOOOOOOOOOOOOoK...",
+            "...KOOOOOOOOOOOOOOOoK...",
+            "...KOOOKOOOOOOOOKOOoK...",
+            "...KOCCWOOOKKOOOWCCoK...",
+            "...KCCWWWWWKKWWWWCCSK...",
+            "....KWWWWWWWRWWWWWCSK...",
+            "....KKWWWWWWWWWWWWKK....",
+            "...KooKWWCCCCCCWWKooK...",
+            "...KOOKWWWWWWWWWWKOOK...",
+            "...KOOKWWWWWWWWWWKOOK...",
+            "...KCCKWWWWWWWWWWKCCK...",
+            "....KKKCCWWWWWWCCKKK....",
+            ".....KKCCSKKKKSCCKK.....",
+            "......KKKK....KKKK......",
+            ".....ZZZZZZZZZZZZZZ.....",
+            "........................"
+        ],
+        [
+            "........................",
+            "........................",
+            ".....KK..........KK.....",
+            "....KooK........KooK....",
+            "...KOOoK........KoOOK...",
+            "....KOoOKKKKKKKKoOOK....",
+            "....KOOOOOOOOOOOOOoK....",
+            "...KOOOOOOOOOOOOOOOoK...",
+            "...KOOOOOOOOOOOOOOOoK...",
+            "...KOOOKOOOOOOOOKOOoK...",
+            "...KOCCWOOOKKOOOWCCoK...",
+            "...KCCWWWWWKKWWWWCCSK...",
+            "....KWWWWWWWRWWWWWCSK...",
+            "....KKWWWWWWWWWWWWKK....",
+            "..KoooKWWCCCCCCWWKoooK..",
+            "..KOOOKWWWWWWWWWWKOOOK..",
+            "..KCCOKWWWWWWWWWWKOCCK..",
+            "...KK.KWWWWWWWWWWK.KK...",
+            "......KCCWWWWWWCCK......",
+            ".....KKCCSKKKKSCCKK.....",
+            "......KKKK....KKKK......",
+            "........................",
+            "......ZZZZZZZZZZZZ......",
+            "........................"
         ]
     ],
     "seal": [
         [
-            "....................",
-            "....................",
-            "....................",
-            "......KKKKKKKK......",
-            "....KKBBBBBBBBKK....",
-            "...KBBBBBBBBBBBBK...",
-            "..KBBBBBBBBBBBBBBK..",
-            "..KBBBBBBBBBBBBBBK..",
-            "..KBBBKBBBBBBKBBBK..",
-            "..KBPBBBBKKBBBBPBK..",
-            "..KBBBBBKKKKBBBBBK..",
-            ".KDBBBBBBBBBBBBBBDK.",
-            ".KDBBWWWWWWWWWWBBDK.",
-            ".KKBBWWWWWWWWWWBBKK.",
-            "..KBBWWWWWWWWWWBBK..",
-            "..KDDWWWWWWWWWWDDK..",
-            "...KKDDDDDDDDDDKK...",
-            ".....KKKKKKKKKK.....",
-            "....................",
-            "...................."
+            "........................",
+            "........................",
+            "........................",
+            "........................",
+            "........................",
+            ".......KKKKKKKKKK.......",
+            ".....KKAAABBBBBBBKK.....",
+            "....KAABBBBBBBBBBBbK....",
+            "...KAAABBBBBBBBBBBbbK...",
+            "...KABBBBBBBBBBBBBbbK...",
+            "...KBBBKBBBBBBBBKbbbK...",
+            "...KBBpBBWWKKWWBBpbbK...",
+            "...KBBBBWWKWWKWWBBBBK...",
+            "..KKBBBBWWWWWWWWBBBBKK..",
+            ".KbbKBBWWWWWWWWWWBBKbbK.",
+            ".KbdKBBWWWWWWWWWWBBKdbK.",
+            "..KKKBBBWWWWWWWWBBBKKK..",
+            "...KBBBBCCWWWWCCBBBBK...",
+            "...KbbBBBCCCCCCBBBbbK...",
+            "....KbbbBBBBBBBBbbbK....",
+            ".....KKddbbbbbbddKK.....",
+            ".......KKKKKKKKKK.......",
+            ".....ZZZZZZZZZZZZZZ.....",
+            "........................"
         ],
         [
-            "....................",
-            "....................",
-            "......KKKKKKKK......",
-            "....KKBBBBBBBBKK....",
-            "...KBBBBBBBBBBBBK...",
-            "..KBBBBBBBBBBBBBBK..",
-            "..KBBBBBBBBBBBBBBK..",
-            "..KBBBKBBBBBBKBBBK..",
-            "..KBPBBBBKKBBBBPBK..",
-            ".KKBBBBBKKKKBBBBBKK.",
-            "KDBBBBBBBBBBBBBBBBDK",
-            "KDBBBWWWWWWWWWWBBBDK",
-            ".KKBBWWWWWWWWWWBBKK.",
-            "..KBBWWWWWWWWWWBBK..",
-            "..KDDWWWWWWWWWWDDK..",
-            "...KKDDDDDDDDDDKK...",
-            ".....KKKKKKKKKK.....",
-            "................C...",
-            "...............CCC..",
-            "...................."
+            "........................",
+            "........................",
+            "........................",
+            "........................",
+            ".......KKKKKKKKKK.......",
+            ".....KKAAABBBBBBBKK.....",
+            "....KAABBBBBBBBBBBbK....",
+            "...KAAABBBBBBBBBBBbbK...",
+            "...KABBBBBBBBBBBBBbbK...",
+            "...KBBBKBBBBBBBBKbbbK...",
+            "...KBBpBBWWKKWWBBpbbK...",
+            "..KKBBBBWWKWWKWWBBBBKK..",
+            ".KbbKBBBWWWWWWWWBBBKbbK.",
+            ".KbdKBBWWWWWWWWWWBBKdbK.",
+            "..KKKBBWWWWWWWWWWBBKKK..",
+            "...KBBBBWWWWWWWWBBBBK...",
+            "...KBBBBCCWWWWCCBBBBK...",
+            "....KbbBBCCCCCCBBbbK....",
+            ".....KKddbbbbbbddKK.....",
+            ".......KKKKKKKKKK.......",
+            "...................A....",
+            "..................ABA...",
+            "......ZZZZZZZZZZZZ......",
+            "........................"
         ]
     ],
     "swan": [
         [
-            "....................",
-            "....................",
-            "......KKKKK.........",
-            ".....KWWWWWK........",
-            "....KWWKWWWWK.......",
-            "...KOOWPWWWWK.......",
-            "...KKK..KWWWK.......",
-            "........KWWWK....K..",
-            ".......KWWWWK...KWK.",
-            ".......KWWWWKKKKWWK.",
-            "......KWWWWWWWWWWWK.",
-            ".....KWWWWSSWWWWWWK.",
-            "....KWWWWWWWWSSWWWK.",
-            "....KWWWWWWWWWWWWK..",
-            ".....KWWSSSSWWWWK...",
-            "......KKKKKKKKKK....",
-            "...CCCC..CCCC..CCC..",
-            "..CC..CCCC..CCCC....",
-            "....................",
-            "...................."
+            "........................",
+            "........................",
+            "........KKKKKK..........",
+            ".......KWWWWWWK.........",
+            "......KWWWKWWWWK........",
+            ".....KOOWpWWWWCK........",
+            ".....KooK.KWWWCK........",
+            "......KK..KWWWCK.....K..",
+            "..........KWWWCK....KWK.",
+            ".........KWWWWCK...KWWWK",
+            ".........KWWWWCKKKKWWWWK",
+            "........KWWWWWWWWWWWWCCK",
+            ".......KWWWWWCWWWWWWWCCK",
+            "......KWWWWWWSSWWWWWSSCK",
+            "......KWWWWWWWWWWSSWWSSK",
+            ".......KWWWWWWSSSSWWSSK.",
+            "........KCCCCCCCCCCCCK..",
+            ".........KKKKKKKKKKKK...",
+            "....MMM..MMMMMM..MMM....",
+            "..MM..MMMM....MMMM..MM..",
+            ".....bb..bbbbbb..bb.....",
+            "........................",
+            "........................",
+            "........................"
         ],
         [
-            "....................",
-            "......KKKKK.........",
-            ".....KWWWWWK........",
-            "....KWWKWWWWK.......",
-            "...KOOWPWWWWK....Y..",
-            "...KKK..KWWWK...K...",
-            "........KWWWK..KWK..",
-            ".......KWWWWK.KWWWK.",
-            ".......KWWWWKKWWWWK.",
-            "......KWWWWWWWWWWWK.",
-            ".....KWWWWSSWWWWWWK.",
-            "....KWWWWWWWWSSWWWK.",
-            "....KWWWWWWWWWWWWK..",
-            ".....KWWSSSSWWWWK...",
-            "......KKKKKKKKKK....",
-            "....................",
-            "..CCCC..CCCC..CCCC..",
-            "....CCCC..CCCC......",
-            "....................",
-            "...................."
+            "........................",
+            "........KKKKKK..........",
+            ".......KWWWWWWK.........",
+            "......KWWWKWWWWK........",
+            ".....KOOWpWWWWCK....Y...",
+            ".....KooK.KWWWCK...K....",
+            "......KK..KWWWCK..KWK...",
+            "..........KWWWCK.KWWWK..",
+            ".........KWWWWCKKWWWWWK.",
+            ".........KWWWWWWWWWWWWCK",
+            "........KWWWWWCWWWWWWWCK",
+            ".......KWWWWWWSSWWWWWSCK",
+            "......KWWWWWWWWWWSSWWSSK",
+            ".......KWWWWWWSSSSWWSSK.",
+            "........KCCCCCCCCCCCCK..",
+            ".........KKKKKKKKKKKK...",
+            "........................",
+            "...MMMM..MMMMMM..MMMM...",
+            ".MM....MMMM..MMMM....MM.",
+            "....bbbb....bbbb........",
+            "........................",
+            "........................",
+            "........................",
+            "........................"
         ]
     ]
 };
 
   const ACCESSORY_SPRITES = {
+    "chef": [
+        ".........KKKKKK.........",
+        ".......KKWWWWWWKK.......",
+        "......KWWWWWWWWWWK......",
+        "......KWWCWWWWCWWK......",
+        ".......KCCCCCCCCK.......",
+        ".......KSSSSSSSSK.......",
+        "........KKKKKKKK........",
+        "........................",
+        "........................",
+        "........................",
+        "........................",
+        "........................",
+        "........................",
+        "........................",
+        ".......KRRKKKKRRK.......",
+        "......KRRpRRRRpRRK......",
+        ".......KKKKKKKKKK.......",
+        "........................",
+        "........................",
+        "........................",
+        "........................",
+        "........................",
+        "........................",
+        "........................"
+    ],
     "crown": [
-        "........G..G........",
-        ".......KGYGGK.......",
-        "......KGGEGGGK......",
-        "......KGGGGGGK......",
-        ".......KKKKKK.......",
-        "....................",
-        "....................",
-        "....................",
-        "....................",
-        "....................",
-        "....................",
-        "....................",
-        "....................",
-        "....................",
-        "....................",
-        "....KRRKKKKKKRRK....",
-        "...KRRRRRRRRRRRRK...",
-        "....KKKKKKKKKKKK....",
-        "....................",
-        "...................."
+        ".........K....K.........",
+        "........KGYGGYGK........",
+        ".......KGYRGGYRGK.......",
+        ".......KGGgGGgGGK.......",
+        "........KKKKKKKK........",
+        "........................",
+        "........................",
+        "........................",
+        "........................",
+        "........................",
+        "........................",
+        "........................",
+        "........................",
+        "........................",
+        "......KRRKKKKKKRRK......",
+        ".....KRRrRRRRRRrRRK.....",
+        "......KKKKKKKKKKKK......",
+        "........................",
+        "........................",
+        "........................",
+        "........................",
+        "........................",
+        "........................",
+        "........................"
     ],
     "tarot": [
-        "........GGG.........",
-        ".......GG..Y........",
-        ".......GG...........",
-        "........GGG.........",
-        "....................",
-        "....................",
-        ".GGG............GGG.",
-        ".GNG............GNG.",
-        ".GTG............GYG.",
-        ".GNG............GNG.",
-        ".GGG............GGG.",
-        "....................",
-        "....................",
-        "....................",
-        "....GNNNNNNNNNNG....",
-        "...GNNNNNGGNNNNNG...",
-        "....GGGGGGGGGGGG....",
-        "....................",
-        "....................",
-        "...................."
+        "..........GGGG..........",
+        ".........GYY..Y.........",
+        ".........GG.............",
+        "..........GGGG..........",
+        "........................",
+        "........................",
+        ".GGGG..............GGGG.",
+        ".GNNG..............GNNG.",
+        ".GNYG..............GNGG.",
+        ".GNNG..............GNNG.",
+        ".GGGG..............GGGG.",
+        "........................",
+        "........................",
+        "........................",
+        ".....GNNNNNNNNNNNNG.....",
+        "....GNNNNNNGGNNNNNNG....",
+        ".....GGGGGGGGGGGGGG.....",
+        "........................",
+        "........................",
+        "........................",
+        "........................",
+        "........................",
+        "........................",
+        "........................"
     ],
     "witch": [
-        ".........KK.........",
-        "........KMMK........",
-        ".......KMMMMK.......",
-        "......KMMMMMMK......",
-        ".....KMRRGRRRMK.....",
-        "....KKMMMMMMMMKK....",
-        ".....KKKKKKKKKK.....",
-        "....................",
-        "....................",
-        "....................",
-        "....................",
-        "....................",
-        "....................",
-        "....................",
-        ".....KMMMMMMMMK.....",
-        "......KLLWWLLK......",
-        ".......KKKKKK.......",
-        "....................",
-        "....................",
-        "...................."
+        "...........KK...........",
+        "..........KllK..........",
+        ".........KlllFK.........",
+        "........KllllFFK........",
+        ".......KlRRGRRFFK.......",
+        ".....KKllllllllFFKK.....",
+        "......KKKKKKKKKKKK......",
+        "........................",
+        "........................",
+        "........................",
+        "........................",
+        "........................",
+        "........................",
+        "........................",
+        "......KllllllllllK......",
+        ".......KLLWWWWLLK.......",
+        "........KKKKKKKK........",
+        "........................",
+        "........................",
+        "........................",
+        "........................",
+        "........................",
+        "........................",
+        "........................"
     ],
     "celestial": [
-        "....Y....VV....Y....",
-        "......KVVCCVVK......",
-        ".....KVVVVVVVVK.....",
-        "......KKKKKKKK......",
-        "..G..............G..",
-        "....................",
-        "....................",
-        "....................",
-        "....................",
-        "....................",
-        "....................",
-        "....................",
-        "....................",
-        "....................",
-        "....UVVVVVVVVVVU....",
-        "...UVVYVVVVCCVVVU...",
-        "....UUUUUUUUUUUU....",
-        "....................",
-        "....................",
-        "...................."
+        "....Y......VV......Y....",
+        "........KVVMMVVK........",
+        ".......KVVVVVVvVK.......",
+        "........KKKKKKKK........",
+        "..G..................G..",
+        "........................",
+        "........................",
+        "........................",
+        "........................",
+        "........................",
+        "........................",
+        "........................",
+        "........................",
+        "........................",
+        "......UVVVVVVVVVVU......",
+        ".....UVVYVVVVMMVvVU.....",
+        "......UUUUUUUUUUUU......",
+        "........................",
+        "........................",
+        "........................",
+        "........................",
+        "........................",
+        "........................",
+        "........................"
     ],
     "ribbon": [
-        "....................",
-        "....................",
-        "....................",
-        ".....KKK....KKK.....",
-        "....KRRRK..KRRRK....",
-        "....KPRRRKKRRRPK....",
-        ".....KKRRRRRRKK.....",
-        ".......KKRRKK.......",
-        "....................",
-        "....................",
-        "....................",
-        "....................",
-        "....................",
-        "....................",
-        "......KPPKKPPK......",
-        ".....KPRRRRRRPK.....",
-        "......KKKKKKKK......",
-        "....................",
-        "....................",
-        "...................."
+        "........................",
+        "........................",
+        "........................",
+        "......KKKK....KKKK......",
+        ".....KRRRRK..KRRRRK.....",
+        ".....KpRRRRKKRRRRpK.....",
+        "......KKRRRRRRRRKK......",
+        "........KKRrRRKK........",
+        "........................",
+        "........................",
+        "........................",
+        "........................",
+        "........................",
+        "........................",
+        ".......KPPKKKKPPK.......",
+        "......KpRRRRRRRRpK......",
+        ".......KKKKKKKKKK.......",
+        "........................",
+        "........................",
+        "........................",
+        "........................",
+        "........................",
+        "........................",
+        "........................"
     ],
     "sakura": [
-        "....................",
-        ".............PP.....",
-        "............PPYP....",
-        ".............PP.....",
-        "..............R.....",
-        "....................",
-        ".P..................",
-        "....................",
-        "..................P.",
-        "....................",
-        "....................",
-        "....................",
-        "....................",
-        "....................",
-        "....KPPWWWWWWPPK....",
-        "...KPPPPRRRRPPPPK...",
-        "....KKKKKKKKKKKK....",
-        "....................",
-        "....................",
-        "...................."
+        "........................",
+        "...............PP.......",
+        "..............PPYP......",
+        "...............PP.......",
+        "................p.......",
+        "........................",
+        ".P......................",
+        "........................",
+        ".....................P..",
+        "........................",
+        "........................",
+        "........................",
+        "........................",
+        "........................",
+        ".....KPPWWWWWWWWPPK.....",
+        "....KPPPPpRRRRpPPPPK....",
+        ".....KKKKKKKKKKKKKK.....",
+        "........................",
+        "........................",
+        "........................",
+        "........................",
+        "........................",
+        "........................",
+        "........................"
     ],
     "angel": [
-        "......GGGGGGGG......",
-        ".....G........G.....",
-        "......GGGGGGGG......",
-        "....................",
-        "....................",
-        "....................",
-        ".KK..............GG.",
-        "KWWK............GNNG",
-        "KWWWK..........GNNNG",
-        ".KWWK..........GNNG.",
-        "..KK............GG..",
-        "....................",
-        "....................",
-        "....................",
-        "......GGGGGGGG......",
-        "........GYYG........",
-        ".........GG.........",
-        "....................",
-        "....................",
-        "...................."
+        ".......GGGGGGGGGG.......",
+        "......GYggggggggYG......",
+        ".......GGGGGGGGGG.......",
+        "........................",
+        "........................",
+        "........................",
+        "........................",
+        "........................",
+        "........................",
+        ".KK..................KK.",
+        "KWWK................KWWK",
+        "KWWCK..............KCWWK",
+        ".KSCK..............KCSK.",
+        "..KK..................KK",
+        ".......GGGGGGGGGG.......",
+        ".........GGYYGG.........",
+        "..........GGGG..........",
+        "........................",
+        "........................",
+        "........................",
+        "........................",
+        "........................",
+        "........................",
+        "........................"
     ],
     "glasses": [
-        "....................",
-        "....................",
-        "....................",
-        "....................",
-        "....................",
-        "....................",
-        "....................",
-        "....................",
-        "....................",
-        "...KKKKK....KKKKK...",
-        "..KRRRRRK..KCCCCCK..",
-        "..KRRRRRKKKKCCCCCK..",
-        "...KKKKK....KKKKK...",
-        "....................",
-        "....................",
-        "....................",
-        "....................",
-        "....................",
-        "....................",
-        "...................."
+        "........................",
+        "........................",
+        "........................",
+        "........................",
+        "........................",
+        "........................",
+        "........................",
+        "........................",
+        "........................",
+        "....KKKKKK....KKKKKK....",
+        "...KRRRRRRK..KMMMMMMK...",
+        "...KRWRRRRKKKKMWMMMMK...",
+        "....KKKKKK....KKKKKK....",
+        "........................",
+        "........................",
+        "........................",
+        "........................",
+        "........................",
+        "........................",
+        "........................",
+        "........................",
+        "........................",
+        "........................",
+        "........................"
     ],
     "dragon": [
-        "....KK........KK....",
-        "...KGGK......KGGK...",
-        "....KGYK....KYGK....",
-        ".....KK......KK.....",
-        "....................",
-        "....................",
-        "....................",
-        ".CC..............YY.",
-        ".CC..............YY.",
-        "....................",
-        "....................",
-        "....................",
-        "....................",
-        "....................",
-        "....................",
-        "....................",
-        "..CC..CC..CC..CC....",
-        ".CCCC.CCC.CCC.CCCC..",
-        "....................",
-        "...................."
+        ".....KK..........KK.....",
+        "....KGGK........KGGK....",
+        ".....KGYK......KYGK.....",
+        "......KK........KK......",
+        "........................",
+        "........................",
+        "........................",
+        "........................",
+        "........................",
+        ".MM..................YY.",
+        ".Mm..................YG.",
+        "........................",
+        "........................",
+        "........................",
+        "........................",
+        "........................",
+        "........................",
+        "...MM..MM..MM..MM.......",
+        "..MMMM.MMM.MMM.MMMM.....",
+        "........................",
+        "........................",
+        "........................",
+        "........................",
+        "........................"
     ],
     "rose": [
-        "....................",
-        "......KK.KK.KK......",
-        ".....KEEKGGKEEK.....",
-        "......KK.KK.KK......",
-        "....................",
-        "....................",
-        "....................",
-        "....................",
-        "....................",
-        "....................",
-        "....................",
-        "....................",
-        "....................",
-        "....................",
-        "....GEEEEEEEEEEG....",
-        "...GEEEEGGGGEEEEG...",
-        "....GGGGGGGGGGGG....",
-        "....................",
-        "....................",
-        "...................."
+        "........................",
+        ".......KK..KK..KK.......",
+        "......KRRKGGGGKRRK......",
+        ".......KK..KK..KK.......",
+        "........................",
+        "........................",
+        "........................",
+        "........................",
+        "........................",
+        "........................",
+        "........................",
+        "........................",
+        "........................",
+        "........................",
+        ".....GRRRRRRRRRRRRG.....",
+        "....GRRRRGGGGGGGRRRG....",
+        ".....GGGGGGGGGGGGGG.....",
+        "........................",
+        "........................",
+        "........................",
+        "........................",
+        "........................",
+        "........................",
+        "........................"
     ]
 };
 
@@ -1343,20 +1799,20 @@
         "................",
         "......KKKK......",
         ".....KLLLLK.....",
+        "...KKLllllLKK...",
+        "..KLLllYYllLLK..",
         "...KKLFFFFLKK...",
-        "..KLLFFYYFFLLK..",
-        "...KKLFFFFLKK...",
-        ".....KLLLLK.....",
+        ".....KllllK.....",
         "......KFFK......",
         ".......FF.......",
         ".......FF.......",
         "....KKKKKKKK....",
-        "....KWWWWWWK....",
+        "....KCCCCCCK....",
         "....KAAFFAAK....",
         "...KAAAFFAAAK...",
-        "...KAWAAAAACK...",
-        "...KAWCCCCACK...",
-        "....KCCCCCCK....",
+        "...KACAAAAAbK...",
+        "...KACbbbbAbK...",
+        "....KbbbbbbK....",
         ".....KKKKKK....."
     ],
     "strawberry": [
@@ -1367,43 +1823,43 @@
         "....KKKWWKKK....",
         "...KLLK..KLLK...",
         "..KRRRK..KRRRK..",
-        "..KRYRK..KRYRK..",
-        "...KRRK..KRRK...",
+        "..KRYrK..KRYrK..",
+        "...KrrK..KrrK...",
         "....KK.FF.KK....",
         "....KKKKKKKK....",
-        "....KWWWWWWK....",
+        "....KCCCCCCK....",
         "....KAAFFAAK....",
         "...KAAAFFAAAK...",
-        "...KAWAAAAACK...",
-        "...KAWCCCCACK...",
-        "....KCCCCCCK....",
+        "...KACAAAAAbK...",
+        "...KACbbbbAbK...",
+        "....KbbbbbbK....",
         ".....KKKKKK....."
     ],
     "hydrangea": [
         "................",
         ".....KKKKKK.....",
-        "...KKCCUUCCKK...",
-        "..KCCUUYYPPCCK..",
-        "..KUUCCPPCCPPK..",
-        "..KCCUUCCUUCCK..",
-        "...KKCCCCCCKK...",
+        "...KKMMUUMMKK...",
+        "..KMMUUYYPPMMK..",
+        "..KUUMMPPMMPPK..",
+        "..KMMUUMMUUMMK..",
+        "...KKmmmmmmKK...",
         "....KLLFFLLK....",
         ".....KKFFKK.....",
         ".......FF.......",
         "....KKKKKKKK....",
-        "....KWWWWWWK....",
+        "....KCCCCCCK....",
         "....KAAFFAAK....",
         "...KAAAFFAAAK...",
-        "...KAWAAAAACK...",
-        "...KAWCCCCACK...",
-        "....KCCCCCCK....",
+        "...KACAAAAAbK...",
+        "...KACbbbbAbK...",
+        "....KbbbbbbK....",
         ".....KKKKKK....."
     ],
     "sakura": [
         "................",
         "....KK....KK....",
         "...KPPK..KPPK...",
-        "..KPRPPKKPRPPK..",
+        "..KPpPPKKPpPPK..",
         "...KPPKHHKPPK...",
         "....KK.HH.KK....",
         "......KHHK......",
@@ -1411,32 +1867,32 @@
         ".......HH.......",
         ".......HH.......",
         "....KKKKKKKK....",
-        "....KWWWWWWK....",
+        "....KCCCCCCK....",
         "....KAAHHAAK....",
         "...KAAAHHAAAK...",
-        "...KAWAAAAACK...",
-        "...KAWCCCCACK...",
-        "....KCCCCCCK....",
+        "...KACAAAAAbK...",
+        "...KACbbbbAbK...",
+        "....KbbbbbbK....",
         ".....KKKKKK....."
     ],
     "mushroom": [
         "................",
         ".....KKKKKK.....",
         "...KKRRRRRRKK...",
-        "..KRRYRRRRRYRK..",
-        "..KRRRRYYRRRRK..",
-        "..KRRRRRRRRRRK..",
+        "..KRRWRRRRWRrK..",
+        "..KRRRRWWRRRrK..",
+        "..KRRRRRRRRrrK..",
         "...KKKKKKKKKK...",
-        ".....KYYYYK.....",
-        ".....KYYYYK.....",
-        ".....KYYYYK.....",
+        ".....KCCCCK.....",
+        ".....KCCSSK.....",
+        ".....KCCSSK.....",
         "....KKKKKKKK....",
-        "....KWWWWWWK....",
-        "....KAAYYAAK....",
-        "...KAAAYYAAAK...",
-        "...KAWAAAAACK...",
-        "...KAWCCCCACK...",
         "....KCCCCCCK....",
+        "....KAACCAAK....",
+        "...KAAACCAAAK...",
+        "...KACAAAAAbK...",
+        "...KACbbbbAbK...",
+        "....KbbbbbbK....",
         ".....KKKKKK....."
     ],
     "moonflower": [
@@ -1451,12 +1907,12 @@
         ".......TT.......",
         ".......TT.......",
         "....KKKKKKKK....",
-        "....KWWWWWWK....",
+        "....KCCCCCCK....",
         "....KAATTAAK....",
         "...KAAATTAAAK...",
-        "...KAWAAAAACK...",
-        "...KAWCCCCACK...",
-        "....KCCCCCCK....",
+        "...KACAAAAAbK...",
+        "...KACbbbbAbK...",
+        "....KbbbbbbK....",
         ".....KKKKKK....."
     ],
     "sunflower": [
@@ -1471,32 +1927,32 @@
         "....KLLFFLLK....",
         ".......FF.......",
         "....KKKKKKKK....",
-        "....KWWWWWWK....",
+        "....KCCCCCCK....",
         "....KAAFFAAK....",
         "...KAAAFFAAAK...",
-        "...KAWAAAAACK...",
-        "...KAWCCCCACK...",
-        "....KCCCCCCK....",
+        "...KACAAAAAbK...",
+        "...KACbbbbAbK...",
+        "....KbbbbbbK....",
         ".....KKKKKK....."
     ],
     "tulip": [
         "................",
         "....KK.KK.KK....",
         "...KPPKPPKPPK...",
-        "...KPRRRRRPPK...",
-        "...KPPPRRPPPK...",
+        "...KPpRRRRpPK...",
+        "...KPPPppPPPK...",
         "....KPPPPPPK....",
         ".....KKFFKK.....",
         "....KLLFFLLK....",
         ".....KKFFKK.....",
         ".......FF.......",
         "....KKKKKKKK....",
-        "....KWWWWWWK....",
+        "....KCCCCCCK....",
         "....KAAFFAAK....",
         "...KAAAFFAAAK...",
-        "...KAWAAAAACK...",
-        "...KAWCCCCACK...",
-        "....KCCCCCCK....",
+        "...KACAAAAAbK...",
+        "...KACbbbbAbK...",
+        "....KbbbbbbK....",
         ".....KKKKKK....."
     ],
     "lavender": [
@@ -1511,19 +1967,19 @@
         "......KTTK......",
         ".......TT.......",
         "....KKKKKKKK....",
-        "....KWWWWWWK....",
+        "....KCCCCCCK....",
         "....KAATTAAK....",
         "...KAAATTAAAK...",
-        "...KAWAAAAACK...",
-        "...KAWCCCCACK...",
-        "....KCCCCCCK....",
+        "...KACAAAAAbK...",
+        "...KACbbbbAbK...",
+        "....KbbbbbbK....",
         ".....KKKKKK....."
     ],
     "lotus": [
         "................",
         ".......KK.......",
         "......KPPK......",
-        "...KKKPRRPKKK...",
+        "...KKKPpRPKKK...",
         "..KPPPRYYRPPPK..",
         "..KWWPPPPPWWWK..",
         "...KKPPPPPPKK...",
@@ -1531,95 +1987,103 @@
         "....KKKKKKKK....",
         ".......FF.......",
         "....KKKKKKKK....",
-        "....KWWWWWWK....",
+        "....KCCCCCCK....",
         "....KAAFFAAK....",
         "...KAAAFFAAAK...",
-        "...KAWAAAAACK...",
-        "...KAWCCCCACK...",
-        "....KCCCCCCK....",
+        "...KACAAAAAbK...",
+        "...KACbbbbAbK...",
+        "....KbbbbbbK....",
         ".....KKKKKK....."
     ],
     "velvetrose": [
         "................",
         ".....KKKKKK.....",
-        "...KKEEEEEEKK...",
-        "..KEENEEEEKEEK..",
-        "..KEEEEKKEEEEK..",
-        "...KKEEEEEEKK...",
+        "...KKRRRRRRKK...",
+        "..KRRrRRRRrRRK..",
+        "..KRRRRrrRRRRK..",
+        "...KKrrRRrrKK...",
         "....GKKFFKKG....",
         ".....KFFFFK.....",
         "....Y..FF..Y....",
         ".......FF.......",
         "....KKKKKKKK....",
-        "....KWWWWWWK....",
+        "....KCCCCCCK....",
         "....KAAFFAAK....",
         "...KAAAFFAAAK...",
-        "...KAWAAAAACK...",
-        "...KAWCCCCACK...",
-        "....KCCCCCCK....",
+        "...KACAAAAAbK...",
+        "...KACbbbbAbK...",
+        "....KbbbbbbK....",
         ".....KKKKKK....."
     ],
     "crystalspider": [
-        "....C......C....",
-        "..C..C.WW.C..C..",
-        "...CWCCWWCCWC...",
-        "..CCWWAAAAWWCC..",
-        "...CWWCCCCWWC...",
-        "....CCAAAAAC....",
-        ".....CCTTTC.....",
+        "....M......M....",
+        "..M..M.WW.M..M..",
+        "...MWMMWWMMWM...",
+        "..MMWWAAAAWWMM..",
+        "...MWWMMMMWWM...",
+        "....MMAAAAAM....",
+        ".....MMTTTM.....",
         "....Y..TT..Y....",
         ".......TT.......",
         ".......TT.......",
         "....KKKKKKKK....",
-        "....KWWWWWWK....",
+        "....KCCCCCCK....",
         "....KAATTAAK....",
         "...KAAATTAAAK...",
-        "...KAWAAAAACK...",
-        "...KAWCCCCACK...",
-        "....KCCCCCCK....",
+        "...KACAAAAAbK...",
+        "...KACbbbbAbK...",
+        "....KbbbbbbK....",
         ".....KKKKKK....."
     ]
 };
 
   const ACCESSORY_NAMES = {
+    chef: '👩‍🍳 Mũ Đầu Bếp Tiệm Bánh Crepe',
     crown: '👑 Vương Miện Hoàng Gia',
     tarot: '🔮 Tiên Tri Tarot Nhũ Vàng',
     witch: '🧙 Mũ Phù Thủy Matcha',
     celestial: '🌌 Vương Miện Tinh Vân',
     ribbon: '🎀 Nơ Lolita Công Chúa',
     sakura: '🌸 Trâm Hoa Anh Đào',
-    angel: '😇 Vòng Sáng & Cánh Nhật Thực',
-    glasses: '🕶️ Kính Siêu Sao 8-Bit',
+    angel: '😇 Vòng Thiên Thần & Cánh',
+    glasses: '🕶️ Kính Siêu Sao 16-Bit',
     dragon: '🐉 Sừng Tiểu Long Vương',
     rose: '🌹 Hồng Nhung Dát Vàng',
     none: '✨ Nguyên bản đáng yêu'
   };
 
-  /* Gộp các ô cùng màu nằm kề nhau thành 1 <rect> để SVG cực nhẹ & nét tuyệt đối */
-  function gridToRects(rows) {
+  /* Bảng neo phụ kiện 3 vùng (Đầu / Mắt / Cổ) chính xác từng pixel cho 4 bé! */
+  const ACC_ANCHORS = {
+    bunny: { headX: 0,  headY: 1,  midX: 0,  midY: 0,  neckX: 0,  neckY: 1  },
+    shiba: { headX: 0,  headY: 0,  midX: 0,  midY: -1, neckX: 0,  neckY: 0  },
+    seal:  { headX: 0,  headY: 1,  midX: 0,  midY: -1, neckX: 0,  neckY: 0  },
+    swan:  { headX: -1, headY: -1, midX: -1, midY: -6, neckX: 0,  neckY: -6 }
+  };
+
+  function gridSliceToRects(rows, yStart, yEnd) {
     let out = '';
-    for (let y = 0; y < rows.length; y++) {
+    const start = Math.max(0, yStart || 0);
+    const end = Math.min(rows.length, typeof yEnd === 'number' ? yEnd : rows.length);
+    for (let y = start; y < end; y++) {
       const row = rows[y];
       let x = 0;
       while (x < row.length) {
         const ch = row[x];
         const col = PALETTE[ch];
-        if (!col) {
-          x++;
-          continue;
-        }
+        if (!col) { x++; continue; }
         let w = 1;
         while (x + w < row.length && row[x + w] === ch) w++;
-        out += `<rect x="${x}" y="${y}" width="${w}" height="1" fill="${col}"/>`;
+        out += '<rect x="' + x + '" y="' + y + '" width="' + w + '" height="1" fill="' + col + '"/>';
         x += w;
       }
     }
     return out;
   }
 
-  /* Tự động đọc món đồ đang mặc trong Tủ Đồ để ghép phụ kiện Pixel tương ứng */
   function resolvePixelAccessoryKey() {
-    if (typeof state === 'undefined' || !state) return 'none';
+    if (cfg.accPin === 'chef') return 'chef';
+    if (cfg.accPin === 'angel') return 'angel';
+    if (typeof state === 'undefined' || !state) return cfg.shibaMode ? 'chef' : 'none';
     const m = state.activeMascot || 'bunny';
     const rawId = String(
       m === 'swan' ? (state.swanEquipped || '')
@@ -1627,7 +2091,10 @@
       : (state.equippedAccessory || '')
     ).toLowerCase();
 
-    if (!rawId || rawId === 'none' || rawId.endsWith('-none')) return 'none';
+    if (!rawId || rawId === 'none' || rawId.endsWith('-none')) {
+      return cfg.shibaMode ? 'chef' : 'none';
+    }
+    if (/(chef|cook|bake|crepe|cafe)/.test(rawId)) return 'chef';
     if (/(tarot|oracle|moon|mystic|wizard)/.test(rawId)) return 'tarot';
     if (/(witch|matcha|hat|mage|beret)/.test(rawId)) return 'witch';
     if (/(empress|emperor|royal|queen|king|crown|tiara|vip)/.test(rawId)) return 'crown';
@@ -1646,44 +2113,55 @@
   let tamaTimerId = null;
   let tamaBlinkCounter = 0;
 
-  function buildTamagotchiSvg(mascotKey, frameIdx, accKey, isBlinking, mood) {
-    const frames = MASCOT_SPRITES[mascotKey] || MASCOT_SPRITES.bunny;
+  function buildTamagotchiSvg(mascotKey, frameIdx, accKey, isBlinking) {
+    const useKey = cfg.shibaMode ? 'shiba' : mascotKey;
+    const frames = MASCOT_SPRITES[useKey] || MASCOT_SPRITES.bunny;
     const baseGrid = frames[frameIdx % frames.length];
-    let rects = gridToRects(baseGrid);
+    let rects = gridSliceToRects(baseGrid, 0, 24);
 
-    // Chớp mắt tự nhiên ở chế độ Tamagotchi
+    // Chớp mắt chính xác tới từng tọa độ pixel của cả 4 bé!
     if (isBlinking) {
-      if (mascotKey === 'bunny') {
+      if (useKey === 'bunny') {
+        const ey = frameIdx === 0 ? 11 : 10;
+        rects += '<rect x="6" y="' + ey + '" width="2" height="1" fill="#3D2621"/><rect x="16" y="' + ey + '" width="2" height="1" fill="#3D2621"/>';
+      } else if (useKey === 'shiba') {
         const ey = frameIdx === 0 ? 10 : 9;
-        rects += `<rect x="6" y="${ey}" width="1" height="1" fill="#FFFFFF"/><rect x="13" y="${ey}" width="1" height="1" fill="#FFFFFF"/>`;
-        rects += `<rect x="5" y="${ey}" width="2" height="1" fill="#221A26"/><rect x="13" y="${ey}" width="2" height="1" fill="#221A26"/>`;
-      } else if (mascotKey === 'seal') {
-        const ey = frameIdx === 0 ? 8 : 7;
-        rects += `<rect x="6" y="${ey}" width="1" height="1" fill="#EBF6FF"/><rect x="13" y="${ey}" width="1" height="1" fill="#EBF6FF"/>`;
-        rects += `<rect x="5" y="${ey}" width="2" height="1" fill="#221A26"/><rect x="13" y="${ey}" width="2" height="1" fill="#221A26"/>`;
-      } else if (mascotKey === 'swan') {
+        rects += '<rect x="6" y="' + ey + '" width="2" height="1" fill="#3D2621"/><rect x="16" y="' + ey + '" width="2" height="1" fill="#3D2621"/>';
+      } else if (useKey === 'seal') {
+        const ey = frameIdx === 0 ? 10 : 9;
+        rects += '<rect x="6" y="' + ey + '" width="2" height="1" fill="#3D2621"/><rect x="16" y="' + ey + '" width="2" height="1" fill="#3D2621"/>';
+      } else if (useKey === 'swan') {
         const ey = frameIdx === 0 ? 4 : 3;
-        rects += `<rect x="7" y="${ey}" width="1" height="1" fill="#FFFFFF"/>`;
-        rects += `<rect x="7" y="${ey}" width="2" height="1" fill="#221A26"/>`;
+        rects += '<rect x="9" y="' + ey + '" width="2" height="1" fill="#3D2621"/>';
       }
     }
 
-    // Ghép phụ kiện pixel tương ứng đồ đang mặc
+    // Ghép phụ kiện theo 3 vùng neo (Đầu / Mắt-Cánh / Cổ) để luôn vừa vặn từng nhân vật!
     if (accKey && accKey !== 'none' && ACCESSORY_SPRITES[accKey]) {
-      let yOffset = frameIdx === 1 ? -1 : 0;
-      let xOffset = 0;
-      if (mascotKey === 'seal' && ['crown', 'witch', 'tarot', 'celestial', 'angel', 'dragon', 'rose'].includes(accKey)) {
-        yOffset += 1;
-      } else if (mascotKey === 'swan' && ['crown', 'witch', 'tarot', 'celestial', 'rose'].includes(accKey)) {
-        xOffset = -2;
+      const grid = ACCESSORY_SPRITES[accKey];
+      const anc = ACC_ANCHORS[useKey] || ACC_ANCHORS.bunny;
+      const bounceY = frameIdx === 1 ? -1 : 0;
+
+      const headPart = gridSliceToRects(grid, 0, 9);
+      const midPart  = gridSliceToRects(grid, 9, 14);
+      const neckPart = gridSliceToRects(grid, 14, 24);
+
+      if (headPart) {
+        rects += '<g transform="translate(' + anc.headX + ', ' + (anc.headY + bounceY) + ')">' + headPart + '</g>';
       }
-      rects += `<g transform="translate(${xOffset}, ${yOffset})">${gridToRects(ACCESSORY_SPRITES[accKey])}</g>`;
+      if (midPart && !(useKey === 'swan' && accKey === 'glasses')) {
+        rects += '<g transform="translate(' + anc.midX + ', ' + (anc.midY + bounceY) + ')">' + midPart + '</g>';
+      }
+      if (neckPart && useKey !== 'swan') {
+        rects += '<g transform="translate(' + anc.neckX + ', ' + (anc.neckY + bounceY) + ')">' + neckPart + '</g>';
+      }
     }
 
-    return `<svg class="px-tama-svg" viewBox="0 0 20 20" shape-rendering="crispEdges">${rects}</svg>`;
+    return '<svg class="px-tama-svg" viewBox="0 0 24 24" shape-rendering="crispEdges">' + rects + '</svg>';
   }
 
   function renderTamagotchiMascot() {
+    if (isSekaiActive()) return;
     const host = document.getElementById('bunnySvgHost');
     const layer = ensureMascotLayer();
     if (!layer) return;
@@ -1691,41 +2169,33 @@
 
     const mascotKey = (typeof state !== 'undefined' && state && state.activeMascot) || 'bunny';
     const accKey = resolvePixelAccessoryKey();
-    const moodTag = tamaMood === 'happy' ? '♥' : (tamaMood === 'sulk' ? '💢' : (tamaMood === 'tired' ? 'zZ' : ''));
+    const moodTag = tamaMood === 'happy' ? 'GOOD!' : (tamaMood === 'sulk' ? '💢' : (tamaMood === 'tired' ? 'zZ' : ''));
 
-    layer.innerHTML = `
-      <span class="px-tama-corner tl"></span>
-      <span class="px-tama-corner tr"></span>
-      <span class="px-tama-corner bl"></span>
-      <span class="px-tama-corner br"></span>
-      ${moodTag ? `<span class="px-tama-mood-pop">${moodTag}</span>` : ''}
-      ${buildTamagotchiSvg(mascotKey, tamaFrame, accKey, tamaBlink, tamaMood)}
-    `;
+    layer.innerHTML =
+      (moodTag ? '<span class="px-tama-mood-pop">' + moodTag + '</span>' : '') +
+      buildTamagotchiSvg(mascotKey, tamaFrame, accKey, tamaBlink);
   }
 
   function startTamagotchiLoop() {
     stopTamagotchiLoop();
     if (cfg.mode !== 'tamagotchi') return;
-    tamaTimerId = setInterval(() => {
-      if (cfg.mode !== 'tamagotchi') {
-        stopTamagotchiLoop();
-        return;
-      }
+    tamaTimerId = setInterval(function () {
+      if (cfg.mode !== 'tamagotchi') { stopTamagotchiLoop(); return; }
+      if (document.hidden || isSekaiActive()) return;
+      const stModal = document.getElementById('pxStudioModal');
+      if (stModal && stModal.classList.contains('open')) return;
+
       tamaFrame = (tamaFrame + 1) % 2;
       tamaBlinkCounter++;
       tamaBlink = (tamaBlinkCounter % 6 === 0);
       renderTamagotchiMascot();
-    }, 650);
+    }, 620);
   }
 
   function stopTamagotchiLoop() {
-    if (tamaTimerId) {
-      clearInterval(tamaTimerId);
-      tamaTimerId = null;
-    }
+    if (tamaTimerId) { clearInterval(tamaTimerId); tamaTimerId = null; }
   }
 
-  /* Bình hoa cạnh linh vật (#ghMascotVase) cũng đổi sang Pixel tương ứng! */
   let isSyncingVase = false;
   function syncPixelFlowerVase() {
     if (isSyncingVase) return;
@@ -1733,13 +2203,13 @@
     if (!vase) return;
 
     const fid = (function () {
-      try { return localStorage.getItem(DISPLAY_FLOWER_KEY) || ''; } catch { return ''; }
+      try { return localStorage.getItem(DISPLAY_FLOWER_KEY) || ''; } catch (_) { return ''; }
     })();
 
     const origSvg = vase.querySelector('svg:not(.px-flower-svg)');
     const existingPx = vase.querySelector('.px-vase-overlay');
 
-    if (!isPixelActive()) {
+    if (!isPixelActive() || isSekaiActive()) {
       if (existingPx) existingPx.remove();
       if (origSvg) origSvg.style.display = '';
       return;
@@ -1756,7 +2226,10 @@
           ov.style.cssText = 'width:100%;height:100%;display:flex;align-items:center;justify-content:center;';
           vase.appendChild(ov);
         }
-        ov.innerHTML = `<svg class="px-flower-svg" viewBox="0 0 16 18" shape-rendering="crispEdges">${gridToRects(FLOWER_SPRITES[fid])}</svg>`;
+        if (ov.getAttribute('data-px-fid') !== fid) {
+          ov.setAttribute('data-px-fid', fid);
+          ov.innerHTML = '<svg class="px-flower-svg" viewBox="0 0 16 18" shape-rendering="crispEdges">' + gridSliceToRects(FLOWER_SPRITES[fid], 0, 18) + '</svg>';
+        }
       } else if (origSvg) {
         origSvg.style.display = 'none';
         let ov = existingPx;
@@ -1766,9 +2239,13 @@
           ov.style.cssText = 'width:100%;height:100%;display:flex;align-items:center;justify-content:center;';
           vase.appendChild(ov);
         }
-        ov.innerHTML = `<canvas class="px-vase-canvas" style="width:100%;height:100%;image-rendering:pixelated;"></canvas>`;
-        const c = ov.querySelector('canvas');
-        rasterizeSvgToPixelCanvas(origSvg, c, 28, 30, () => {
+        let c = ov.querySelector('canvas.px-vase-canvas');
+        if (!c) {
+          ov.removeAttribute('data-px-fid');
+          ov.innerHTML = '<canvas class="px-vase-canvas" style="width:100%;height:100%;image-rendering:pixelated;"></canvas>';
+          c = ov.querySelector('canvas.px-vase-canvas');
+        }
+        rasterizeSvgToPixelCanvas(origSvg, c, 28, 30, false, function () {
           origSvg.style.display = '';
           ov.remove();
         });
@@ -1801,12 +2278,14 @@
       stopTamagotchiLoop();
       const host = document.getElementById('bunnySvgHost');
       if (host) host.classList.remove('px-fallback-visible');
+      const layer = document.getElementById('pxMascotLayer');
+      if (layer) layer.innerHTML = '';
     }
     syncPixelFlowerVase();
   }
 
   /* ==========================================================================
-     PHẦN 6: HIỆU ỨNG MÀN HÌNH CRT & BỤI PIXEL VUÔNG 8-BIT KHI CHẠM
+     PHẦN 6: HIỆU ỨNG MÀN HÌNH CRT, BỤI PIXEL VUÔNG & NHÃN PHẢN ỨNG GOOD!
      ========================================================================== */
   function ensureCrtOverlay() {
     if (document.getElementById('px-overlay-crt')) return;
@@ -1815,37 +2294,48 @@
     document.body.appendChild(el);
   }
 
-  function spawnPixelSparks(x, y, count = 6) {
-    if (!isPixelActive() || !cfg.sparks) return;
-    const cs = getComputedStyle(document.documentElement);
-    const colors = [
-      (cs.getPropertyValue('--accent-1') || '#EC2B7A').trim(),
-      (cs.getPropertyValue('--accent-3') || '#FFF099').trim(),
-      '#38BDF8',
-      '#FFFFFF'
-    ];
-    for (let i = 0; i < count; i++) {
+  function spawnPixelSparks(x, y, count) {
+    if (!isPixelActive() || !cfg.sparks || isSekaiActive()) return;
+    const n = count || 6;
+    const colors = ['#FFD447', '#86C64E', '#67D5B5', '#FF9E44', '#E84A5F', '#FFFFFF'];
+    for (let i = 0; i < n; i++) {
       const bit = document.createElement('span');
       bit.className = 'px-spark-bit';
-      const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.5;
+      const angle = (Math.PI * 2 * i) / n + (Math.random() - 0.5) * 0.5;
       const dist = 18 + Math.random() * 24;
-      bit.style.left = `${x - 3}px`;
-      bit.style.top = `${y - 3}px`;
+      bit.style.left = (x - 3) + 'px';
+      bit.style.top = (y - 3) + 'px';
       bit.style.background = colors[i % colors.length];
-      bit.style.setProperty('--dx', `${Math.round(Math.cos(angle) * dist)}px`);
-      bit.style.setProperty('--dy', `${Math.round(Math.sin(angle) * dist - 8)}px`);
+      bit.style.setProperty('--dx', Math.round(Math.cos(angle) * dist) + 'px');
+      bit.style.setProperty('--dy', Math.round(Math.sin(angle) * dist - 8) + 'px');
       document.body.appendChild(bit);
-      setTimeout(() => bit.remove(), 520);
+      setTimeout(function () { if (bit.parentNode) bit.parentNode.removeChild(bit); }, 520);
     }
+  }
+
+  const POP_WORDS = ['GOOD!', 'AWES!', 'YAY! ★', 'NICE! ♥'];
+  let popIdx = 0;
+  function spawnPixelPopTag(x, y, text) {
+    if (!isPixelActive() || !cfg.sparks || isSekaiActive()) return;
+    const tag = document.createElement('span');
+    tag.className = 'px-pop-tag';
+    tag.textContent = text || POP_WORDS[popIdx++ % POP_WORDS.length];
+    tag.style.left = Math.max(40, Math.min((window.innerWidth || 360) - 40, x)) + 'px';
+    tag.style.top = Math.max(40, y - 16) + 'px';
+    document.body.appendChild(tag);
+    setTimeout(function () { if (tag.parentNode) tag.parentNode.removeChild(tag); }, 880);
   }
 
   function installClickSparks() {
     if (document.body.dataset.pxSparksBound) return;
     document.body.dataset.pxSparksBound = '1';
-    document.addEventListener('pointerdown', (e) => {
-      if (!isPixelActive() || !cfg.sparks) return;
-      if (e.target.closest('button, .cal-day, .day-cell, .task-item, #bunnyStage, .gh-jar, .px-mode-card')) {
+    document.addEventListener('pointerdown', function (e) {
+      if (!isPixelActive() || !cfg.sparks || isSekaiActive()) return;
+      if (e.target && e.target.closest && e.target.closest('button, .cal-day, .day-cell, .cal-cell, .task-item, #bunnyStage, .gh-jar, .px-mode-card')) {
         spawnPixelSparks(e.clientX, e.clientY, 6);
+      }
+      if (e.target && e.target.closest && e.target.closest('.task-check')) {
+        spawnPixelPopTag(e.clientX, e.clientY);
       }
     }, { passive: true });
   }
@@ -1860,11 +2350,11 @@
       btn.innerHTML = '👾 Pixel 100%';
       btn.title = 'Đang bật Pixel 100% Tủ Đồ (Bấm để đổi chế độ)';
     } else if (cfg.mode === 'tamagotchi') {
-      btn.innerHTML = '🐾 Tamagotchi';
-      btn.title = 'Đang bật Pixel Tamagotchi vẽ tay (Bấm để đổi chế độ)';
+      btn.innerHTML = '🐾 Cozy 16-Bit';
+      btn.title = 'Đang bật Cozy Pixel 16-Bit kiểu Food Truck Pup (Bấm để đổi chế độ)';
     } else {
       btn.innerHTML = '🕹️ Pixel';
-      btn.title = 'Mở Pixel Studio — Chuyển qua lại Nét vẽ & Pixel 8-bit';
+      btn.title = 'Mở Pixel Studio — Chuyển qua lại Nét vẽ & Đồ họa 16-Bit Cozy';
     }
   }
 
@@ -1877,12 +2367,11 @@
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.id = 'pxModeBtn';
-    btn.addEventListener('click', () => {
+    btn.addEventListener('click', function () {
       if (typeof window.playSound === 'function') window.playSound('tap');
       openPixelStudio();
     });
 
-    // Gắn gọn vào thanh .top-bar ngay cạnh cụm nút Sparkle / Loa / Cài đặt (không đụng ui-tidy-addon)
     const topBar = document.querySelector('.top-bar');
     if (topBar) {
       const iconBtn = topBar.querySelector('button');
@@ -1904,113 +2393,132 @@
     const mascotKey = (typeof state !== 'undefined' && state && state.activeMascot) || 'bunny';
     const accKey = resolvePixelAccessoryKey();
     const accLabel = ACCESSORY_NAMES[accKey] || ACCESSORY_NAMES.none;
-    const tamaPreview = buildTamagotchiSvg(mascotKey, 0, accKey, false, 'happy');
+    const tamaPreview = buildTamagotchiSvg(mascotKey, 0, accKey, false);
 
-    return `
-      <div class="px-studio-box" role="dialog" aria-label="InkDay Pixel Studio">
-        <div class="px-studio-head">
-          <h3 class="px-studio-title">🕹️ INKDAY PIXEL STUDIO</h3>
-          <button type="button" class="px-studio-close" id="pxStudioCloseBtn">✕</button>
-        </div>
+    return (
+      '<div class="px-studio-box" role="dialog" aria-label="InkDay Cozy Pixel Studio">' +
+        '<div class="px-studio-head">' +
+          '<h3 class="px-studio-title">🐾 INKDAY COZY 16-BIT PIXEL</h3>' +
+          '<button type="button" class="px-studio-close" id="pxStudioCloseBtn">✕</button>' +
+        '</div>' +
 
-        <div class="px-mode-grid">
-          <button type="button" class="px-mode-card ${cfg.mode === 'sketch' ? 'active' : ''}" data-px-mode="sketch">
-            <div class="px-mode-thumb" style="background:#FFF0F6;">✏️</div>
-            <div style="flex:1;min-width:0;">
-              <div class="px-mode-card-title">
-                1. Nét Vẽ Gốc ${cfg.mode === 'sketch' ? '<span class="px-pill-tag">Đang bật</span>' : ''}
-              </div>
-              <div class="px-mode-card-desc">Giao diện sổ tay vẽ tay bo tròn nguyên bản của InkDay.</div>
-            </div>
-          </button>
+        '<div class="px-mode-grid">' +
+          '<button type="button" class="px-mode-card ' + (cfg.mode === 'sketch' ? 'active' : '') + '" data-px-mode="sketch">' +
+            '<div class="px-mode-thumb" style="background:#FFF0F6;">✏️</div>' +
+            '<div style="flex:1;min-width:0;">' +
+              '<div class="px-mode-card-title">1. Nét Vẽ Gốc ' + (cfg.mode === 'sketch' ? '<span class="px-pill-tag">Đang bật</span>' : '') + '</div>' +
+              '<div class="px-mode-card-desc">Giao diện sổ tay vẽ tay bo tròn nguyên bản của InkDay.</div>' +
+            '</div>' +
+          '</button>' +
 
-          <button type="button" class="px-mode-card ${cfg.mode === 'auto' ? 'active' : ''}" data-px-mode="auto">
-            <div class="px-mode-thumb" style="background:#EEF2FF;">👾</div>
-            <div style="flex:1;min-width:0;">
-              <div class="px-mode-card-title">
-                2. Pixel 100% Tủ Đồ ${cfg.mode === 'auto' ? '<span class="px-pill-tag">Đang bật</span>' : ''}
-              </div>
-              <div class="px-mode-card-desc">
-                <b>Hướng 1:</b> Ép pixel toàn bộ giao diện & giữ đủ 100% hơn 50 bộ đồ (Lolita, Siêu Phẩm 220–750 xu, bình hoa).
-              </div>
-            </div>
-          </button>
+          '<button type="button" class="px-mode-card ' + (cfg.mode === 'auto' ? 'active' : '') + '" data-px-mode="auto">' +
+            '<div class="px-mode-thumb" style="background:#FFE47A;">👾</div>' +
+            '<div style="flex:1;min-width:0;">' +
+              '<div class="px-mode-card-title">2. Pixel 100% Tủ Đồ ' + (cfg.mode === 'auto' ? '<span class="px-pill-tag">Đang bật</span>' : '') + '</div>' +
+              '<div class="px-mode-card-desc"><b>Hướng 1:</b> Đồ họa Cozy 16-bit toàn app (nền đồng cỏ, ca-rô mật ong, dock cam quýt) &amp; giữ đủ 100% đồ tủ gốc viền sticker trắng.</div>' +
+            '</div>' +
+          '</button>' +
 
-          <button type="button" class="px-mode-card ${cfg.mode === 'tamagotchi' ? 'active' : ''}" data-px-mode="tamagotchi">
-            <div class="px-mode-thumb" style="background:#DCFCE7;padding:4px;">${tamaPreview}</div>
-            <div style="flex:1;min-width:0;">
-              <div class="px-mode-card-title">
-                3. Pixel Tamagotchi ${cfg.mode === 'tamagotchi' ? '<span class="px-pill-tag">Đang bật</span>' : ''}
-              </div>
-              <div class="px-mode-card-desc">
-                <b>Hướng 2:</b> Vẽ tay sắc nét từng ô vuông 20×20 có chớp mắt, màn hình LCD & tự ghép phụ kiện pixel (${accLabel}).
-              </div>
-            </div>
-          </button>
-        </div>
+          '<button type="button" class="px-mode-card ' + (cfg.mode === 'tamagotchi' ? 'active' : '') + '" data-px-mode="tamagotchi">' +
+            '<div class="px-mode-thumb" style="background:#F3D86B;padding:3px;">' + tamaPreview + '</div>' +
+            '<div style="flex:1;min-width:0;">' +
+              '<div class="px-mode-card-title">3. Cozy Pixel 16-Bit ' + (cfg.mode === 'tamagotchi' ? '<span class="px-pill-tag">Đang bật</span>' : '') + '</div>' +
+              '<div class="px-mode-card-desc"><b>Hướng 2:</b> Chuẩn game <i>Food Truck Pup</i> — Sprite 24×24 viền nâu ấm, 3 bối cảnh sân khấu &amp; phụ kiện (' + accLabel + ').</div>' +
+            '</div>' +
+          '</button>' +
+        '</div>' +
 
-        <div class="px-opt-panel">
-          <div style="font-family:'VT323',monospace;font-size:18px;font-weight:700;margin-bottom:4px;">
-            ⚙️ TÙY CHỈNH NÂNG CAO (CHẾ ĐỘ PIXEL)
-          </div>
+        '<div class="px-opt-panel">' +
+          '<div style="font-family:\'VT323\',monospace;font-size:19px;font-weight:700;margin-bottom:4px;">⚙️ TÙY CHỈNH COZY 16-BIT</div>' +
 
-          ${cfg.mode === 'auto' ? `
-            <div style="padding:6px 0 9px;border-bottom:1.5px dashed rgba(34,26,38,0.2);">
-              <div style="font-size:12.5px;font-weight:700;">🔲 Độ mịn ô Pixel (Hướng 1 — 100% Tủ Đồ):</div>
-              <div class="px-res-row">
-                <button type="button" class="px-res-btn ${cfg.autoRes === 36 ? 'active' : ''}" data-px-res="36">36px Siêu Retro</button>
-                <button type="button" class="px-res-btn ${cfg.autoRes === 48 ? 'active' : ''}" data-px-res="48">48px Cân Bằng</button>
-                <button type="button" class="px-res-btn ${cfg.autoRes === 60 ? 'active' : ''}" data-px-res="60">60px Sắc Nét</button>
-              </div>
-            </div>
-          ` : ''}
+          '<div style="padding:6px 0 9px;border-bottom:2px dashed rgba(61,38,33,0.2);">' +
+            '<div style="font-size:12.5px;font-weight:700;">🖼️ Bối cảnh sân khấu Linh Vật:</div>' +
+            '<div class="px-res-row">' +
+              '<button type="button" class="px-res-btn ' + (cfg.scene === 'crepe' ? 'active' : '') + '" data-px-scene="crepe">🍳 Tiệm Crepe</button>' +
+              '<button type="button" class="px-res-btn ' + (cfg.scene === 'meadow' ? 'active' : '') + '" data-px-scene="meadow">🌼 Đồng Cỏ</button>' +
+              '<button type="button" class="px-res-btn ' + (cfg.scene === 'island' ? 'active' : '') + '" data-px-scene="island">🏝️ Đảo Biển</button>' +
+            '</div>' +
+          '</div>' +
 
-          <div class="px-opt-row">
-            <span>🔊 Âm thanh Chiptune 8-bit</span>
-            <button type="button" class="px-switch ${cfg.sfx8bit ? 'on' : ''}" data-px-opt="sfx8bit">${cfg.sfx8bit ? 'BẬT' : 'TẮT'}</button>
-          </div>
-          <div class="px-opt-row">
-            <span>📺 Sọc màn hình CRT cổ điển</span>
-            <button type="button" class="px-switch ${cfg.crt ? 'on' : ''}" data-px-opt="crt">${cfg.crt ? 'BẬT' : 'TẮT'}</button>
-          </div>
-          <div class="px-opt-row">
-            <span>✨ Bụi ô vuông 8-bit khi chạm</span>
-            <button type="button" class="px-switch ${cfg.sparks ? 'on' : ''}" data-px-opt="sparks">${cfg.sparks ? 'BẬT' : 'TẮT'}</button>
-          </div>
-          <div class="px-opt-row">
-            <span>🔤 Font Full Retro (VT323 toàn tập)</span>
-            <button type="button" class="px-switch ${cfg.fullRetroFont ? 'on' : ''}" data-px-opt="fullRetroFont">${cfg.fullRetroFont ? 'BẬT' : 'TẮT'}</button>
-          </div>
-        </div>
+          (cfg.mode === 'tamagotchi' ? (
+            '<div style="padding:6px 0 9px;border-bottom:2px dashed rgba(61,38,33,0.2);">' +
+              '<div style="font-size:12.5px;font-weight:700;">🎩 Phụ kiện Cozy nhanh (Chế độ 3):</div>' +
+              '<div class="px-res-row">' +
+                '<button type="button" class="px-res-btn ' + (cfg.accPin === 'auto' ? 'active' : '') + '" data-px-acc="auto">✨ Theo Tủ Đồ</button>' +
+                '<button type="button" class="px-res-btn ' + (cfg.accPin === 'chef' ? 'active' : '') + '" data-px-acc="chef">👩‍🍳 Mũ Bếp</button>' +
+                '<button type="button" class="px-res-btn ' + (cfg.accPin === 'angel' ? 'active' : '') + '" data-px-acc="angel">😇 Vòng Vàng</button>' +
+              '</div>' +
+            '</div>'
+          ) : '') +
 
-        <div class="px-status-foot">
-          💡 Chuyển qua lại bất cứ lúc nào — dữ liệu Lịch, Xu, Tarot & Tủ Đồ luôn giữ nguyên 100%!
-        </div>
-      </div>
-    `;
+          (cfg.mode === 'auto' ? (
+            '<div style="padding:6px 0 9px;border-bottom:2px dashed rgba(61,38,33,0.2);">' +
+              '<div style="font-size:12.5px;font-weight:700;">🔲 Độ mịn ô Pixel (Hướng 1 — 100% Tủ Đồ):</div>' +
+              '<div class="px-res-row">' +
+                '<button type="button" class="px-res-btn ' + (cfg.autoRes === 36 ? 'active' : '') + '" data-px-res="36">36px Siêu Retro</button>' +
+                '<button type="button" class="px-res-btn ' + (cfg.autoRes === 48 ? 'active' : '') + '" data-px-res="48">48px Cân Bằng</button>' +
+                '<button type="button" class="px-res-btn ' + (cfg.autoRes === 60 ? 'active' : '') + '" data-px-res="60">60px Sắc Nét</button>' +
+              '</div>' +
+            '</div>'
+          ) : '') +
+
+          '<div class="px-opt-row">' +
+            '<span>🐕 Hóa thân Cún Shiba Đầu Bếp (Chế độ 3)</span>' +
+            '<button type="button" class="px-switch ' + (cfg.shibaMode ? 'on' : '') + '" data-px-opt="shibaMode">' + (cfg.shibaMode ? 'BẬT' : 'TẮT') + '</button>' +
+          '</div>' +
+          '<div class="px-opt-row">' +
+            '<span>🔊 Âm thanh Chiptune 8-bit ấm</span>' +
+            '<button type="button" class="px-switch ' + (cfg.sfx8bit ? 'on' : '') + '" data-px-opt="sfx8bit">' + (cfg.sfx8bit ? 'BẬT' : 'TẮT') + '</button>' +
+          '</div>' +
+          '<div class="px-opt-row">' +
+            '<span>📺 Sọc màn hình CRT cổ điển</span>' +
+            '<button type="button" class="px-switch ' + (cfg.crt ? 'on' : '') + '" data-px-opt="crt">' + (cfg.crt ? 'BẬT' : 'TẮT') + '</button>' +
+          '</div>' +
+          '<div class="px-opt-row">' +
+            '<span>✨ Bụi ô vuông 16-bit &amp; nhãn GOOD!</span>' +
+            '<button type="button" class="px-switch ' + (cfg.sparks ? 'on' : '') + '" data-px-opt="sparks">' + (cfg.sparks ? 'BẬT' : 'TẮT') + '</button>' +
+          '</div>' +
+          '<div class="px-opt-row">' +
+            '<span>🔤 Font Full Retro (VT323 toàn tập)</span>' +
+            '<button type="button" class="px-switch ' + (cfg.fullRetroFont ? 'on' : '') + '" data-px-opt="fullRetroFont">' + (cfg.fullRetroFont ? 'BẬT' : 'TẮT') + '</button>' +
+          '</div>' +
+        '</div>' +
+
+        '<div class="px-status-foot">' +
+          '💡 Chuyển qua lại bất cứ lúc nào — dữ liệu Lịch, Xu, Tarot &amp; Tủ Đồ luôn giữ nguyên 100%!' +
+        '</div>' +
+      '</div>'
+    );
   }
 
   function openPixelStudio() {
     let modal = document.getElementById('pxStudioModal');
+    let prevScroll = 0;
     if (!modal) {
       modal = document.createElement('div');
       modal.id = 'pxStudioModal';
       modal.className = 'modal-backdrop px-studio-backdrop';
-      modal.addEventListener('click', (e) => {
+      modal.addEventListener('click', function (e) {
         if (e.target === modal) modal.classList.remove('open');
       });
       document.body.appendChild(modal);
+    } else {
+      const oldBox = modal.querySelector('.px-studio-box');
+      if (oldBox) prevScroll = oldBox.scrollTop;
     }
 
     modal.innerHTML = buildStudioModalHtml();
     modal.classList.add('open');
 
-    modal.querySelector('#pxStudioCloseBtn').addEventListener('click', () => {
+    const newBox = modal.querySelector('.px-studio-box');
+    if (newBox && prevScroll > 0) newBox.scrollTop = prevScroll;
+
+    modal.querySelector('#pxStudioCloseBtn').addEventListener('click', function () {
       modal.classList.remove('open');
     });
 
-    modal.querySelectorAll('[data-px-mode]').forEach(btn => {
-      btn.addEventListener('click', () => {
+    modal.querySelectorAll('[data-px-mode]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
         const nextMode = btn.dataset.pxMode;
         setPixelMode(nextMode);
         if (nextMode !== 'sketch' && cfg.sfx8bit) play8BitSfx('switch');
@@ -2019,22 +2527,45 @@
       });
     });
 
-    modal.querySelectorAll('[data-px-res]').forEach(btn => {
-      btn.addEventListener('click', () => {
+    modal.querySelectorAll('[data-px-scene]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        cfg.scene = btn.dataset.pxScene || 'crepe';
+        saveCfg();
+        applyPixelClasses();
+        if (isPixelActive() && cfg.sfx8bit) play8BitSfx('tap');
+        openPixelStudio();
+      });
+    });
+
+    modal.querySelectorAll('[data-px-acc]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        cfg.accPin = btn.dataset.pxAcc || 'auto';
+        saveCfg();
+        refreshMascotVisual();
+        if (isPixelActive() && cfg.sfx8bit) play8BitSfx('tap');
+        openPixelStudio();
+      });
+    });
+
+    modal.querySelectorAll('[data-px-res]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
         cfg.autoRes = Number(btn.dataset.pxRes) || 48;
         saveCfg();
+        const cv = document.getElementById('pxAutoCanvas');
+        if (cv) cv._pxCacheKey = '';
         refreshMascotVisual();
         if (cfg.sfx8bit) play8BitSfx('tap');
         openPixelStudio();
       });
     });
 
-    modal.querySelectorAll('[data-px-opt]').forEach(btn => {
-      btn.addEventListener('click', () => {
+    modal.querySelectorAll('[data-px-opt]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
         const key = btn.dataset.pxOpt;
         cfg[key] = !cfg[key];
         saveCfg();
         applyPixelClasses();
+        refreshMascotVisual();
         if (isPixelActive() && cfg.sfx8bit) play8BitSfx('tap');
         openPixelStudio();
       });
@@ -2042,7 +2573,7 @@
   }
 
   /* ==========================================================================
-     PHẦN 8: ÁP DỤNG TRẠNG THÁI, HOOK TỰ ĐỒNG BỘ & KHỞI CHẠY
+     PHẦN 8: ÁP DỤNG TRẠNG THÁI, HOOK ZERO-LAG & KHỞI CHẠY
      ========================================================================== */
   function applyPixelClasses() {
     const html = document.documentElement;
@@ -2051,68 +2582,67 @@
     html.classList.toggle('px-tama', cfg.mode === 'tamagotchi');
     html.classList.toggle('px-crt-on', isPixelActive() && cfg.crt);
     html.classList.toggle('px-full-retro', isPixelActive() && cfg.fullRetroFont);
+    html.setAttribute('data-px-scene', cfg.scene || 'crepe');
     updateModeButtonLabel();
   }
 
   function setPixelMode(mode) {
-    if (!['sketch', 'auto', 'tamagotchi'].includes(mode)) return;
+    if (['sketch', 'auto', 'tamagotchi'].indexOf(mode) === -1) return;
     cfg.mode = mode;
     saveCfg();
     applyPixelClasses();
     refreshMascotVisual();
 
     if (typeof showToast === 'function') {
-      if (mode === 'auto') showToast('👾 Đã bật chế độ Pixel 100% Tủ Đồ!');
-      else if (mode === 'tamagotchi') showToast('🐾 Đã bật chế độ Pixel Tamagotchi vẽ tay!');
+      if (mode === 'auto') showToast('👾 Đã bật Cozy Pixel 100% Tủ Đồ!');
+      else if (mode === 'tamagotchi') showToast('🐾 Đã bật Cozy Pixel 16-Bit!');
       else showToast('✏️ Đã trở về giao diện Nét Vẽ gốc!');
     }
   }
 
   let debouncedRefresh = null;
   function scheduleMascotRefresh() {
-    if (!isPixelActive()) return;
+    if (!isPixelActive() || isSekaiActive()) return;
     clearTimeout(debouncedRefresh);
     debouncedRefresh = setTimeout(refreshMascotVisual, 70);
   }
 
   function installMascotHooks() {
-    // 1. Bọc renderBunnyMascot để bắt mood (happy / tired / sulk) & đổi đồ tức thì
     if (typeof window.renderBunnyMascot === 'function' && !window.renderBunnyMascot._pxWrapped) {
       const origRenderMascot = window.renderBunnyMascot;
-      window.renderBunnyMascot = function (forcedMood = null) {
+      window.renderBunnyMascot = function (forcedMood) {
         origRenderMascot.apply(this, arguments);
-        if (forcedMood) {
-          tamaMood = forcedMood;
-        } else {
-          tamaMood = 'normal';
-        }
+        tamaMood = forcedMood ? forcedMood : 'normal';
         scheduleMascotRefresh();
       };
       window.renderBunnyMascot._pxWrapped = true;
     }
 
-    // 2. Bọc renderStatsAndTheme để bắt đổi Theme (Tarot / Neon / Pastel...)
     if (typeof window.renderStatsAndTheme === 'function' && !window.renderStatsAndTheme._pxWrapped) {
       const origStats = window.renderStatsAndTheme;
       window.renderStatsAndTheme = function () {
         origStats.apply(this, arguments);
-        if (cfg.mode === 'auto') scheduleMascotRefresh();
+        if (cfg.mode === 'auto') {
+          const cv = document.getElementById('pxAutoCanvas');
+          if (cv) cv._pxCacheKey = '';
+          scheduleMascotRefresh();
+        }
       };
       window.renderStatsAndTheme._pxWrapped = true;
     }
 
-    // 3. Chọt linh vật trong chế độ Tamagotchi -> thả tim 8-bit + vui vẻ 3s
     const stage = document.getElementById('bunnyStage');
     if (stage && !stage.dataset.pxPokeBound) {
       stage.dataset.pxPokeBound = '1';
-      stage.addEventListener('click', (e) => {
-        if (!isPixelActive()) return;
+      stage.addEventListener('click', function (e) {
+        if (!isPixelActive() || isSekaiActive()) return;
         if (cfg.sfx8bit) play8BitSfx('poke');
         spawnPixelSparks(e.clientX, e.clientY, 10);
+        spawnPixelPopTag(e.clientX, e.clientY);
         if (cfg.mode === 'tamagotchi') {
           tamaMood = 'happy';
           renderTamagotchiMascot();
-          setTimeout(() => {
+          setTimeout(function () {
             tamaMood = 'normal';
             if (cfg.mode === 'tamagotchi') renderTamagotchiMascot();
           }, 2600);
@@ -2120,17 +2650,18 @@
       });
     }
 
-    // 4. Quan sát nhẹ #bunnyStage (chỉ khi đổi SVG / đổi bình hoa) để tự cập nhật Pixel
     if (stage && !stage.dataset.pxObserved) {
       stage.dataset.pxObserved = '1';
-      const obs = new MutationObserver((muts) => {
-        if (!isPixelActive() || isSyncingVase) return;
-        const touchedSource = muts.some(m => {
+      const obs = new MutationObserver(function (muts) {
+        if (!isPixelActive() || isSyncingVase || isSekaiActive()) return;
+        const touchedSource = muts.some(function (m) {
           const el = m.target && m.target.nodeType === 1 ? m.target : (m.target && m.target.parentElement);
           if (!el) return false;
           if (el.closest('#pxMascotLayer, .px-vase-overlay')) return false;
           if (el.id === 'bunnyStage') {
-            return Array.from(m.addedNodes).some(n => n.nodeType === 1 && n.id !== 'pxMascotLayer' && !n.classList.contains('px-vase-overlay'));
+            return Array.from(m.addedNodes).some(function (n) {
+              return n.nodeType === 1 && n.id !== 'pxMascotLayer' && !n.classList.contains('px-vase-overlay');
+            });
           }
           return true;
         });
@@ -2140,35 +2671,50 @@
     }
   }
 
+  let isFixingCal = false;
+  let calFixRaf = null;
   function fixMobileCalendarGrid() {
-    const card = document.querySelector('.calendar-card') || document.body;
-    const containers = Array.from(card.querySelectorAll('div, ul, section, ol'));
+    if (isFixingCal) return;
+    isFixingCal = true;
+    try {
+      const card = document.querySelector('.calendar-card') || document.body;
+      const containers = Array.from(card.querySelectorAll('div, ul, section, ol'));
 
-    containers.forEach(el => {
-      const kids = Array.from(el.children);
+      containers.forEach(function (el) {
+        if (el.classList.contains('px-cal-weekdays-fixed') || el.classList.contains('px-cal-days-fixed')) return;
+        const kids = Array.from(el.children);
 
-      // 1. Nhận diện đúng hàng 7 thứ (T2..CN)
-      if (kids.length === 7) {
-        const texts = kids.map(k => (k.textContent || '').trim().toUpperCase());
-        const weekdayHits = texts.filter(t => /^(T[2-7]|CN|MON|TUE|WED|THU|FRI|SAT|SUN)$/.test(t)).length;
-        if (weekdayHits >= 6) {
-          el.classList.add('px-cal-weekdays-fixed');
-          return;
+        if (kids.length === 7) {
+          const texts = kids.map(function (k) { return (k.textContent || '').trim().toUpperCase(); });
+          const weekdayHits = texts.filter(function (t) { return /^(T[2-7]|CN|MON|TUE|WED|THU|FRI|SAT|SUN)$/.test(t); }).length;
+          if (weekdayHits >= 6) {
+            el.classList.add('px-cal-weekdays-fixed');
+            return;
+          }
         }
-      }
 
-      // 2. Nhận diện đúng lưới 28–42 ô ngày trong tháng (dùng parseInt, không lỗi regex)
-      if (kids.length >= 28 && kids.length <= 42) {
-        let dayHits = 0;
-        for (let i = 0; i < kids.length; i++) {
-          const raw = (kids[i].textContent || '').trim();
-          const num = parseInt(raw, 10);
-          if (!isNaN(num) && num >= 1 && num <= 31) dayHits++;
+        if (kids.length >= 28 && kids.length <= 42) {
+          let dayHits = 0;
+          for (let i = 0; i < kids.length; i++) {
+            const raw = (kids[i].textContent || '').trim();
+            const num = parseInt(raw, 10);
+            if (!isNaN(num) && num >= 1 && num <= 31) dayHits++;
+          }
+          if (dayHits >= 25) {
+            el.classList.add('px-cal-days-fixed');
+          }
         }
-        if (dayHits >= 25) {
-          el.classList.add('px-cal-days-fixed');
-        }
-      }
+      });
+    } finally {
+      isFixingCal = false;
+    }
+  }
+
+  function scheduleCalendarFix() {
+    if (calFixRaf) return;
+    calFixRaf = window.requestAnimationFrame(function () {
+      calFixRaf = null;
+      fixMobileCalendarGrid();
     });
   }
 
@@ -2179,7 +2725,7 @@
       const origRenderAll = window.renderAll;
       window.renderAll = function () {
         origRenderAll.apply(this, arguments);
-        fixMobileCalendarGrid();
+        scheduleCalendarFix();
       };
       window.renderAll._pxCalWrapped = true;
     }
@@ -2188,7 +2734,7 @@
       const origRenderCal = window.renderCalendar;
       window.renderCalendar = function () {
         origRenderCal.apply(this, arguments);
-        fixMobileCalendarGrid();
+        scheduleCalendarFix();
       };
       window.renderCalendar._pxCalWrapped = true;
     }
@@ -2196,9 +2742,40 @@
     const card = document.querySelector('.calendar-card');
     if (card && !card.dataset.pxCalObserved) {
       card.dataset.pxCalObserved = '1';
-      const calObs = new MutationObserver(() => fixMobileCalendarGrid());
+      const calObs = new MutationObserver(function () {
+        if (!isFixingCal) scheduleCalendarFix();
+      });
       calObs.observe(card, { childList: true, subtree: true });
     }
+  }
+
+  function installGlobalSyncListeners() {
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape') {
+        const m = document.getElementById('pxStudioModal');
+        if (m && m.classList.contains('open')) m.classList.remove('open');
+      }
+    });
+
+    document.addEventListener('visibilitychange', function () {
+      if (!document.hidden && isPixelActive() && !isSekaiActive()) {
+        refreshMascotVisual();
+      }
+    });
+
+    let prevSekai = isSekaiActive();
+    const htmlObs = new MutationObserver(function () {
+      const curSekai = isSekaiActive();
+      if (curSekai !== prevSekai) {
+        prevSekai = curSekai;
+        if (!curSekai && isPixelActive()) {
+          refreshMascotVisual();
+        } else if (curSekai) {
+          syncPixelFlowerVase();
+        }
+      }
+    });
+    htmlObs.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
   }
 
   function bootPixelEngine() {
@@ -2210,22 +2787,22 @@
     mountModeButton();
     installMascotHooks();
     installCalendarFixHook();
+    installGlobalSyncListeners();
     applyPixelClasses();
     refreshMascotVisual();
 
-    // Đảm bảo bắt kịp nếu bình hoa, lịch hoặc đồ siêu phẩm load sau vài trăm ms
-    setTimeout(() => {
+    setTimeout(function () {
       install8BitSoundHook();
       installMascotHooks();
       installCalendarFixHook();
       mountModeButton();
-      if (isPixelActive()) refreshMascotVisual();
+      if (isPixelActive() && !isSekaiActive()) refreshMascotVisual();
     }, 500);
   }
 
-  /* API công khai để dễ kiểm tra nhanh trong Console (F12) */
   window.InkDayPixel = {
-    getMode: () => cfg.mode,
+    version: '2.0-cozy-16bit',
+    getMode: function () { return cfg.mode; },
     setMode: setPixelMode,
     openStudio: openPixelStudio,
     refresh: refreshMascotVisual
