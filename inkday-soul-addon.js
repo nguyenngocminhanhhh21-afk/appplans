@@ -2900,7 +2900,7 @@
       [
         { who: 'seal', text: 'Tui cá nửa khay đồ ăn ngon là 5 phút nữa chị ấy sẽ nhìn danh sách việc, gật gù tỏ vẻ suy tư... rồi đi pha nước uống hén!' },
         { who: 'swan', text: 'Một hành động mang tính nghi thức cao trước khi trì hoãn. Nếu cậu ấy thực sự làm xong trước thì Hải Cẩu tính sao?' },
-        { who: 'seal', text: 'Thì tui im re 1 tiếng không khịa nữa, kèm tặng 'Chị' một cái vỗ tay bằng hai cái vây cụt này luôn hén!!', juicy: true }
+        { who: 'seal', text: 'Thì tui im re 1 tiếng không khịa nữa, kèm tặng chị một cái vỗ tay bằng hai cái vây cụt này luôn hén!!', juicy: true }
       ],
       [
         { who: 'bunny', text: 'Ê Hải Cẩu, sao tui thấy độ lươn của mày lúc trốn việc giống hệt kiểu mấy đứa sinh đôi hay cãi lộn nhau vậy?' },
