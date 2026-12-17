@@ -1,37 +1,41 @@
 /* ============================================================================
-   INKDAY SOUL ADD-ON v2.0 (inkday-soul-addon.js — "SỔ CÓ HỒN" 10 TRONG 1)
-   Bản nâng cấp toàn diện: Nét vẽ tay độc quyền (Hand-Inked Sketchbook & Pastel
-   Watercolor), tương thích mượt mà cả Máy tính (Desktop Open-Notebook + Phím tắt
-   + Kéo thả chuột) lẫn Điện thoại (Bottom-Sheet chuẩn Safe-Area + Cảm ứng vuốt
-   + Nghiêng & Lắc vật lý + Web Share), đồng bộ 100% Vẽ tay, Pixel 8-bit & Dark!
-
-   Trọn bộ 10 tính năng giàu cảm xúc:
-     1. 💬 Hội Nói Xấu Linh Vật (Avatar vẽ tay độc quyền + Bắt quả tang thu hồi + Chat tự do)
-     2. 📰 Nhật Báo InkDay Weekly (Minh họa phóng sự vẽ tay + Góc vinh danh nỗ lực + Xuất PNG)
-     3. 🧾 Máy In Hóa Đơn Nhân Phẩm (Thu ngân Hải Cẩu vẽ tay + Phiếu giảm áp lực + Kho lưu & PNG)
-     4. 📮 Bưu Thiếp Đi Bụi (10 danh thắng vẽ tay riêng biệt + Ghi tái bút kỷ niệm + Xuất PNG)
-     5. 🖍️ Bút Dạ Quang & Sticky Note UV (Quẹt kéo tô lịch PC/Mobile + Ghim note + Đèn soi UV)
-     6. ⭐ Hũ Sao Giấy Gấp Tay 2D (Sao phồng vẽ mặt kawaii + Kéo ném sao + Nghiêng/Lắc + Tự gấp sao ước)
-     7. 🔺 Gấp Giấy Đông-Tây-Nam-Bắc (Hoạt ảnh 60fps + Chạm cánh giấy + 3 chế độ + Đồng hồ 5 phút khởi động)
-     8. 🛂 Hộ Chiếu Thời Gian (12 con dấu cao su SVG vẽ tay độc quyền + Đóng mộc CỘP! + Xuất Hộ chiếu PNG)
-     9. 💌 Hộp Thư Thời Gian & Lọ Điều Nhỏ Bé (Thư gửi tương lai đóng dấu sáp + Nhật ký biết ơn tự kết sao)
-    10. 🍵 Trạm Trà Tĩnh Tâm (Pha 4 vị trà vẽ tay theo giờ thực + Nhịp thở 4-4-4 chữa lành + Quẻ đáy tách)
-
-   Chuẩn ES2017 sạch 100% cho Safari iOS / Android / Chrome / Edge, bảo toàn
-   100% dữ liệu cũ (inkday_soul_v1), gắn gọn vào khay Tiện ích (#tidyItems).
+   INKDAY SOUL ADD-ON v2.1 
+   Nâng cấp toàn diện:
+     - Engine vẽ tay "InkSketch v2.1" (nét mực nâu mận ấm #352333, màu nước mềm,
+       tỷ lệ chibi liền lạc cho Thỏ Mochi / Hải Cẩu Pudding / Thiên Nga Odette)
+     - Engine Pixel 8-bit thật (html.px-mode tự động chuyển khung viền, bóng đổ,
+       canvas primitive, nền giấy, sticker SVG & sprite linh vật sang lưới 8-bit)
+     - Delta-time chuẩn 60Hz/120Hz, offscreen paper cache, không alloc DOM/frame
+     - Lưu trữ v3 tương thích ngược 100% inkday_soul_v1 + hỗ trợ Auto-Chat 20p
+   Chuẩn ES2017 sạch 100% cho Safari iOS / Android / Chrome / Edge.
    ============================================================================ */
 (function () {
   'use strict';
 
-  if (window.__INKDAY_SOUL_V1_LOADED__ || window.__INKDAY_SOUL_V2_LOADED__) return;
+  if (
+    window.__INKDAY_SOUL_V1_LOADED__ ||
+    window.__INKDAY_SOUL_V2_LOADED__ ||
+    window.__INKDAY_SOUL_V21_LOADED__
+  ) {
+    return;
+  }
   window.__INKDAY_SOUL_V1_LOADED__ = true;
   window.__INKDAY_SOUL_V2_LOADED__ = true;
+  window.__INKDAY_SOUL_V21_LOADED__ = true;
 
   var STORAGE_KEY = 'inkday_soul_v1';
-  var DATA_VERSION = 2;
+  var DATA_VERSION = 3;
+  var AUTO_CHAT_INTERVAL_MS = 20 * 60 * 1000;
+  var MAX_CHAT_LOG = 120;
+  var MAX_CUSTOM_STARS = 30;
+  var MAX_LITTLE_JOYS = 60;
+  var MAX_STICKY_NOTES = 24;
+  var MAX_RECEIPTS = 24;
+  var MAX_POSTCARDS = 32;
+  var MAX_CAPSULES = 30;
 
   /* --------------------------------------------------------------------------
-     1. HÀM TIỆN ÍCH AN TOÀN & TƯƠNG THÍCH HOST APP 100%
+     1. HÀM TIỆN ÍCH AN TOÀN & TƯƠNG THÍCH HOST APP
      -------------------------------------------------------------------------- */
   var internalToastTimer = null;
 
@@ -47,7 +51,6 @@
         return;
       }
     } catch (_) {}
-    // Fallback toast tự thân nếu chạy độc lập hoặc host chưa gắn showToast
     try {
       var el = document.getElementById('soulFallbackToast');
       if (!el) {
@@ -96,6 +99,12 @@
     return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate());
   }
 
+  function formatTimeHm(ts) {
+    var d = new Date(Number(ts) || Date.now());
+    if (isNaN(d.getTime())) d = new Date();
+    return pad2(d.getHours()) + ':' + pad2(d.getMinutes());
+  }
+
   function parseDateKeySafe(ymd) {
     if (typeof ymd !== 'string') return new Date();
     var p = ymd.split('-');
@@ -118,6 +127,13 @@
     return Math.round((b.getTime() - a.getTime()) / 86400000);
   }
 
+  function formatVnDate(ymd) {
+    if (typeof ymd !== 'string') return '';
+    var p = ymd.split('-');
+    if (p.length !== 3) return ymd;
+    return p[2] + '/' + p[1] + '/' + p[0];
+  }
+
   function getSelectedDateSafe() {
     try {
       if (typeof selectedDate !== 'undefined' && selectedDate) return selectedDate;
@@ -136,7 +152,6 @@
       if (typeof viewMonth !== 'undefined' && typeof viewMonth === 'number') m = viewMonth;
       else if (typeof window.viewMonth === 'number') m = window.viewMonth;
     } catch (_) {}
-    // Dự phòng đọc từ tiêu đề lịch trên DOM nếu biến cục bộ đóng gói
     try {
       var titleEl = document.querySelector('#monthTitle, .cal-title, .month-label, [data-month-title]');
       if (titleEl && titleEl.textContent) {
@@ -152,13 +167,6 @@
       }
     } catch (_) {}
     return { year: y, month: m };
-  }
-
-  function formatVnDate(ymd) {
-    if (typeof ymd !== 'string') return '';
-    var p = ymd.split('-');
-    if (p.length !== 3) return ymd;
-    return p[2] + '/' + p[1] + '/' + p[0];
   }
 
   function getHostState() {
@@ -218,27 +226,46 @@
     return null;
   }
 
-  /* Chuẩn hóa Canvas HiDPI sắc nét trên cả MacBook Retina & iPhone 3x */
+  function isTypingElement(el) {
+    if (!el) return false;
+    var tag = el.tagName;
+    return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || Boolean(el.isContentEditable);
+  }
+
+  /* Chuẩn hóa Canvas HiDPI — chỉ resize & ghi DOM attribute khi thực sự thay đổi */
   function setupHiDPICanvas(canvas, logicalW, logicalH, maxDpr) {
     if (!canvas) return null;
-    var dpr = isPixelMode() ? 1 : clampNum(window.devicePixelRatio || 1, 1, maxDpr || 2.5);
+    var px = isPixelMode();
+    var dpr = px ? 1 : clampNum(window.devicePixelRatio || 1, 1, maxDpr || 2.5);
     var bw = Math.round(logicalW * dpr);
     var bh = Math.round(logicalH * dpr);
-    if (canvas.width !== bw || canvas.height !== bh) {
+    var pxStr = px ? '1' : '0';
+    var lwStr = String(logicalW);
+    var lhStr = String(logicalH);
+    var dprStr = String(dpr);
+
+    if (
+      canvas.width !== bw ||
+      canvas.height !== bh ||
+      canvas.getAttribute('data-px') !== pxStr ||
+      canvas.getAttribute('data-dpr') !== dprStr
+    ) {
       canvas.width = bw;
       canvas.height = bh;
+      canvas.setAttribute('data-lw', lwStr);
+      canvas.setAttribute('data-lh', lhStr);
+      canvas.setAttribute('data-dpr', dprStr);
+      canvas.setAttribute('data-px', pxStr);
     }
-    canvas.setAttribute('data-lw', String(logicalW));
-    canvas.setAttribute('data-lh', String(logicalH));
     var g = canvas.getContext('2d');
     if (!g) return null;
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
-    g.imageSmoothingEnabled = !isPixelMode();
+    g.imageSmoothingEnabled = !px;
     return g;
   }
 
   /* --------------------------------------------------------------------------
-     2. WEB AUDIO API — ÂM THANH CƠ HỌC & CHUÔNG GIÓ TRÀ THIỀN OFFLINE 100%
+     2. WEB AUDIO API — TỰ ĐỒNG BỘ CHẤT ÂM GIẤY TAY & 8-BIT PIXEL OFFLINE
      -------------------------------------------------------------------------- */
   var soulAudioCtx = null;
 
@@ -261,14 +288,18 @@
     if (!ac) return;
     try {
       var now = ac.currentTime;
+      var px = isPixelMode();
       var tone = function (freq, delay, dur, type, vol, toFreq) {
         var osc = ac.createOscillator();
         var g = ac.createGain();
-        osc.type = type || 'sine';
+        osc.type = px && type === 'sine' ? 'square' : (type || 'sine');
         osc.frequency.setValueAtTime(freq, now + delay);
-        if (toFreq) osc.frequency.exponentialRampToValueAtTime(toFreq, now + delay + dur);
+        if (toFreq) {
+          osc.frequency.exponentialRampToValueAtTime(toFreq, now + delay + dur);
+        }
+        var peak = px && osc.type === 'square' ? (vol || 0.03) * 0.55 : (vol || 0.038);
         g.gain.setValueAtTime(0.0001, now + delay);
-        g.gain.linearRampToValueAtTime(vol || 0.038, now + delay + 0.012);
+        g.gain.linearRampToValueAtTime(peak, now + delay + 0.012);
         g.gain.exponentialRampToValueAtTime(0.0001, now + delay + dur);
         osc.connect(g);
         g.connect(ac.destination);
@@ -279,7 +310,10 @@
         var len = Math.max(1, Math.floor(ac.sampleRate * dur));
         var buf = ac.createBuffer(1, len, ac.sampleRate);
         var d = buf.getChannelData(0);
-        for (var i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+        for (var i = 0; i < len; i++) {
+          var v = Math.random() * 2 - 1;
+          d[i] = px ? (v > 0 ? 0.7 : -0.7) : v;
+        }
         var src = ac.createBufferSource();
         src.buffer = buf;
         var flt = ac.createBiquadFilter();
@@ -297,60 +331,60 @@
       };
 
       if (kind === 'tap') {
-        tone(640, 0, 0.055, 'sine', 0.025, 820);
+        tone(640, 0, 0.055, 'sine', 0.024, 840);
       } else if (kind === 'print') {
         for (var i = 0; i < 8; i++) {
-          noise(i * 0.072, 0.038, 2200 + (i % 3) * 400, 0.03, 3.0);
-          tone(420 + (i % 2) * 90, i * 0.072, 0.034, 'square', 0.012);
+          noise(i * 0.07, 0.036, 2200 + (i % 3) * 400, 0.028, 3.0);
+          tone(420 + (i % 2) * 90, i * 0.07, 0.034, 'square', 0.011);
         }
       } else if (kind === 'tear') {
-        noise(0, 0.24, 3200, 0.06, 1.4);
-        noise(0.06, 0.16, 4800, 0.042, 2.0);
+        noise(0, 0.24, 3200, 0.055, 1.4);
+        noise(0.06, 0.16, 4800, 0.04, 2.0);
       } else if (kind === 'stamp' || kind === 'wax') {
         tone(145, 0, 0.14, 'triangle', 0.085, 54);
-        noise(0, 0.075, 880, 0.05, 1.0);
-        if (kind === 'wax') tone(520, 0.08, 0.14, 'sine', 0.028, 690);
+        noise(0, 0.075, 880, 0.048, 1.0);
+        if (kind === 'wax') tone(520, 0.08, 0.14, 'sine', 0.026, 690);
       } else if (kind === 'unseal') {
-        noise(0, 0.11, 2800, 0.038, 1.8);
-        tone(523.25, 0.05, 0.18, 'triangle', 0.038);
-        tone(659.25, 0.14, 0.18, 'triangle', 0.038);
-        tone(783.99, 0.23, 0.22, 'triangle', 0.044);
-        tone(1046.5, 0.34, 0.32, 'sine', 0.04);
+        noise(0, 0.1, 2800, 0.035, 1.8);
+        tone(523.25, 0.05, 0.18, 'triangle', 0.036);
+        tone(659.25, 0.14, 0.18, 'triangle', 0.036);
+        tone(783.99, 0.23, 0.22, 'triangle', 0.042);
+        tone(1046.5, 0.34, 0.3, 'sine', 0.036);
       } else if (kind === 'fold') {
-        noise(0, 0.08, 2400, 0.034, 2.2);
-        tone(560, 0.01, 0.07, 'sine', 0.024, 740);
+        noise(0, 0.08, 2400, 0.032, 2.2);
+        tone(560, 0.01, 0.07, 'sine', 0.022, 740);
       } else if (kind === 'chat') {
-        tone(680, 0, 0.085, 'sine', 0.034, 940);
+        tone(px ? 740 : 680, 0, 0.075, 'sine', 0.03, px ? 980 : 940);
       } else if (kind === 'clink') {
-        tone(1460 + Math.random() * 460, 0, 0.12, 'sine', 0.024, 2020);
+        tone(1460 + Math.random() * 440, 0, 0.11, 'sine', 0.022, 2020);
       } else if (kind === 'pour') {
         for (var p = 0; p < 6; p++) {
-          noise(p * 0.065, 0.07, 1100 + p * 160, 0.024, 2.6);
+          noise(p * 0.065, 0.07, 1100 + p * 160, 0.022, 2.6);
           tone(360 + p * 55, p * 0.065, 0.06, 'sine', 0.015);
         }
       } else if (kind === 'chime') {
-        tone(528, 0, 0.65, 'sine', 0.026);
-        tone(792, 0.08, 0.55, 'sine', 0.018);
+        tone(528, 0, 0.65, 'sine', 0.025);
+        tone(792, 0.08, 0.52, 'sine', 0.016);
       } else if (kind === 'reveal') {
-        tone(523.25, 0, 0.12, 'triangle', 0.038);
-        tone(659.25, 0.09, 0.12, 'triangle', 0.038);
-        tone(783.99, 0.18, 0.2, 'triangle', 0.046);
+        tone(523.25, 0, 0.11, 'triangle', 0.036);
+        tone(659.25, 0.09, 0.11, 'triangle', 0.036);
+        tone(783.99, 0.18, 0.2, 'triangle', 0.042);
       }
     } catch (_) {}
   }
 
   /* --------------------------------------------------------------------------
-     3. XUẤT & CHIA SẺ ẢNH PNG ĐA NỀN TẢNG (PC DOWNLOAD + MOBILE SHARE + PREVIEW)
+     3. XUẤT & CHIA SẺ ẢNH PNG ĐA NỀN TẢNG
      -------------------------------------------------------------------------- */
   function showImageFallbackPreview(dataUrl, filename) {
     var old = document.getElementById('soulImgPreviewOverlay');
     if (old && old.parentNode) old.parentNode.removeChild(old);
     var wrap = document.createElement('div');
     wrap.id = 'soulImgPreviewOverlay';
-    wrap.style.cssText = 'position:fixed;inset:0;z-index:10099;background:rgba(18,14,28,0.82);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:18px;gap:12px;';
+    wrap.style.cssText = 'position:fixed;inset:0;z-index:10099;background:rgba(18,14,28,0.84);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:18px;gap:12px;';
     wrap.innerHTML =
-      '<div style="color:#FFFDF7;font-family:var(--font-hand,sans-serif);font-size:14px;font-weight:800;text-align:center;">📱 Nhấn giữ vào ảnh bên dưới để Lưu về máy / Chia sẻ (' + escHtml(filename) + ')</div>' +
-      '<img src="' + dataUrl + '" alt="Preview" style="max-width:min(92vw,460px);max-height:72vh;border-radius:14px;border:3px solid #FFFDF7;box-shadow:0 12px 32px rgba(0,0,0,0.4);" />' +
+      '<div style="color:#FFFDF7;font-family:var(--font-hand,sans-serif);font-size:14px;font-weight:800;text-align:center;">📱 Nhấn giữ vào ảnh để Lưu về máy / Chia sẻ (' + escHtml(filename) + ')</div>' +
+      '<img src="' + dataUrl + '" alt="Preview" style="max-width:min(92vw,460px);max-height:72vh;border-radius:' + (isPixelMode() ? '0' : '14px') + ';border:3px solid #FFFDF7;box-shadow:0 12px 32px rgba(0,0,0,0.4);' + (isPixelMode() ? 'image-rendering:pixelated;' : '') + '" />' +
       '<button type="button" class="soul-btn primary" id="soulCloseImgPreview">Đóng khung xem ảnh</button>';
     wrap.addEventListener('click', function (e) {
       if (e.target === wrap || e.target.id === 'soulCloseImgPreview') {
@@ -372,7 +406,6 @@
             } catch (_) {}
             return;
           }
-          // Ưu tiên Web Share API trên điện thoại khi người dùng bấm nút Chia sẻ
           if (preferShare && navigator && typeof navigator.share === 'function' && typeof File === 'function') {
             try {
               var shareFile = new File([blob], safeName, { type: 'image/png' });
@@ -388,7 +421,6 @@
               }
             } catch (_) {}
           }
-          // Tải qua Blob URL sạch sẽ cho cả PC & Safari iOS 15+
           var url = URL.createObjectURL(blob);
           var a = document.createElement('a');
           a.href = url;
@@ -405,8 +437,7 @@
         }, 'image/png');
         return;
       }
-      var dataUrl = canvas.toDataURL('image/png');
-      showImageFallbackPreview(dataUrl, safeName);
+      showImageFallbackPreview(canvas.toDataURL('image/png'), safeName);
       playSoulSfx('reveal');
     } catch (_) {
       safeToast('Không xuất trực tiếp được trên trình duyệt này, bạn chụp màn hình giúp mình nha!');
@@ -414,7 +445,7 @@
   }
 
   /* --------------------------------------------------------------------------
-     4. LƯU TRỮ DỮ LIỆU TƯƠNG THÍCH NGƯỢC 100% (inkday_soul_v1 -> v2)
+     4. LƯU TRỮ DỮ LIỆU v3 (TƯƠNG THÍCH NGƯỢC inkday_soul_v1 + AUTO-CHAT 20P)
      -------------------------------------------------------------------------- */
   function createDefaultCapsules() {
     var today = formatDateKeySafe(new Date());
@@ -422,7 +453,7 @@
       {
         id: 'tc-welcome-v2',
         title: 'Gửi người đang cố gắng mỗi ngày ✨',
-        body: 'Chào chủ sổ thân thương!\nDù hôm nay bạn tick được thật nhiều việc hay chỉ vừa đủ sức đi qua một ngày dài, tụi mình (Bé Thỏ, Hải Cẩu & Thiên Nga) vẫn muốn nhắc rằng: Bạn đã làm rất tốt rồi đó.\nHãy cứ bước từng bước nhỏ, uống đủ nước và dịu dàng với chính mình nha!',
+        body: 'Chào chủ sổ thân thương!\nDù hôm nay bạn tick được thật nhiều việc hay chỉ vừa đủ sức đi qua một ngày dài, tụi mình (Thỏ Mochi, Hải Cẩu & Thiên Nga) vẫn muốn nhắc rằng: Bạn đã làm rất tốt rồi đó.\nHãy bước từng bước nhỏ, uống đủ nước và dịu dàng với chính mình nha!',
         from: 'Hội Linh Vật InkDay',
         createdAt: today,
         unlockDate: today,
@@ -436,13 +467,15 @@
 
   function createDefaultSoulData() {
     var today = formatDateKeySafe(new Date());
+    var nowTs = Date.now();
     return {
       version: DATA_VERSION,
-      lastVisitTs: Date.now(),
+      lastVisitTs: nowTs,
       chatUnread: 1,
       chatLastDay: '',
+      autoChatLastTs: nowTs,
       chatLog: [],
-      highlights: {},        // { 'YYYY-MM-DD': 'pink'|'mint'|'yellow'|'lavender'|'sky' }
+      highlights: {},
       stickyNotes: [
         {
           id: 'sn-welcome',
@@ -459,9 +492,8 @@
       stampedVisas: ['visa-arrival'],
       wardrobeVisitsToday: { date: '', count: 0 },
       postponeCountToday: { date: '', count: 0 },
-      // Dữ liệu mới v2.0 giàu ý nghĩa
-      customStars: [],       // [{ id, title, kind: 'wish'|'gratitude', color, date }]
-      littleJoys: [],        // [{ id, text, tag, date }]
+      customStars: [],
+      littleJoys: [],
       timeCapsules: createDefaultCapsules(),
       teaStats: {
         totalCups: 0,
@@ -484,9 +516,21 @@
       out.lastVisitTs = Number(p.lastVisitTs) || Date.now();
       out.chatUnread = Math.max(0, Math.floor(Number(p.chatUnread) || 0));
       out.chatLastDay = typeof p.chatLastDay === 'string' ? p.chatLastDay : '';
-      out.chatLog = Array.isArray(p.chatLog) ? p.chatLog.slice(-45) : [];
+      out.autoChatLastTs = Number(p.autoChatLastTs) || out.lastVisitTs || Date.now();
+      out.chatLog = Array.isArray(p.chatLog) ? p.chatLog.slice(-MAX_CHAT_LOG).map(function (m, idx) {
+        return {
+          id: m && m.id ? String(m.id) : ('cm-ld-' + idx),
+          who: m && m.who ? String(m.who) : 'bunny',
+          name: m && m.name ? String(m.name) : '',
+          text: m && typeof m.text !== 'undefined' ? String(m.text) : '',
+          juicy: Boolean(m && m.juicy),
+          recalled: Boolean(m && m.recalled),
+          peeked: Boolean(m && m.peeked),
+          ts: Number(m && m.ts) || Date.now()
+        };
+      }) : [];
       out.highlights = (p.highlights && typeof p.highlights === 'object') ? p.highlights : {};
-      out.stickyNotes = Array.isArray(p.stickyNotes) ? p.stickyNotes.slice(0, 24).map(function (n) {
+      out.stickyNotes = Array.isArray(p.stickyNotes) ? p.stickyNotes.slice(0, MAX_STICKY_NOTES).map(function (n) {
         return {
           id: n.id || ('sn-' + Math.random().toString(36).slice(2, 8)),
           text: String(n.text || ''),
@@ -496,19 +540,18 @@
           createdAt: n.createdAt || formatDateKeySafe(new Date())
         };
       }) : def.stickyNotes;
-      out.receipts = Array.isArray(p.receipts) ? p.receipts.slice(0, 20) : [];
-      out.postcards = Array.isArray(p.postcards) ? p.postcards.slice(0, 32) : [];
+      out.receipts = Array.isArray(p.receipts) ? p.receipts.slice(0, MAX_RECEIPTS) : [];
+      out.postcards = Array.isArray(p.postcards) ? p.postcards.slice(0, MAX_POSTCARDS) : [];
       out.unreadPostcards = Math.max(0, Math.floor(Number(p.unreadPostcards) || 0));
       out.stampedVisas = Array.isArray(p.stampedVisas) ? p.stampedVisas.slice() : ['visa-arrival'];
       if (out.stampedVisas.indexOf('visa-arrival') === -1) out.stampedVisas.unshift('visa-arrival');
       if (p.wardrobeVisitsToday && typeof p.wardrobeVisitsToday === 'object') out.wardrobeVisitsToday = p.wardrobeVisitsToday;
       if (p.postponeCountToday && typeof p.postponeCountToday === 'object') out.postponeCountToday = p.postponeCountToday;
 
-      // Trường mới v2.0 (tự khởi tạo mượt nếu nâng cấp từ v1.0)
-      out.customStars = Array.isArray(p.customStars) ? p.customStars.slice(-40) : [];
-      out.littleJoys = Array.isArray(p.littleJoys) ? p.littleJoys.slice(0, 50) : [];
+      out.customStars = Array.isArray(p.customStars) ? p.customStars.slice(-MAX_CUSTOM_STARS) : [];
+      out.littleJoys = Array.isArray(p.littleJoys) ? p.littleJoys.slice(0, MAX_LITTLE_JOYS) : [];
       out.timeCapsules = Array.isArray(p.timeCapsules) && p.timeCapsules.length > 0
-        ? p.timeCapsules.slice(0, 25)
+        ? p.timeCapsules.slice(0, MAX_CAPSULES)
         : def.timeCapsules;
       if (p.teaStats && typeof p.teaStats === 'object') {
         out.teaStats = {
@@ -533,6 +576,11 @@
     } catch (_) {}
   }
 
+  function persistLastVisit() {
+    soul.lastVisitTs = Date.now();
+    saveSoulData();
+  }
+
   function countReadyTimeCapsules() {
     var today = formatDateKeySafe(new Date());
     if (!Array.isArray(soul.timeCapsules)) return 0;
@@ -542,20 +590,19 @@
   }
 
   /* --------------------------------------------------------------------------
-     5. CSS ĐA THIẾT BỊ (PC OPEN-NOTEBOOK + MOBILE BOTTOM-SHEET + PIXEL & DARK)
+     5. CSS ĐA THIẾT BỊ + ĐỒNG BỘ 100% SKETCHBOOK & PIXEL 8-BIT (html.px-mode)
      -------------------------------------------------------------------------- */
   function injectSoulStyles() {
     if (document.getElementById('inkdaySoulStyles')) return;
     var css = document.createElement('style');
     css.id = 'inkdaySoulStyles';
     css.textContent = `
-      /* Fallback Toast khi chạy độc lập */
       #soulFallbackToast {
         position: fixed;
         bottom: calc(22px + env(safe-area-inset-bottom, 0px));
         left: 50%;
         transform: translateX(-50%) translateY(20px);
-        background: #221A26;
+        background: #2C1D2E;
         color: #FFFDF7;
         border: 2px solid #FFFDF7;
         border-radius: 999px;
@@ -576,15 +623,14 @@
         transform: translateX(-50%) translateY(0);
       }
 
-      /* Nút Sổ Có Hồn trong khay Tiện ích (#inkdayUtilityTray) & Fallback Pill */
       #inkdayUtilityTray #soulDockBtn,
       #soulStandaloneFab {
         background: linear-gradient(135deg, #FFE4F2 0%, #FEF3C7 100%) !important;
-        color: #221A26 !important;
+        color: #2C1D2E !important;
         position: relative !important;
         display: inline-flex !important;
         align-items: center !important;
-        gap: 5px !important;
+        gap: 6px !important;
       }
       #soulStandaloneFab {
         position: fixed !important;
@@ -593,17 +639,18 @@
         z-index: 9980;
         padding: 8px 13px;
         border-radius: 999px;
-        border: 2.4px solid #221A26;
-        box-shadow: 3px 4px 0px #221A26;
+        border: 2.4px solid #352333;
+        box-shadow: 3px 4px 0px #352333;
         font-family: var(--font-hand, system-ui, sans-serif);
         font-size: 13px;
         font-weight: 800;
         cursor: pointer;
       }
       #soulDockBtn .soul-btn-doodle,
-      #soulStandaloneFab .soul-btn-doodle {
-        width: 18px;
-        height: 18px;
+      #soulStandaloneFab .soul-btn-doodle,
+      .soul-title .soul-btn-doodle {
+        width: 22px;
+        height: 22px;
         display: inline-flex;
         flex-shrink: 0;
       }
@@ -621,7 +668,7 @@
         font-weight: 800;
         align-items: center;
         justify-content: center;
-        border: 1.5px solid #221A26;
+        border: 1.5px solid #352333;
         line-height: 1;
       }
       #soulDockBtn .badge.show,
@@ -634,7 +681,7 @@
         50% { transform: scale(1.12); }
       }
 
-      /* Bút dạ quang Mildliner vẽ tay trực tiếp lên ô ngày Lịch chính */
+      /* Dạ quang Mildliner trực tiếp trên lịch */
       body.soul-painting-active .cal-cell {
         touch-action: none !important;
         user-select: none !important;
@@ -662,7 +709,6 @@
         box-shadow: inset 0 -3.5px 0 rgba(14, 165, 233, 0.52) !important;
       }
 
-      /* Thanh công cụ nổi khi bật chế độ Tô Lịch Trực Tiếp */
       #soulPaintBar {
         position: fixed;
         top: calc(52px + env(safe-area-inset-top, 0px));
@@ -677,10 +723,10 @@
         max-width: calc(100vw - 16px);
         padding: 8px 14px;
         background: var(--surface, #FFFDF7);
-        color: var(--ink, #221A26);
-        border: 2.5px solid var(--ink, #221A26);
+        color: var(--ink, #352333);
+        border: 2.5px solid var(--ink, #352333);
         border-radius: 999px;
-        box-shadow: 4px 5px 0px var(--shadow-color, #221A26);
+        box-shadow: 4px 5px 0px var(--shadow-color, #352333);
         font-family: var(--font-hand, system-ui, sans-serif);
         font-size: 12.5px;
         font-weight: 800;
@@ -690,7 +736,7 @@
         width: 27px;
         height: 27px;
         border-radius: 50%;
-        border: 2px solid #221A26;
+        border: 2px solid #352333;
         cursor: pointer;
         display: inline-flex;
         align-items: center;
@@ -706,14 +752,12 @@
         box-shadow: 0 0 0 2px #FFFFFF, 0 0 0 4px #EC2B7A;
       }
 
-      /* === MODAL TRUNG TÂM "SỔ CÓ HỒN" v2.0 (ADAPTIVE PC & MOBILE) === */
-      #inkSoulModal, #inkSoulModal * {
-        box-sizing: border-box;
-      }
+      /* === MODAL TRUNG TÂM === */
+      #inkSoulModal, #inkSoulModal * { box-sizing: border-box; }
       #inkSoulModal {
         position: fixed;
         inset: 0;
-        background: rgba(20, 15, 29, 0.56);
+        background: rgba(24, 16, 30, 0.56);
         backdrop-filter: blur(5px);
         -webkit-backdrop-filter: blur(5px);
         z-index: 10058;
@@ -722,21 +766,19 @@
         justify-content: center;
         padding: 14px;
       }
-      #inkSoulModal.open {
-        display: flex;
-      }
+      #inkSoulModal.open { display: flex; }
       .soul-sheet {
         width: 100%;
-        max-width: min(840px, calc(100vw - 24px));
-        height: min(680px, 88vh);
-        height: min(680px, 88dvh);
+        max-width: min(850px, calc(100vw - 24px));
+        height: min(690px, 88vh);
+        height: min(690px, 88dvh);
         display: flex;
         flex-direction: column;
         background: var(--surface, #FFFDF7);
-        color: var(--ink, #221A26);
-        border: 3px solid var(--ink, #221A26);
-        border-radius: 24px 20px 24px 22px;
-        box-shadow: 7px 7px 0px var(--shadow-color, #221A26);
+        color: var(--ink, #352333);
+        border: 3px solid var(--ink, #352333);
+        border-radius: 26px 21px 25px 22px;
+        box-shadow: 7px 7px 0px var(--shadow-color, #352333);
         overflow: hidden;
         font-family: var(--font-body, system-ui, -apple-system, sans-serif);
         position: relative;
@@ -750,25 +792,23 @@
         border-color: #00FFFF;
         box-shadow: 0 0 20px rgba(0, 255, 255, 0.22), 5px 5px 0px #00FFFF;
       }
-
       .soul-grab-pill {
         display: none;
         width: 42px;
         height: 4.5px;
         border-radius: 99px;
-        background: rgba(34, 26, 38, 0.26);
+        background: rgba(53, 35, 51, 0.28);
         margin: 7px auto 1px;
         flex-shrink: 0;
       }
-
       .soul-head {
         display: flex;
         align-items: center;
         justify-content: space-between;
         gap: 10px;
         padding: 11px 16px 10px;
-        border-bottom: 2.2px dashed var(--dot-color, rgba(34,26,38,0.2));
-        background: linear-gradient(180deg, rgba(255,242,248,0.55) 0%, rgba(255,253,247,0) 100%);
+        border-bottom: 2.2px dashed var(--dot-color, rgba(53,35,51,0.22));
+        background: linear-gradient(180deg, rgba(255,240,247,0.65) 0%, rgba(255,253,247,0) 100%);
         flex-shrink: 0;
       }
       .soul-title-wrap {
@@ -793,9 +833,9 @@
         font-weight: 800;
         padding: 2px 8px;
         border-radius: 99px;
-        border: 1.6px solid var(--ink, #221A26);
+        border: 1.8px solid var(--ink, #352333);
         background: var(--accent-3, #FEF08A);
-        color: #221A26;
+        color: #2C1D2E;
         white-space: nowrap;
       }
       .soul-kbd-hint {
@@ -809,40 +849,37 @@
       .soul-close {
         width: 34px;
         height: 34px;
-        border-radius: 11px;
-        border: 2.2px solid var(--ink, #221A26);
+        border-radius: 12px 10px 12px 10px;
+        border: 2.2px solid var(--ink, #352333);
         background: var(--accent-3, #FFB5C2);
-        color: var(--badge-text, #221A26);
+        color: var(--badge-text, #2C1D2E);
         font-weight: 900;
         font-size: 14px;
         cursor: pointer;
         display: inline-flex;
         align-items: center;
         justify-content: center;
-        box-shadow: 2px 2px 0px var(--shadow-color, #221A26);
+        box-shadow: 2px 2px 0px var(--shadow-color, #352333);
         flex-shrink: 0;
         transition: transform 0.12s ease;
       }
       .soul-close:hover { transform: scale(1.06) rotate(3deg); }
       .soul-close:active { transform: translate(1.5px, 1.5px); box-shadow: none; }
 
-      /* Bố cục thân sổ: Desktop 2 cột (Mục lục trái + Trang sổ phải), Mobile dọc */
       .soul-workspace {
         display: flex;
         flex: 1 1 auto;
         min-height: 0;
         overflow: hidden;
       }
-
-      /* Mục lục Bookmark Tabs */
       .soul-tabs {
         display: flex;
         flex-direction: column;
         gap: 6px;
-        width: 222px;
+        width: 220px;
         padding: 12px 9px;
         overflow-y: auto;
-        border-right: 2.2px solid var(--ink, #221A26);
+        border-right: 2.2px solid var(--ink, #352333);
         background: var(--surface-soft, #FFF4F9);
         flex-shrink: 0;
         scrollbar-width: thin;
@@ -852,30 +889,29 @@
         width: 100%;
         text-align: left;
         font-family: var(--font-hand, system-ui, sans-serif);
-        font-size: 12.4px;
+        font-size: 12.5px;
         font-weight: 800;
         padding: 8px 10px;
-        border-radius: 13px 11px 13px 10px;
-        border: 2px solid var(--ink, #221A26);
+        border-radius: 14px 10px 13px 11px;
+        border: 2px solid var(--ink, #352333);
         background: var(--surface, #FFFFFF);
-        color: var(--ink, #221A26);
+        color: var(--ink, #352333);
         cursor: pointer;
         display: flex;
         align-items: center;
         justify-content: space-between;
         gap: 6px;
-        position: relative;
         transition: transform 0.14s ease, background-color 0.14s ease, box-shadow 0.14s ease;
       }
       .soul-tab:hover {
         transform: translateX(2px);
-        box-shadow: 2px 2px 0px var(--shadow-color, #221A26);
+        box-shadow: 2px 2px 0px var(--shadow-color, #352333);
       }
       .soul-tab:active { transform: scale(0.97); }
       .soul-tab.active {
         background: var(--accent-1, #EC2B7A);
         color: var(--btn-text, #FFFFFF);
-        box-shadow: 3px 3px 0px var(--shadow-color, #221A26);
+        box-shadow: 3px 3px 0px var(--shadow-color, #352333);
         transform: translateX(3px);
       }
       .soul-tab-lbl {
@@ -887,11 +923,7 @@
         text-overflow: ellipsis;
         white-space: nowrap;
       }
-      .soul-tab-ic {
-        font-size: 15px;
-        line-height: 1;
-        flex-shrink: 0;
-      }
+      .soul-tab-ic { font-size: 15px; line-height: 1; flex-shrink: 0; }
       .soul-tab-dot {
         display: inline-block;
         width: 8px;
@@ -901,8 +933,6 @@
         border: 1.5px solid #FFFFFF;
         flex-shrink: 0;
       }
-
-      /* Trang nội dung bên phải (có chấm dot-grid sổ tay cực dịu) */
       .soul-body {
         padding: 14px 16px 20px;
         overflow-y: auto;
@@ -910,16 +940,12 @@
         -webkit-overflow-scrolling: touch;
         flex: 1 1 auto;
         min-width: 0;
-        background-image: radial-gradient(var(--dot-color, rgba(34,26,38,0.12)) 1.1px, transparent 1.1px);
+        background-image: radial-gradient(var(--dot-color, rgba(53,35,51,0.12)) 1.1px, transparent 1.1px);
         background-size: 18px 18px;
       }
 
-      /* === RESPONSIVE ĐIỆN THOẠI & MÀN HÌNH NHỎ (<= 739px) === */
       @media (max-width: 739px) {
-        #inkSoulModal {
-          align-items: flex-end;
-          padding: 0;
-        }
+        #inkSoulModal { align-items: flex-end; padding: 0; }
         .soul-sheet {
           max-width: 100vw;
           width: 100vw;
@@ -939,9 +965,7 @@
         .soul-kbd-hint { display: none; }
         .soul-head { padding: 8px 14px 9px; }
         .soul-title { font-size: 16.5px; }
-        .soul-workspace {
-          flex-direction: column;
-        }
+        .soul-workspace { flex-direction: column; }
         .soul-tabs {
           flex-direction: row;
           width: 100%;
@@ -950,24 +974,13 @@
           overflow-y: hidden;
           -webkit-overflow-scrolling: touch;
           border-right: none;
-          border-bottom: 2px solid var(--ink, #221A26);
+          border-bottom: 2px solid var(--ink, #352333);
           scrollbar-width: none;
         }
         .soul-tabs::-webkit-scrollbar { display: none; }
-        .soul-tab {
-          width: auto;
-          padding: 7px 11px;
-          border-radius: 12px;
-          white-space: nowrap;
-        }
-        .soul-tab:hover,
-        .soul-tab.active {
-          transform: none;
-        }
-        .soul-body {
-          padding: 12px 12px calc(20px + env(safe-area-inset-bottom, 0px));
-        }
-        /* Chống iOS Safari tự phóng to màn hình khi chạm vào ô nhập liệu */
+        .soul-tab { width: auto; padding: 7px 11px; border-radius: 12px; white-space: nowrap; }
+        .soul-tab:hover, .soul-tab.active { transform: none; }
+        .soul-body { padding: 12px 12px calc(20px + env(safe-area-inset-bottom, 0px)); }
         #inkSoulModal input[type="text"],
         #inkSoulModal input[type="date"],
         #inkSoulModal textarea,
@@ -976,14 +989,14 @@
         }
       }
 
-      /* Thẻ & Nút bấm phong cách Vẽ tay Sổ Tay */
+      /* Thẻ & nút phong cách sổ tay vẽ tay */
       .soul-card {
         background: var(--surface-soft, #FFF7FB);
-        border: 2.2px solid var(--ink, #221A26);
-        border-radius: 17px 15px 18px 15px;
+        border: 2.2px solid var(--ink, #352333);
+        border-radius: 18px 14px 19px 15px;
         padding: 12px;
         margin-bottom: 11px;
-        box-shadow: 2.5px 3px 0px rgba(34, 26, 38, 0.12);
+        box-shadow: 2.5px 3px 0px rgba(53, 35, 51, 0.14);
       }
       .soul-sec-head {
         font-family: var(--font-hand, system-ui, sans-serif);
@@ -1008,40 +1021,31 @@
         font-weight: 800;
         padding: 7px 12px;
         min-height: 36px;
-        border-radius: 13px 11px 13px 12px;
-        border: 2px solid var(--ink, #221A26);
+        border-radius: 13px 10px 14px 11px;
+        border: 2px solid var(--ink, #352333);
         background: var(--surface, #FFFFFF);
-        color: var(--ink, #221A26);
+        color: var(--ink, #352333);
         cursor: pointer;
         display: inline-flex;
         align-items: center;
         justify-content: center;
         gap: 6px;
-        box-shadow: 2.5px 2.5px 0px var(--shadow-color, #221A26);
+        box-shadow: 2.5px 2.5px 0px var(--shadow-color, #352333);
         transition: transform 0.1s ease, box-shadow 0.1s ease;
         user-select: none;
       }
       .soul-btn:hover { transform: translate(-0.5px, -0.5px); }
       .soul-btn:active { transform: translate(2px, 2px); box-shadow: none; }
-      .soul-btn.primary {
-        background: var(--accent-1, #EC2B7A);
-        color: var(--btn-text, #FFFFFF);
-      }
-      .soul-btn.accent {
-        background: var(--accent-3, #FEF08A);
-        color: var(--badge-text, #221A26);
-      }
-      .soul-btn.mint {
-        background: #A7F3D0;
-        color: #064E3B;
-      }
+      .soul-btn.primary { background: var(--accent-1, #EC2B7A); color: var(--btn-text, #FFFFFF); }
+      .soul-btn.accent  { background: var(--accent-3, #FEF08A); color: var(--badge-text, #2C1D2E); }
+      .soul-btn.mint    { background: #A7F3D0; color: #064E3B; }
       .soul-input {
         width: 100%;
         padding: 8px 11px;
-        border: 2px solid var(--ink, #221A26);
+        border: 2px solid var(--ink, #352333);
         border-radius: 12px;
         background: var(--surface, #FFFFFF);
-        color: var(--ink, #221A26);
+        color: var(--ink, #352333);
         font-family: var(--font-hand, system-ui, sans-serif);
         font-size: 13.5px;
         outline: none;
@@ -1051,7 +1055,22 @@
         box-shadow: 0 0 0 3px rgba(236, 43, 122, 0.16);
       }
 
-      /* === 1. GROUP CHAT NÓI XẤU (AVATAR STICKER VẼ TAY + NHẬP TIN NHẮN) === */
+      /* === 1. GROUP CHAT NÓI XẤU (AUTO 20P + TIMESTAMP + FOCUS SAFE) === */
+      .soul-chat-status {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        flex-wrap: wrap;
+        font-family: var(--font-hand, sans-serif);
+        font-size: 11.5px;
+        font-weight: 800;
+        padding: 6px 10px;
+        margin-bottom: 8px;
+        border: 1.8px dashed var(--ink, #352333);
+        border-radius: 12px;
+        background: rgba(254, 240, 138, 0.45);
+      }
       .soul-chat-box {
         display: flex;
         flex-direction: column;
@@ -1062,7 +1081,7 @@
         -webkit-overflow-scrolling: touch;
         padding: 12px;
         background: var(--surface, #FFFFFF);
-        border: 2.2px solid var(--ink, #221A26);
+        border: 2.2px solid var(--ink, #352333);
         border-radius: 18px;
         margin-bottom: 9px;
       }
@@ -1070,7 +1089,7 @@
         display: flex;
         gap: 9px;
         align-items: flex-end;
-        animation: soulMsgPop 0.24s cubic-bezier(0.34, 1.56, 0.64, 1);
+        animation: soulMsgPop 0.22s cubic-bezier(0.34, 1.56, 0.64, 1);
       }
       .soul-msg.me { flex-direction: row-reverse; }
       @keyframes soulMsgPop {
@@ -1078,46 +1097,59 @@
         100% { opacity: 1; transform: translateY(0) scale(1); }
       }
       .soul-ava {
-        width: 36px;
-        height: 36px;
+        width: 38px;
+        height: 38px;
         border-radius: 50%;
-        border: 2px solid var(--ink, #221A26);
-        background: #FFFDF7;
+        border: 2px solid var(--ink, #352333);
+        background: #FFFDF9;
         display: inline-flex;
         align-items: center;
         justify-content: center;
         flex-shrink: 0;
         overflow: hidden;
-        box-shadow: 1.5px 2px 0px rgba(34,26,38,0.2);
+        box-shadow: 1.5px 2px 0px rgba(53,35,51,0.18);
       }
-      .soul-ava svg { width: 32px; height: 32px; display: block; }
+      .soul-ava svg { width: 34px; height: 34px; display: block; }
       .soul-bubble {
-        max-width: 78%;
+        max-width: 79%;
         padding: 8px 11px;
-        border-radius: 16px 16px 16px 4px;
-        border: 2px solid var(--ink, #221A26);
+        border-radius: 16px 16px 16px 5px;
+        border: 2px solid var(--ink, #352333);
         background: var(--surface-soft, #FFF6FA);
         font-size: 13px;
         line-height: 1.42;
-        box-shadow: 2px 2px 0px rgba(34,26,38,0.08);
+        box-shadow: 2px 2px 0px rgba(53,35,51,0.08);
+        word-break: break-word;
       }
       .soul-msg.me .soul-bubble {
-        border-radius: 16px 16px 4px 16px;
+        border-radius: 16px 16px 5px 16px;
         background: var(--accent-3, #FEF08A);
-        color: var(--badge-text, #221A26);
+        color: var(--badge-text, #2C1D2E);
       }
       .soul-bubble.recalled {
         font-style: italic;
-        opacity: 0.82;
+        opacity: 0.85;
         border-style: dashed;
-        background: rgba(243, 244, 246, 0.7);
+        background: rgba(243, 244, 246, 0.72);
+      }
+      .soul-sender-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        margin-bottom: 2px;
       }
       .soul-sender {
         font-family: var(--font-hand, sans-serif);
         font-size: 11px;
         font-weight: 900;
         color: var(--accent-1, #EC2B7A);
-        margin-bottom: 2px;
+      }
+      .soul-msg-time {
+        font-size: 10px;
+        opacity: 0.58;
+        font-weight: 700;
+        white-space: nowrap;
       }
       .soul-typing {
         font-family: var(--font-hand, sans-serif);
@@ -1133,25 +1165,42 @@
         margin-bottom: 8px;
       }
 
-      /* === 2. NHẬT BÁO & 4. BƯU THIẾP CANVAS === */
+      /* === CANVAS PREVIEW & INTERACTIVE (CHỐNG MÉO TỶ LỆ TRÊN MÀN HÌNH NHỎ) === */
       .soul-canvas-preview {
         display: block;
         width: 100%;
         max-width: 480px;
         height: auto;
         margin: 0 auto 11px;
-        border: 2.5px solid var(--ink, #221A26);
-        border-radius: 15px;
-        box-shadow: 5px 5px 0px var(--shadow-color, #221A26);
+        border: 2.5px solid var(--ink, #352333);
+        border-radius: 16px;
+        box-shadow: 5px 5px 0px var(--shadow-color, #352333);
         background: #FFFDF7;
       }
+      .soul-interactive-canvas {
+        display: block;
+        width: 100%;
+        height: auto;
+        margin: 0 auto 9px;
+        border: 2.5px solid var(--ink, #352333);
+        border-radius: 20px;
+        background: #FFFDF7;
+        touch-action: none;
+        cursor: grab;
+        max-width: 100%;
+        box-shadow: 4px 4px 0px var(--shadow-color, #352333);
+      }
+      .soul-interactive-canvas:active { cursor: grabbing; }
+      #soulStarCanvas { max-width: 340px; aspect-ratio: 340 / 290; }
+      #soulOrigamiCanvas { max-width: 290px; aspect-ratio: 290 / 240; }
+      #soulTeaCanvas { max-width: 410px; aspect-ratio: 380 / 235; }
 
-      /* === 3. MÁY IN HÓA ĐƠN NHÂN PHẨM === */
+      /* === MÁY IN HÓA ĐƠN === */
       .soul-printer-head {
         max-width: 330px;
         margin: 0 auto;
-        background: linear-gradient(180deg, #37293E 0%, #221A26 100%);
-        border: 2.5px solid #221A26;
+        background: linear-gradient(180deg, #3C2C43 0%, #2C1D2E 100%);
+        border: 2.5px solid #2C1D2E;
         border-radius: 16px 16px 8px 8px;
         padding: 8px 14px 10px;
         color: #FFFDF7;
@@ -1174,7 +1223,7 @@
       }
       .soul-printer-slot {
         height: 10px;
-        background: #110C14;
+        background: #140D18;
         border-radius: 99px;
         margin: -5px auto 0;
         max-width: 306px;
@@ -1192,7 +1241,7 @@
         color: #1F2937;
         border-left: 2px dashed #9CA3AF;
         border-right: 2px dashed #9CA3AF;
-        border-bottom: 3.5px dotted #221A26;
+        border-bottom: 3.5px dotted #352333;
         padding: 14px 14px 13px;
         font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
         font-size: 11.8px;
@@ -1200,28 +1249,19 @@
         box-shadow: 0 8px 18px rgba(0, 0, 0, 0.13);
         transform-origin: top center;
       }
-      .soul-receipt-paper.printing {
-        animation: soulPrintFeed 0.68s cubic-bezier(0.22, 1, 0.36, 1) forwards;
-      }
-      .soul-receipt-paper.torn {
-        animation: soulTearOff 0.44s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
-      }
+      .soul-receipt-paper.printing { animation: soulPrintFeed 0.68s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+      .soul-receipt-paper.torn { animation: soulTearOff 0.44s cubic-bezier(0.34, 1.56, 0.64, 1) forwards; }
       @keyframes soulPrintFeed {
         0% { transform: translateY(-90%); opacity: 0.35; }
         100% { transform: translateY(0); opacity: 1; }
       }
       @keyframes soulTearOff {
         0% { transform: translateY(0) rotate(0deg); }
-        100% { transform: translateY(12px) rotate(-2.2deg); box-shadow: 5px 10px 0 rgba(34,26,38,0.22); }
+        100% { transform: translateY(12px) rotate(-2.2deg); box-shadow: 5px 10px 0 rgba(53,35,51,0.22); }
       }
-      .soul-rc-row {
-        display: flex;
-        justify-content: space-between;
-        gap: 8px;
-        padding: 1.5px 0;
-      }
+      .soul-rc-row { display: flex; justify-content: space-between; gap: 8px; padding: 1.5px 0; }
 
-      /* === 5. STICKY NOTE LẬT GÓC & ĐÈN SOI MỰC TÀNG HÌNH UV === */
+      /* === STICKY NOTES & UV === */
       .soul-notes-grid {
         display: grid;
         grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
@@ -1231,14 +1271,14 @@
       .soul-sticky {
         position: relative;
         padding: 18px 11px 11px;
-        border: 2px solid #221A26;
+        border: 2px solid #352333;
         border-radius: 5px 5px 20px 5px;
-        color: #221A26;
+        color: #2C1D2E;
         font-family: var(--font-hand, system-ui, sans-serif);
         font-size: 13px;
         font-weight: 700;
         line-height: 1.38;
-        box-shadow: 3px 4px 0px rgba(34, 26, 38, 0.24);
+        box-shadow: 3px 4px 0px rgba(53, 35, 51, 0.24);
         transform: rotate(-1.1deg);
         transition: transform 0.16s ease, box-shadow 0.16s ease;
         min-height: 98px;
@@ -1246,11 +1286,8 @@
         overflow: hidden;
       }
       .soul-sticky:nth-child(even) { transform: rotate(1.1deg); }
-      .soul-sticky:hover { transform: rotate(0deg) translateY(-2px); box-shadow: 4px 6px 0px rgba(34,26,38,0.28); }
-      .soul-sticky.pinned {
-        box-shadow: 0 0 0 2px #EC2B7A, 4px 5px 0px rgba(34,26,38,0.28);
-      }
-      /* Băng keo washi dán đầu tờ note */
+      .soul-sticky:hover { transform: rotate(0deg) translateY(-2px); box-shadow: 4px 6px 0px rgba(53,35,51,0.28); }
+      .soul-sticky.pinned { box-shadow: 0 0 0 2px #EC2B7A, 4px 5px 0px rgba(53,35,51,0.28); }
       .soul-sticky::before {
         content: "";
         position: absolute;
@@ -1260,14 +1297,13 @@
         width: 48px;
         height: 14px;
         background: repeating-linear-gradient(45deg, rgba(255,255,255,0.72), rgba(255,255,255,0.72) 5px, rgba(236,43,122,0.16) 5px, rgba(236,43,122,0.16) 10px);
-        border: 1.3px solid rgba(34, 26, 38, 0.35);
+        border: 1.3px solid rgba(53, 35, 51, 0.35);
       }
       .soul-sticky-yellow { background: #FEF08A; }
       .soul-sticky-pink   { background: #FBCFE8; }
       .soul-sticky-mint   { background: #A7F3D0; }
       .soul-sticky-sky    { background: #BAE6FD; }
       .soul-sticky-lilac  { background: #E9D5FF; }
-
       .soul-sticky-secret-text {
         filter: blur(6px);
         opacity: 0.28;
@@ -1285,21 +1321,7 @@
         user-select: text;
       }
 
-      /* === 6. HŨ SAO, 7. GẤP GIẤY & 10. TRẠM TRÀ CANVAS === */
-      .soul-interactive-canvas {
-        display: block;
-        margin: 0 auto 9px;
-        border: 2.5px solid var(--ink, #221A26);
-        border-radius: 20px;
-        background: #FFFDF7;
-        touch-action: none;
-        cursor: grab;
-        max-width: 100%;
-        box-shadow: 4px 4px 0px var(--shadow-color, #221A26);
-      }
-      .soul-interactive-canvas:active { cursor: grabbing; }
-
-      /* === 8. HỘ CHIẾU THỜI GIAN & CON DẤU CAO SU VẼ TAY === */
+      /* === HỘ CHIẾU, BƯU THIẾP, HỘP THƯ === */
       .soul-passport-cover {
         background: linear-gradient(140deg, #1E1B4B 0%, #312E81 55%, #3B0764 100%);
         color: #FDE68A;
@@ -1312,7 +1334,7 @@
         justify-content: space-between;
         gap: 10px;
         flex-wrap: wrap;
-        box-shadow: 4px 5px 0px rgba(34, 26, 38, 0.42);
+        box-shadow: 4px 5px 0px rgba(53, 35, 51, 0.42);
       }
       .soul-visa-grid {
         display: grid;
@@ -1320,12 +1342,12 @@
         gap: 10px;
       }
       .soul-visa-slot {
-        border: 2px dashed rgba(34, 26, 38, 0.42);
+        border: 2px dashed rgba(53, 35, 51, 0.42);
         border-radius: 15px;
         padding: 10px 8px;
         text-align: center;
         background: #FFFDF7;
-        color: #221A26;
+        color: #2C1D2E;
         min-height: 128px;
         display: flex;
         flex-direction: column;
@@ -1335,37 +1357,17 @@
         position: relative;
         overflow: hidden;
       }
-      .soul-visa-stamp {
-        width: 86px;
-        height: 86px;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        opacity: 0.93;
-      }
-      .soul-visa-stamp svg {
-        width: 100%;
-        height: 100%;
-        display: block;
-        overflow: visible;
-      }
-      .soul-visa-stamp.slam {
-        animation: soulStampSlam 0.38s cubic-bezier(0.22, 1, 0.36, 1);
-      }
+      .soul-visa-stamp { width: 86px; height: 86px; display: flex; align-items: center; justify-content: center; opacity: 0.93; }
+      .soul-visa-stamp svg { width: 100%; height: 100%; display: block; overflow: visible; }
+      .soul-visa-stamp.slam { animation: soulStampSlam 0.38s cubic-bezier(0.22, 1, 0.36, 1); }
       @keyframes soulStampSlam {
         0% { transform: scale(2.25) rotate(-25deg); opacity: 0; }
         68% { transform: scale(0.9) rotate(var(--rot, -6deg)); opacity: 1; }
         100% { transform: scale(1) rotate(var(--rot, -6deg)); opacity: 0.93; }
       }
-
-      /* Album Bưu thiếp */
-      .soul-pc-grid {
-        display: grid;
-        grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
-        gap: 8px;
-      }
+      .soul-pc-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
       .soul-pc-thumb {
-        border: 2px solid var(--ink, #221A26);
+        border: 2px solid var(--ink, #352333);
         border-radius: 13px;
         padding: 8px;
         background: var(--surface, #FFFFFF);
@@ -1377,41 +1379,26 @@
         transition: transform 0.12s ease;
       }
       .soul-pc-thumb:hover { transform: translateY(-2px); }
-
-      /* === 9. HỘP THƯ THỜI GIAN & PHONG BÌ DẤU SÁP === */
-      .soul-envelope-grid {
-        display: grid;
-        grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
-        gap: 10px;
-      }
+      .soul-envelope-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; }
       .soul-envelope {
         position: relative;
         background: linear-gradient(160deg, #FDF6E3 0%, #F5E6C8 100%);
-        color: #221A26;
-        border: 2.2px solid #221A26;
+        color: #2C1D2E;
+        border: 2.2px solid #352333;
         border-radius: 15px;
         padding: 13px 12px 12px;
-        box-shadow: 3px 4px 0px rgba(34,26,38,0.22);
+        box-shadow: 3px 4px 0px rgba(53,35,51,0.22);
         display: flex;
         flex-direction: column;
         gap: 6px;
       }
-      .soul-envelope.ready {
-        background: linear-gradient(160deg, #FFFBEB 0%, #FDE68A 100%);
-        border-color: #B45309;
-      }
-      .soul-wax-badge {
-        width: 44px;
-        height: 44px;
-        margin: 2px auto;
-        cursor: pointer;
-        transition: transform 0.18s cubic-bezier(0.34, 1.56, 0.64, 1);
-      }
+      .soul-envelope.ready { background: linear-gradient(160deg, #FFFBEB 0%, #FDE68A 100%); border-color: #B45309; }
+      .soul-wax-badge { width: 46px; height: 46px; margin: 2px auto; cursor: pointer; transition: transform 0.18s cubic-bezier(0.34, 1.56, 0.64, 1); }
       .soul-wax-badge:hover { transform: scale(1.12) rotate(-5deg); }
       .soul-letter-paper {
         background: #FFFDF7;
-        color: #221A26;
-        border: 2.4px solid #221A26;
+        color: #2C1D2E;
+        border: 2.4px solid #352333;
         border-radius: 16px;
         padding: 16px 15px;
         margin-bottom: 11px;
@@ -1419,7 +1406,7 @@
         line-height: 26px;
         font-family: var(--font-hand, system-ui, sans-serif);
         font-size: 14px;
-        box-shadow: 4px 5px 0px rgba(34,26,38,0.2);
+        box-shadow: 4px 5px 0px rgba(53,35,51,0.2);
         animation: soulMsgPop 0.28s ease;
       }
       .soul-joy-chip {
@@ -1429,14 +1416,21 @@
         gap: 8px;
         padding: 8px 10px;
         border-radius: 12px;
-        border: 1.8px solid var(--ink, #221A26);
+        border: 1.8px solid var(--ink, #352333);
         background: var(--surface, #FFFFFF);
         font-family: var(--font-hand, sans-serif);
         font-size: 12.8px;
         margin-bottom: 6px;
       }
 
-      /* Đồng bộ chế độ Pixel 8-bit */
+      /* =====================================================================
+         CHẾ ĐỘ PIXEL 8-BIT ĐỒNG BỘ 100% (html.px-mode)
+         ===================================================================== */
+      html.px-mode #inkSoulModal {
+        backdrop-filter: none !important;
+        -webkit-backdrop-filter: none !important;
+        background: rgba(18, 12, 26, 0.72) !important;
+      }
       html.px-mode .soul-sheet,
       html.px-mode .soul-close,
       html.px-mode .soul-tab,
@@ -1444,7 +1438,18 @@
       html.px-mode .soul-btn,
       html.px-mode .soul-input,
       html.px-mode .soul-chat-box,
+      html.px-mode .soul-chat-status,
       html.px-mode .soul-bubble,
+      html.px-mode .soul-ava,
+      html.px-mode .soul-swatch,
+      html.px-mode .soul-sub-pill,
+      html.px-mode .soul-tab-dot,
+      html.px-mode .soul-grab-pill,
+      html.px-mode .soul-sticky,
+      html.px-mode .soul-sticky::before,
+      html.px-mode .soul-printer-head,
+      html.px-mode .soul-printer-led,
+      html.px-mode .soul-printer-slot,
       html.px-mode .soul-canvas-preview,
       html.px-mode .soul-interactive-canvas,
       html.px-mode .soul-passport-cover,
@@ -1454,22 +1459,99 @@
       html.px-mode .soul-letter-paper,
       html.px-mode .soul-joy-chip,
       html.px-mode #soulPaintBar,
-      html.px-mode #soulStandaloneFab {
+      html.px-mode #soulStandaloneFab,
+      html.px-mode #soulFallbackToast,
+      html.px-mode #soulDockBtn .badge,
+      html.px-mode #soulStandaloneFab .badge {
         border-radius: 0 !important;
+      }
+      html.px-mode .soul-sheet {
+        border: 4px solid var(--ink, #221A26) !important;
+        box-shadow: 0 0 0 2px #FFFDF7 inset, 8px 8px 0px #1A1024 !important;
+      }
+      html.px-mode .soul-head {
+        border-bottom: 3px solid var(--ink, #221A26) !important;
+        background: var(--surface-soft, #FFEAF4) !important;
+      }
+      html.px-mode .soul-tabs {
+        border-right: 3px solid var(--ink, #221A26) !important;
+      }
+      @media (max-width: 739px) {
+        html.px-mode .soul-tabs {
+          border-right: none !important;
+          border-bottom: 3px solid var(--ink, #221A26) !important;
+        }
+      }
+      html.px-mode .soul-body {
+        background-image:
+          linear-gradient(to right, rgba(53,35,51,0.06) 1px, transparent 1px),
+          linear-gradient(to bottom, rgba(53,35,51,0.06) 1px, transparent 1px) !important;
+        background-size: 16px 16px !important;
+      }
+      html.px-mode .soul-card,
+      html.px-mode .soul-btn,
+      html.px-mode .soul-tab,
+      html.px-mode .soul-close,
+      html.px-mode .soul-bubble,
+      html.px-mode .soul-chat-box,
+      html.px-mode .soul-canvas-preview,
+      html.px-mode .soul-interactive-canvas,
+      html.px-mode .soul-envelope,
+      html.px-mode .soul-letter-paper,
+      html.px-mode .soul-sticky {
+        border-width: 3px !important;
+        box-shadow: 3px 3px 0px #221A26 !important;
+      }
+      html.px-mode .soul-sticky,
+      html.px-mode .soul-sticky:nth-child(even),
+      html.px-mode .soul-sticky::before,
+      html.px-mode .soul-close:hover {
+        transform: none !important;
+      }
+      html.px-mode .soul-chat-status,
+      html.px-mode .soul-visa-slot {
+        border-style: solid !important;
+        border-width: 3px !important;
+      }
+      html.px-mode .soul-bubble {
+        box-shadow: 3px 3px 0px rgba(34,26,38,0.85) !important;
+        background-image: none !important;
       }
       html.px-mode .soul-canvas-preview,
       html.px-mode .soul-interactive-canvas {
+        image-rendering: -moz-crisp-edges;
         image-rendering: pixelated;
+        image-rendering: crisp-edges;
+      }
+      html.px-mode .soul-ava svg,
+      html.px-mode .soul-btn-doodle svg,
+      html.px-mode .soul-wax-badge svg,
+      html.px-mode .soul-visa-stamp svg {
+        shape-rendering: crispEdges !important;
+        image-rendering: pixelated !important;
+      }
+      html.px-mode .soul-receipt-paper {
+        border: 3px solid #221A26 !important;
+        box-shadow: 4px 4px 0px #221A26 !important;
+      }
+      html.px-mode .soul-sheet,
+      html.px-mode .soul-btn,
+      html.px-mode .soul-tab,
+      html.px-mode .soul-input {
+        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace !important;
+        letter-spacing: -0.2px;
       }
     `;
     document.head.appendChild(css);
   }
 
   /* --------------------------------------------------------------------------
-     6. BỘ VẼ TAY ĐỘC QUYỀN "INKSKETCH" (CANVAS & SVG HAND-DRAWN ART ENGINE)
-     Nét mực bút máy hơi rung tự nhiên, mảng màu nước lệch nhẹ (offset wash),
-     má hồng gạch chéo "//" và tạo hình Chibi Mochi độc quyền 100%!
+     6. ENGINE VẼ KÉP: "INKSKETCH v2.1" (NÉT MỰC ẤM ĐẸP) & "PIXEL 8-BIT" THẬT
      -------------------------------------------------------------------------- */
+  var INK_DARK = '#352333';
+  var paperTexCache = {};
+  var paperTexOrder = [];
+
   function seededRand(seed) {
     var s = (Math.abs(Math.floor(seed || 1)) % 2147483647) || 1;
     return function () {
@@ -1478,17 +1560,49 @@
     };
   }
 
+  function snapPx(v, step) {
+    var s = step || 2;
+    return Math.round(v / s) * s;
+  }
+
   function inkSetPen(g, strokeCol, lineW, fillCol) {
-    g.lineCap = 'round';
-    g.lineJoin = 'round';
+    var px = isPixelMode();
+    g.lineCap = px ? 'square' : 'round';
+    g.lineJoin = px ? 'miter' : 'round';
     if (strokeCol) g.strokeStyle = strokeCol;
-    if (lineW) g.lineWidth = lineW;
+    if (lineW) g.lineWidth = px ? Math.max(2, Math.round(lineW)) : lineW;
     if (fillCol) g.fillStyle = fillCol;
   }
 
+  function drawBresenhamLine(g, x1, y1, x2, y2, step, col) {
+    var s = step || 2;
+    var ix1 = Math.round(x1 / s);
+    var iy1 = Math.round(y1 / s);
+    var ix2 = Math.round(x2 / s);
+    var iy2 = Math.round(y2 / s);
+    var dx = Math.abs(ix2 - ix1);
+    var dy = Math.abs(iy2 - iy1);
+    var sx = ix1 < ix2 ? 1 : -1;
+    var sy = iy1 < iy2 ? 1 : -1;
+    var err = dx - dy;
+    g.fillStyle = col || g.strokeStyle || INK_DARK;
+    var guard = 0;
+    while (guard++ < 1500) {
+      g.fillRect(ix1 * s, iy1 * s, s, s);
+      if (ix1 === ix2 && iy1 === iy2) break;
+      var e2 = err * 2;
+      if (e2 > -dy) { err -= dy; ix1 += sx; }
+      if (e2 < dx) { err += dx; iy1 += sy; }
+    }
+  }
+
   function sketchLine(g, x1, y1, x2, y2, seed, wobble) {
+    if (isPixelMode()) {
+      drawBresenhamLine(g, x1, y1, x2, y2, Math.max(2, Math.round(g.lineWidth || 2)), g.strokeStyle);
+      return;
+    }
     var rnd = seededRand(seed || (x1 * 13 + y1 * 7 + x2 * 5));
-    var wb = typeof wobble === 'number' ? wobble : 1.4;
+    var wb = typeof wobble === 'number' ? wobble : 0.9;
     var mx = (x1 + x2) * 0.5 + (rnd() - 0.5) * wb * 2;
     var my = (y1 + y2) * 0.5 + (rnd() - 0.5) * wb * 2;
     g.beginPath();
@@ -1498,28 +1612,66 @@
   }
 
   function sketchRoundRect(g, x, y, w, h, r, fillCol, strokeCol, lineW, seed, washCol) {
+    if (isPixelMode()) {
+      var bx = snapPx(x, 2);
+      var by = snapPx(y, 2);
+      var bw = Math.max(4, snapPx(w, 2));
+      var bh = Math.max(4, snapPx(h, 2));
+      var lw = Math.max(2, Math.round(lineW || 2));
+      var notch = r >= 8 && bw >= 24 && bh >= 24 ? 4 : (r >= 4 && bw >= 12 && bh >= 12 ? 2 : 0);
+      g.save();
+      if (washCol) {
+        g.fillStyle = washCol;
+        g.fillRect(bx + 3, by + 3, bw, bh);
+      }
+      if (fillCol) {
+        g.fillStyle = fillCol;
+        if (notch) {
+          g.fillRect(bx + notch, by, bw - notch * 2, bh);
+          g.fillRect(bx, by + notch, bw, bh - notch * 2);
+        } else {
+          g.fillRect(bx, by, bw, bh);
+        }
+      }
+      if (strokeCol !== null) {
+        var sc = strokeCol || '#221A26';
+        g.fillStyle = sc;
+        g.fillRect(bx + notch, by, bw - notch * 2, lw);
+        g.fillRect(bx + notch, by + bh - lw, bw - notch * 2, lw);
+        g.fillRect(bx, by + notch, lw, bh - notch * 2);
+        g.fillRect(bx + bw - lw, by + notch, lw, bh - notch * 2);
+        if (notch) {
+          g.fillRect(bx + lw / 2, by + lw / 2, notch, notch);
+          g.fillRect(bx + bw - notch - lw / 2, by + lw / 2, notch, notch);
+          g.fillRect(bx + lw / 2, by + bh - notch - lw / 2, notch, notch);
+          g.fillRect(bx + bw - notch - lw / 2, by + bh - notch - lw / 2, notch, notch);
+        }
+      }
+      g.restore();
+      return;
+    }
+
     var rnd = seededRand(seed || (x * 17 + y * 31 + w));
     var rad = Math.min(r, w * 0.45, h * 0.45);
-    var j = function (amp) { return (rnd() - 0.5) * (amp || 1.3); };
-
+    var j = function (amp) { return (rnd() - 0.5) * (amp || 0.9); };
     var tracePath = function (ox, oy) {
       g.beginPath();
-      g.moveTo(x + rad + ox, y + oy + j(0.8));
-      g.quadraticCurveTo(x + w * 0.5 + ox, y + oy + j(1.4), x + w - rad + ox, y + oy + j(0.8));
-      g.quadraticCurveTo(x + w + ox, y + oy, x + w + ox + j(0.8), y + rad + oy);
-      g.quadraticCurveTo(x + w + ox + j(1.4), y + h * 0.5 + oy, x + w + ox + j(0.8), y + h - rad + oy);
-      g.quadraticCurveTo(x + w + ox, y + h + oy, x + w - rad + ox, y + h + oy + j(0.8));
-      g.quadraticCurveTo(x + w * 0.5 + ox, y + h + oy + j(1.4), x + rad + ox, y + h + oy + j(0.8));
-      g.quadraticCurveTo(x + ox, y + h + oy, x + ox + j(0.8), y + h - rad + oy);
-      g.quadraticCurveTo(x + ox + j(1.4), y + h * 0.5 + oy, x + ox + j(0.8), y + rad + oy);
-      g.quadraticCurveTo(x + ox, y + oy, x + rad + ox, y + oy + j(0.8));
+      g.moveTo(x + rad + ox, y + oy + j(0.55));
+      g.quadraticCurveTo(x + w * 0.5 + ox, y + oy + j(0.95), x + w - rad + ox, y + oy + j(0.55));
+      g.quadraticCurveTo(x + w + ox, y + oy, x + w + ox + j(0.55), y + rad + oy);
+      g.quadraticCurveTo(x + w + ox + j(0.95), y + h * 0.5 + oy, x + w + ox + j(0.55), y + h - rad + oy);
+      g.quadraticCurveTo(x + w + ox, y + h + oy, x + w - rad + ox, y + h + oy + j(0.55));
+      g.quadraticCurveTo(x + w * 0.5 + ox, y + h + oy + j(0.95), x + rad + ox, y + h + oy + j(0.55));
+      g.quadraticCurveTo(x + ox, y + h + oy, x + ox + j(0.55), y + h - rad + oy);
+      g.quadraticCurveTo(x + ox + j(0.95), y + h * 0.5 + oy, x + ox + j(0.55), y + rad + oy);
+      g.quadraticCurveTo(x + ox, y + oy, x + rad + ox, y + oy + j(0.55));
       g.closePath();
     };
 
     g.save();
-    inkSetPen(g, strokeCol || '#221A26', lineW || 2.2, fillCol);
+    inkSetPen(g, strokeCol || INK_DARK, lineW || 2.1, fillCol);
     if (washCol) {
-      tracePath(3, 3.2);
+      tracePath(2.6, 3.0);
       g.fillStyle = washCol;
       g.fill();
     }
@@ -1530,18 +1682,52 @@
     }
     if (strokeCol !== null) {
       g.stroke();
+      // Nét chì phụ siêu mảnh tạo độ ấm minh họa vẽ tay
+      g.globalAlpha = 0.14;
+      g.lineWidth = Math.max(0.8, (lineW || 2.1) * 0.48);
+      tracePath(0.65, 0.45);
+      g.stroke();
     }
     g.restore();
   }
 
   function sketchOval(g, cx, cy, rx, ry, rot, fillCol, strokeCol, lineW, seed) {
+    if (isPixelMode()) {
+      var st = 2;
+      var irx = Math.max(1, Math.round(rx / st));
+      var iry = Math.max(1, Math.round(ry / st));
+      var ox = Math.round(cx / st);
+      var oy = Math.round(cy / st);
+      g.save();
+      for (var dy = -iry; dy <= iry; dy++) {
+        var frac = (dy * dy) / (iry * iry + 0.01);
+        if (frac > 1) continue;
+        var span = Math.round(Math.sqrt(1 - frac) * irx);
+        if (fillCol) {
+          g.fillStyle = fillCol;
+          g.fillRect((ox - span) * st, (oy + dy) * st, (span * 2 + 1) * st, st);
+        }
+        if (strokeCol !== null) {
+          g.fillStyle = strokeCol || '#221A26';
+          if (Math.abs(dy) === iry) {
+            g.fillRect((ox - span) * st, (oy + dy) * st, (span * 2 + 1) * st, st);
+          } else {
+            g.fillRect((ox - span) * st, (oy + dy) * st, st, st);
+            g.fillRect((ox + span) * st, (oy + dy) * st, st, st);
+          }
+        }
+      }
+      g.restore();
+      return;
+    }
+
     var rnd = seededRand(seed || (cx * 19 + cy * 23 + rx * 7));
     var k = 0.55228475;
-    var j = function () { return (rnd() - 0.5) * Math.min(rx, ry) * 0.06; };
+    var j = function () { return (rnd() - 0.5) * Math.min(rx, ry) * 0.038; };
     g.save();
     g.translate(cx, cy);
     if (rot) g.rotate(rot);
-    inkSetPen(g, strokeCol || '#221A26', lineW || 2.3, fillCol);
+    inkSetPen(g, strokeCol || INK_DARK, lineW || 2.1, fillCol);
     g.beginPath();
     var x0 = rx + j(), y0 = j();
     var x1 = j(), y1 = ry + j();
@@ -1558,27 +1744,85 @@
     g.restore();
   }
 
+  /* Cache nền giấy ra Offscreen Canvas để vòng lặp 60/120fps không tốn CPU */
+  function getCachedPaperCanvas(w, h, baseCol, pxMode) {
+    var key = w + '|' + h + '|' + (baseCol || '#FAF5E8') + '|' + (pxMode ? 'p' : 's');
+    if (paperTexCache[key]) return paperTexCache[key];
+
+    var oc = document.createElement('canvas');
+    oc.width = w;
+    oc.height = h;
+    var og = oc.getContext('2d');
+    if (!og) return null;
+
+    og.fillStyle = baseCol || '#FAF5E8';
+    og.fillRect(0, 0, w, h);
+
+    if (pxMode) {
+      // Lưới caro / dither 8-bit nhẹ cực xinh
+      og.fillStyle = 'rgba(53, 35, 51, 0.045)';
+      var gs = 16;
+      for (var y = 0; y < h; y += gs) {
+        for (var x = ((y / gs) % 2) * gs; x < w; x += gs * 2) {
+          og.fillRect(x, y, gs, gs);
+        }
+      }
+      og.fillStyle = 'rgba(255, 255, 255, 0.25)';
+      for (var d = 0; d < 40; d++) {
+        var dx = snapPx(((d * 73) % w), 4);
+        var dy = snapPx(((d * 41) % h), 4);
+        og.fillRect(dx, dy, 4, 4);
+      }
+    } else {
+      // Chất giấy mỹ thuật hạt siêu mịn + sợi giấy nhẹ
+      var rnd = seededRand(w * 3 + h * 7);
+      for (var i = 0; i < 110; i++) {
+        var px = rnd() * w;
+        var py = rnd() * h;
+        var pr = 0.45 + rnd() * 1.1;
+        og.fillStyle = (i % 3 === 0) ? 'rgba(146, 112, 76, 0.06)' : (i % 3 === 1 ? 'rgba(255, 255, 255, 0.42)' : 'rgba(236, 43, 122, 0.025)');
+        og.beginPath();
+        og.arc(px, py, pr, 0, Math.PI * 2);
+        og.fill();
+      }
+    }
+
+    paperTexCache[key] = oc;
+    paperTexOrder.push(key);
+    if (paperTexOrder.length > 14) {
+      var oldest = paperTexOrder.shift();
+      delete paperTexCache[oldest];
+    }
+    return oc;
+  }
+
   function drawPaperTexture(g, w, h, baseCol) {
-    g.fillStyle = baseCol || '#FAF5E8';
-    g.fillRect(0, 0, w, h);
-    var rnd = seededRand(w * 3 + h * 7);
-    for (var i = 0; i < 65; i++) {
-      var px = rnd() * w;
-      var py = rnd() * h;
-      var pr = 0.6 + rnd() * 1.3;
-      g.fillStyle = (i % 2 === 0) ? 'rgba(146, 112, 76, 0.08)' : 'rgba(255, 255, 255, 0.45)';
-      g.beginPath();
-      g.arc(px, py, pr, 0, Math.PI * 2);
-      g.fill();
+    var cached = getCachedPaperCanvas(w, h, baseCol, isPixelMode());
+    if (cached) {
+      g.drawImage(cached, 0, 0, w, h);
+    } else {
+      g.fillStyle = baseCol || '#FAF5E8';
+      g.fillRect(0, 0, w, h);
     }
   }
 
   function drawSparkleDoodle(g, x, y, r, col) {
+    if (isPixelMode()) {
+      var s = Math.max(2, Math.round(r / 3));
+      var px = Math.round(x - s * 0.5);
+      var py = Math.round(y - s * 0.5);
+      g.fillStyle = col || '#FACC15';
+      g.fillRect(px, py - s * 2, s, s * 5);
+      g.fillRect(px - s * 2, py, s * 5, s);
+      g.fillStyle = '#FFFFFF';
+      g.fillRect(px, py, s, s);
+      return;
+    }
     g.save();
     g.translate(x, y);
     g.fillStyle = col || '#FACC15';
-    g.strokeStyle = '#221A26';
-    g.lineWidth = 1.4;
+    g.strokeStyle = INK_DARK;
+    g.lineWidth = 1.3;
     g.lineJoin = 'round';
     g.beginPath();
     g.moveTo(0, -r);
@@ -1593,16 +1837,28 @@
   }
 
   function drawHeartDoodle(g, x, y, r, fillCol) {
+    if (isPixelMode()) {
+      var s = Math.max(2, Math.round(r / 2.2));
+      var ox = Math.round(x - s * 2.5);
+      var oy = Math.round(y - s * 2);
+      g.fillStyle = fillCol || '#FB7185';
+      g.fillRect(ox + s, oy, s, s);
+      g.fillRect(ox + s * 3, oy, s, s);
+      g.fillRect(ox, oy + s, s * 5, s * 2);
+      g.fillRect(ox + s, oy + s * 3, s * 3, s);
+      g.fillRect(ox + s * 2, oy + s * 4, s, s);
+      return;
+    }
     g.save();
     g.translate(x, y);
     g.fillStyle = fillCol || '#FB7185';
-    g.strokeStyle = '#221A26';
-    g.lineWidth = 1.6;
+    g.strokeStyle = INK_DARK;
+    g.lineWidth = 1.4;
     g.lineJoin = 'round';
     g.beginPath();
     g.moveTo(0, r * 0.85);
-    g.bezierCurveTo(-r * 1.2, r * 0.1, -r * 0.95, -r * 0.95, 0, -r * 0.3);
-    g.bezierCurveTo(r * 0.95, -r * 0.95, r * 1.2, r * 0.1, 0, r * 0.85);
+    g.bezierCurveTo(-r * 1.15, r * 0.1, -r * 0.92, -r * 0.92, 0, -r * 0.28);
+    g.bezierCurveTo(r * 0.92, -r * 0.92, r * 1.15, r * 0.1, 0, r * 0.85);
     g.closePath();
     g.fill();
     g.stroke();
@@ -1611,491 +1867,750 @@
 
   function drawBlushCheek(g, x, y, r) {
     g.save();
-    g.fillStyle = 'rgba(251, 113, 133, 0.42)';
+    var grad = g.createRadialGradient(x, y, 0.5, x, y, r * 1.35);
+    grad.addColorStop(0, 'rgba(251, 113, 133, 0.58)');
+    grad.addColorStop(1, 'rgba(251, 113, 133, 0)');
+    g.fillStyle = grad;
     g.beginPath();
-    g.ellipse(x, y, r * 1.25, r * 0.82, 0, 0, Math.PI * 2);
+    g.ellipse(x, y, r * 1.35, r * 0.85, 0, 0, Math.PI * 2);
     g.fill();
-    g.strokeStyle = 'rgba(225, 29, 72, 0.55)';
-    g.lineWidth = 1.15;
+    g.strokeStyle = 'rgba(225, 29, 72, 0.45)';
+    g.lineWidth = 1.05;
     g.lineCap = 'round';
     g.beginPath();
-    g.moveTo(x - r * 0.35, y + r * 0.25);
-    g.lineTo(x - r * 0.05, y - r * 0.25);
-    g.moveTo(x + r * 0.15, y + r * 0.25);
-    g.lineTo(x + r * 0.45, y - r * 0.25);
+    g.moveTo(x - r * 0.35, y + r * 0.2);
+    g.lineTo(x - r * 0.08, y - r * 0.2);
+    g.moveTo(x + r * 0.12, y + r * 0.2);
+    g.lineTo(x + r * 0.39, y - r * 0.2);
     g.stroke();
     g.restore();
   }
 
   function drawKawaiiEye(g, x, y, r, closed) {
     g.save();
-    inkSetPen(g, '#221A26', 2.1, '#221A26');
+    inkSetPen(g, INK_DARK, 1.95, INK_DARK);
     if (closed) {
       g.beginPath();
-      g.arc(x, y + r * 0.15, r * 1.05, Math.PI * 1.12, Math.PI * 1.88, false);
+      g.arc(x, y + r * 0.2, r * 1.02, Math.PI * 1.12, Math.PI * 1.88, false);
       g.stroke();
     } else {
       g.beginPath();
-      g.ellipse(x, y, r * 0.92, r * 1.08, 0, 0, Math.PI * 2);
+      g.ellipse(x, y, r * 0.9, r * 1.06, 0, 0, Math.PI * 2);
+      g.fill();
+      // Đáy mắt sáng ấm + 2 chấm sao long lanh
+      g.fillStyle = 'rgba(196, 181, 253, 0.38)';
+      g.beginPath();
+      g.ellipse(x, y + r * 0.5, r * 0.5, r * 0.28, 0, 0, Math.PI * 2);
       g.fill();
       g.fillStyle = '#FFFFFF';
       g.beginPath();
-      g.arc(x - r * 0.28, y - r * 0.3, r * 0.34, 0, Math.PI * 2);
+      g.arc(x - r * 0.28, y - r * 0.34, r * 0.36, 0, Math.PI * 2);
       g.fill();
       g.beginPath();
-      g.arc(x + r * 0.25, y + r * 0.28, r * 0.16, 0, Math.PI * 2);
+      g.arc(x + r * 0.26, y + r * 0.22, r * 0.16, 0, Math.PI * 2);
       g.fill();
     }
     g.restore();
   }
 
-  /* --- VẼ 3 LINH VẬT CHIBI ĐỘC QUYỀN INKDAY (BÉ THỎ MOCHI, HẢI CẨU PUDDING, THIÊN NGA QUÝ TỘC) --- */
+  /* --- KHO SPRITE PIXEL 8-BIT 16x16 DÙNG CHUNG CHO CẢ CANVAS & SVG --- */
+  var PX_PALETTE = {
+    k: '#221A26',
+    w: '#FFFDF9',
+    c: '#F2E7D8',
+    p: '#FBCFE8',
+    r: '#FB7185',
+    e: '#2B1B2E',
+    g: '#FACC15',
+    o: '#FB923C',
+    b: '#E0F2FE',
+    s: '#94A3B8',
+    m: '#34D399',
+    a: '#EC2B7A',
+    t: '#EF4444',
+    u: '#38BDF8',
+    l: '#C4B5FD',
+    n: '#22C55E',
+    h: '#78350F'
+  };
+
+  var PX_SPRITES = {
+    bunny: [
+      '...kk...........',
+      '..kwwk..kkk.....',
+      '..kwpk.kwwwk....',
+      '..kwpk.kwwpwk...',
+      '..kwpk.kwwkpk...',
+      '..kwwkkkkkkpkk..',
+      '.kwwwwwwwwwwkpk.',
+      '.kwwwwwwwwwwkk..',
+      '.kwwewwwwwewwk..',
+      '.kwrwwwrwwwrwk..',
+      '.kcwwwwwwwwwck..',
+      '..kkwwwwwwwkk...',
+      '...kwwpwpwwk....',
+      '...kwwwwwwwk....',
+      '...kkwwkwwkk....',
+      '................'
+    ],
+    seal: [
+      '................',
+      '................',
+      '................',
+      '.....kkkkk......',
+      '...kkbbbbbkk....',
+      '..kbbbbbbbbbk...',
+      '..kbbsbbbsbbk...',
+      '.kbbbbbbbbbbbk..',
+      '.kbbebbbbbebbk..',
+      '.kbrbwwkwwbrbk..',
+      '.kbbbwwwwwbbbk..',
+      'kkbbwwwwwwwbbkk.',
+      '.kkcwwwwwwwckk..',
+      '..kccwwwwwcck...',
+      '...kkkkkkkkk....',
+      '................'
+    ],
+    swan: [
+      '...k.k.k........',
+      '...kgkgk........',
+      '...kgggk........',
+      '..kwwwwwk.......',
+      '..kwewwwk.......',
+      '.koowrwwk.......',
+      '..kkwwwwk.......',
+      '....kwwwk...kk..',
+      '....kwwwk..kwwk.',
+      '...kwwwwkkkkwpwk',
+      '..kwwwwwwpwwppwk',
+      '..kwwwwwwppwwwk.',
+      '..kcwwwwwppwwck.',
+      '...kcwwwwwwwck..',
+      '....kkkkkkkkk...',
+      '................'
+    ],
+    me: [
+      '................',
+      '..kk........kk..',
+      '.kwwk.kkkk.kwwk.',
+      '.kwpkkkkkkkkpwk.',
+      '.kwwwwwwwwwwwwk.',
+      '.kwwwwwwwwwwwwk.',
+      '.kwkkkkwwkkkkwk.',
+      '.kwkwekwwkewkwk.',
+      '.kwkwwkkkkwwkwk.',
+      '.kwkkkkwwkkkkwk.',
+      '.kwrwwwaawwwrwk.',
+      '.kcwwwwwwwwwwck.',
+      '..kcccccccccck..',
+      '...kkkkkkkkkk...',
+      '................',
+      '................'
+    ],
+    book: [
+      '.......gg.......',
+      '......kggk......',
+      '.......gg.......',
+      '.kkkkkk..kkkkkk.',
+      'kwwwwwwkkwwwwwwk',
+      'kwaaawwkkwwaaawk',
+      'kwwwwwwkkwwwwwwk',
+      'kwaaawwkkwwrwrwk',
+      'kwwwwwwkkwwrrrwk',
+      'kwaawwwkkwwwrwwk',
+      'kwwwwwwkkwwwwwwk',
+      'kcccccckkcccccck',
+      '.kkkkkk..kkkkkk.',
+      '......kkkk......',
+      '................',
+      '................'
+    ]
+  };
+
+  function drawPixelSprite(g, kind, cx, cy, scale, pose) {
+    var grid = PX_SPRITES[kind] || PX_SPRITES.bunny;
+    var u = Math.max(2, Math.round(5 * (scale || 1)));
+    var ox = Math.round(cx - 8 * u);
+    var oy = Math.round(cy - 8 * u);
+
+    // Bóng đổ pixel gọn gàng dưới chân
+    g.fillStyle = 'rgba(34, 26, 38, 0.16)';
+    g.fillRect(ox + 2 * u, oy + 15 * u, 12 * u, u);
+
+    for (var y = 0; y < grid.length; y++) {
+      var row = grid[y];
+      for (var x = 0; x < row.length; x++) {
+        var ch = row.charAt(x);
+        if (ch === '.' || !PX_PALETTE[ch]) continue;
+        g.fillStyle = PX_PALETTE[ch];
+        g.fillRect(ox + x * u, oy + y * u, u, u);
+      }
+    }
+
+    // Phụ kiện pixel theo bối cảnh
+    if (pose === 'cashier' && kind === 'seal') {
+      g.fillStyle = PX_PALETTE.k; g.fillRect(ox + 4 * u, oy + 1 * u, 8 * u, 3 * u);
+      g.fillStyle = PX_PALETTE.m; g.fillRect(ox + 5 * u, oy + 2 * u, 6 * u, u);
+      g.fillRect(ox + 3 * u, oy + 3 * u, 9 * u, u);
+    } else if (pose === 'tea') {
+      if (kind === 'seal') {
+        g.fillStyle = PX_PALETTE.o; g.fillRect(ox + 6 * u, oy + 1 * u, 3 * u, 2 * u);
+        g.fillStyle = PX_PALETTE.n; g.fillRect(ox + 8 * u, oy, 2 * u, u);
+      }
+      drawHeartDoodle(g, ox + 13 * u, oy + 2 * u, u * 1.1, '#FB7185');
+    } else if (pose === 'reporter' && kind === 'bunny') {
+      g.fillStyle = PX_PALETTE.g; g.fillRect(ox + 4 * u, oy + 4 * u, 6 * u, 2 * u);
+      g.fillStyle = PX_PALETTE.h; g.fillRect(ox + 12 * u, oy + 8 * u, u, 4 * u);
+      g.fillStyle = PX_PALETTE.a; g.fillRect(ox + 12 * u, oy + 6 * u, 2 * u, 2 * u);
+    } else if (pose === 'travel') {
+      g.fillStyle = PX_PALETTE.h;
+      g.fillRect(ox + 12 * u, oy + 7 * u, u, u);
+      g.fillRect(ox + 13 * u, oy + 6 * u, u, u);
+      g.fillRect(ox + 14 * u, oy + 5 * u, u, u);
+      g.fillStyle = PX_PALETTE.t;
+      g.fillRect(ox + 13 * u, oy + 7 * u, 3 * u, 3 * u);
+      g.fillStyle = PX_PALETTE.w;
+      g.fillRect(ox + 14 * u, oy + 8 * u, u, u);
+    } else if (pose === 'interview' && kind === 'seal') {
+      g.fillStyle = PX_PALETTE.m; g.fillRect(ox, oy + 8 * u, 3 * u, 4 * u);
+      g.fillStyle = PX_PALETTE.a; g.fillRect(ox + u, oy + 6 * u, u, 2 * u);
+    }
+  }
+
+  function renderSvgFromPixelGrid(grid, bgColor, roundClip) {
+    var rects = '';
+    if (bgColor) {
+      rects += '<rect x="0" y="0" width="16" height="16" fill="' + bgColor + '"/>';
+    }
+    for (var y = 0; y < grid.length; y++) {
+      var row = grid[y];
+      for (var x = 0; x < row.length; x++) {
+        var ch = row.charAt(x);
+        if (ch === '.' || !PX_PALETTE[ch]) continue;
+        rects += '<rect x="' + x + '" y="' + y + '" width="1" height="1" fill="' + PX_PALETTE[ch] + '"/>';
+      }
+    }
+    return '<svg viewBox="0 0 16 16" shape-rendering="crispEdges" xmlns="http://www.w3.org/2000/svg" style="' + (roundClip ? 'border-radius:0;' : '') + '">' + rects + '</svg>';
+  }
+
+  /* --- VẼ TAY NÂNG CẤP INKSKETCH v2.1 (BÉ THỎ MOCHI, HẢI CẨU, THIÊN NGA) --- */
+  function drawInkBunny(g, p) {
+    // Bóng đổ mềm dưới chân
+    g.fillStyle = 'rgba(53, 35, 51, 0.1)';
+    g.beginPath();
+    g.ellipse(0, 38.5, 27, 6.2, 0, 0, Math.PI * 2);
+    g.fill();
+
+    // Tai trái dựng nghiêng dịu dàng + mảng trong hồng phấn watercolor
+    g.save();
+    g.translate(-12.5, -21);
+    g.rotate(-0.17);
+    g.fillStyle = '#FFFDF9';
+    g.strokeStyle = INK_DARK;
+    g.lineWidth = 2.35;
+    g.beginPath();
+    g.moveTo(-7.2, 2);
+    g.bezierCurveTo(-10, -14, -7.2, -31, 0, -32.5);
+    g.bezierCurveTo(7.2, -31, 10, -14, 7.2, 2);
+    g.closePath();
+    g.fill();
+    g.stroke();
+    var earGrad = g.createLinearGradient(0, -28, 0, -2);
+    earGrad.addColorStop(0, '#F9A8D4');
+    earGrad.addColorStop(1, '#FCE7F3');
+    g.fillStyle = earGrad;
+    g.beginPath();
+    g.ellipse(0, -15, 3.8, 12.2, 0, 0, Math.PI * 2);
+    g.fill();
+    g.restore();
+
+    // Tai phải cụp tròn mềm không gãy nét
+    g.save();
+    g.fillStyle = '#FFFDF9';
+    g.strokeStyle = INK_DARK;
+    g.lineWidth = 2.35;
+    g.beginPath();
+    g.moveTo(8, -22);
+    g.bezierCurveTo(15, -36, 30, -30, 32, -16);
+    g.bezierCurveTo(33.5, -7, 25, -4, 21.5, -10.5);
+    g.bezierCurveTo(19, -15, 16.5, -19.5, 12, -18.5);
+    g.closePath();
+    g.fill();
+    g.stroke();
+    g.fillStyle = '#FBCFE8';
+    g.beginPath();
+    g.ellipse(24.5, -16.5, 4.2, 7.2, 0.36, 0, Math.PI * 2);
+    g.fill();
+    g.restore();
+
+    // Thân liền mạch vai thon tròn phồng phía dưới
+    var bodyGrad = g.createLinearGradient(0, 12, 0, 37);
+    bodyGrad.addColorStop(0, '#FFFDF9');
+    bodyGrad.addColorStop(1, '#F6EDE4');
+    g.fillStyle = bodyGrad;
+    g.strokeStyle = INK_DARK;
+    g.lineWidth = 2.25;
+    g.beginPath();
+    g.moveTo(-14, 15);
+    g.bezierCurveTo(-22, 23, -21, 36.5, 0, 36.5);
+    g.bezierCurveTo(21, 36.5, 22, 23, 14, 15);
+    g.closePath();
+    g.fill();
+    g.stroke();
+
+    // Bụng kem mềm & chân tí hon
+    g.fillStyle = '#FFFFFF';
+    g.beginPath();
+    g.ellipse(0, 28, 10.5, 7.2, 0, 0, Math.PI * 2);
+    g.fill();
+
+    // Đầu mochi bầu má phúng phính
+    var headGrad = g.createLinearGradient(0, -26, 0, 20);
+    headGrad.addColorStop(0, '#FFFFFF');
+    headGrad.addColorStop(0.75, '#FFFDF9');
+    headGrad.addColorStop(1, '#F6ECE2');
+    g.fillStyle = headGrad;
+    g.strokeStyle = INK_DARK;
+    g.lineWidth = 2.4;
+    g.beginPath();
+    g.moveTo(0, -26.5);
+    g.bezierCurveTo(20, -26.5, 31.5, -10.5, 29.8, 5);
+    g.bezierCurveTo(28.2, 17, 14.5, 20.5, 0, 20.2);
+    g.bezierCurveTo(-14.5, 20.5, -28.2, 17, -29.8, 5);
+    g.bezierCurveTo(-31.5, -10.5, -20, -26.5, 0, -26.5);
+    g.closePath();
+    g.fill();
+    g.stroke();
+
+    // Highlight lọn ánh sáng mềm trên trán
+    g.fillStyle = 'rgba(255,255,255,0.8)';
+    g.beginPath();
+    g.ellipse(-10, -18.5, 7, 2.5, -0.25, 0, Math.PI * 2);
+    g.fill();
+
+    // Mặt biểu cảm kawaii
+    drawKawaiiEye(g, -11.5, -2.5, 3.6, p === 'tea' || p === 'sleepy');
+    drawKawaiiEye(g, 11.5, -2.5, 3.6, p === 'tea' || p === 'sleepy');
+    drawBlushCheek(g, -19.5, 4.5, 5.2);
+    drawBlushCheek(g, 19.5, 4.5, 5.2);
+    g.fillStyle = '#FB7185';
+    g.beginPath();
+    g.arc(0, 1.8, 2.25, 0, Math.PI * 2);
+    g.fill();
+    g.strokeStyle = INK_DARK;
+    g.lineWidth = 1.7;
+    g.beginPath();
+    g.arc(-3.2, 5.1, 3.2, 0.12, Math.PI - 0.18);
+    g.arc(3.2, 5.1, 3.2, 0.18, Math.PI - 0.12);
+    g.stroke();
+
+    // Tay nhỏ ôm ngực & nơ lụa cổ
+    g.fillStyle = '#F472B6';
+    g.strokeStyle = INK_DARK;
+    g.lineWidth = 1.65;
+    g.beginPath();
+    g.ellipse(-5.5, 19.8, 5, 3.2, -0.28, 0, Math.PI * 2);
+    g.ellipse(5.5, 19.8, 5, 3.2, 0.28, 0, Math.PI * 2);
+    g.fill();
+    g.stroke();
+    g.fillStyle = '#FDE047';
+    g.beginPath();
+    g.arc(0, 19.8, 2.4, 0, Math.PI * 2);
+    g.fill();
+    g.stroke();
+
+    sketchOval(g, -13.5, 24.5, 5.6, 4.2, 0.35, '#FFFDF9', INK_DARK, 1.9, 44);
+    sketchOval(g, 13.5, 24.5, 5.6, 4.2, -0.35, '#FFFDF9', INK_DARK, 1.9, 45);
+
+    if (p === 'reporter') {
+      g.fillStyle = '#F59E0B';
+      g.strokeStyle = INK_DARK;
+      g.lineWidth = 1.9;
+      g.beginPath();
+      g.ellipse(-2, -25.5, 17, 4, -0.08, 0, Math.PI * 2);
+      g.fill();
+      g.stroke();
+      sketchRoundRect(g, -11.5, -35, 19, 10.5, 4.5, '#FBBF24', INK_DARK, 1.9, 60);
+      g.fillStyle = '#FFFDF9';
+      g.fillRect(-4.5, -32, 9, 4.2);
+      g.strokeStyle = INK_DARK;
+      g.lineWidth = 2.8;
+      g.beginPath(); g.moveTo(19, 22); g.lineTo(39, 4); g.stroke();
+      sketchOval(g, 42, 1, 6.8, 6.8, 0, '#EC2B7A', INK_DARK, 1.9, 61);
+    } else if (p === 'travel') {
+      g.fillStyle = '#EF4444';
+      g.strokeStyle = INK_DARK;
+      g.lineWidth = 1.9;
+      g.beginPath();
+      g.ellipse(-3, -26.5, 15.5, 6.4, -0.18, 0, Math.PI * 2);
+      g.fill();
+      g.stroke();
+      g.beginPath(); g.moveTo(-4, -32.8); g.lineTo(-5.2, -37); g.stroke();
+    }
+  }
+
+  function drawInkSeal(g, p) {
+    // Bóng đổ mềm
+    g.fillStyle = 'rgba(53, 35, 51, 0.1)';
+    g.beginPath();
+    g.ellipse(0, 38, 33, 6.8, 0, 0, Math.PI * 2);
+    g.fill();
+
+    // Đuôi cá chẻ đôi vẽ mềm phía sau
+    g.fillStyle = '#DAEFFE';
+    g.strokeStyle = INK_DARK;
+    g.lineWidth = 2.2;
+    g.beginPath();
+    g.ellipse(34, 18.5, 9.5, 5.2, -0.35, 0, Math.PI * 2);
+    g.ellipse(36, 25.5, 8.8, 4.8, 0.25, 0, Math.PI * 2);
+    g.fill();
+    g.stroke();
+
+    // Thân giọt mochi daifuku liền khối
+    var sGrad = g.createLinearGradient(0, -22, 0, 37);
+    sGrad.addColorStop(0, '#F5FBFF');
+    sGrad.addColorStop(0.65, '#EBF6FE');
+    sGrad.addColorStop(1, '#CFE7FA');
+    g.fillStyle = sGrad;
+    g.strokeStyle = INK_DARK;
+    g.lineWidth = 2.4;
+    g.beginPath();
+    g.moveTo(0, -22.5);
+    g.bezierCurveTo(22, -22.5, 34, -8, 36.5, 12);
+    g.bezierCurveTo(38, 28, 24, 36.5, 0, 36.5);
+    g.bezierCurveTo(-24, 36.5, -38, 28, -36.5, 12);
+    g.bezierCurveTo(-34, -8, -22, -22.5, 0, -22.5);
+    g.closePath();
+    g.fill();
+    g.stroke();
+
+    // Mảng bụng kem sáng ấm
+    g.fillStyle = '#FFFDF9';
+    g.beginPath();
+    g.ellipse(0, 17.5, 24, 14.5, 0, 0, Math.PI * 2);
+    g.fill();
+
+    // Rim ánh sáng đỉnh đầu
+    g.fillStyle = 'rgba(255,255,255,0.85)';
+    g.beginPath();
+    g.ellipse(-10, -15, 8, 2.8, -0.22, 0, Math.PI * 2);
+    g.fill();
+
+    // Vây tay mập tròn
+    sketchOval(g, -30.5, 17.5, 8.8, 5, 0.42, '#DCEFFD', INK_DARK, 2.1, 15);
+    sketchOval(g, 30.5, 17.5, 8.8, 5, -0.42, '#DCEFFD', INK_DARK, 2.1, 16);
+
+    // Lông mày hạt đậu maro
+    g.fillStyle = '#94A3B8';
+    g.beginPath();
+    g.ellipse(-10.5, -12, 3.2, 2, -0.1, 0, Math.PI * 2);
+    g.ellipse(10.5, -12, 3.2, 2, 0.1, 0, Math.PI * 2);
+    g.fill();
+
+    drawKawaiiEye(g, -11.5, -4.5, 3.55, p === 'tea' || p === 'sleepy');
+    drawKawaiiEye(g, 11.5, -4.5, 3.55, p === 'tea' || p === 'sleepy');
+    drawBlushCheek(g, -20.5, 2.5, 4.9);
+    drawBlushCheek(g, 20.5, 2.5, 4.9);
+
+    // Mõm củ lạc phồng trắng + mũi + miệng ω + râu gọn đẹp
+    g.fillStyle = '#FFFFFF';
+    g.beginPath();
+    g.ellipse(-4.5, 3.2, 6, 4.4, 0, 0, Math.PI * 2);
+    g.ellipse(4.5, 3.2, 6, 4.4, 0, 0, Math.PI * 2);
+    g.fill();
+    g.strokeStyle = INK_DARK;
+    g.lineWidth = 1.7;
+    g.beginPath();
+    g.arc(-4.2, 3.4, 4.2, 0.15, Math.PI - 0.15);
+    g.arc(4.2, 3.4, 4.2, 0.15, Math.PI - 0.15);
+    g.stroke();
+    g.fillStyle = INK_DARK;
+    g.beginPath();
+    g.ellipse(0, -0.5, 3.8, 2.4, 0, 0, Math.PI * 2);
+    g.fill();
+    g.lineWidth = 1.25;
+    sketchLine(g, -13.5, 1.5, -20, 0, 1, 0.35);
+    sketchLine(g, -13.5, 4.2, -20.5, 4.8, 2, 0.35);
+    sketchLine(g, 13.5, 1.5, 20, 0, 3, 0.35);
+    sketchLine(g, 13.5, 4.2, 20.5, 4.8, 4, 0.35);
+
+    if (p === 'cashier') {
+      g.fillStyle = '#34D399';
+      g.strokeStyle = INK_DARK;
+      g.lineWidth = 1.9;
+      g.beginPath();
+      g.ellipse(0, -21, 18.5, 6.5, -0.04, Math.PI, Math.PI * 2);
+      g.fill(); g.stroke();
+      g.fillStyle = '#10B981';
+      g.beginPath();
+      g.ellipse(-5, -20.2, 20.5, 4, -0.05, 0, Math.PI * 2);
+      g.fill(); g.stroke();
+    } else if (p === 'tea') {
+      g.fillStyle = '#FB923C';
+      g.strokeStyle = INK_DARK;
+      g.lineWidth = 1.8;
+      g.beginPath();
+      g.ellipse(0, -25.5, 7.6, 5.8, 0, 0, Math.PI * 2);
+      g.fill(); g.stroke();
+      g.fillStyle = '#22C55E';
+      g.beginPath();
+      g.ellipse(3.6, -31.2, 4.4, 2.1, -0.4, 0, Math.PI * 2);
+      g.fill(); g.stroke();
+    } else if (p === 'interview') {
+      sketchRoundRect(g, -35, 3, 14, 19, 3, '#A7F3D0', INK_DARK, 1.8, 55);
+      g.strokeStyle = '#EC2B7A';
+      g.lineWidth = 2.4;
+      g.beginPath(); g.moveTo(-28, 3.5); g.lineTo(-25, -6); g.stroke();
+    } else if (p === 'travel') {
+      g.fillStyle = '#38BDF8';
+      g.strokeStyle = INK_DARK;
+      g.lineWidth = 1.85;
+      g.beginPath();
+      g.moveTo(-17, 14);
+      g.quadraticCurveTo(0, 22, 17, 14);
+      g.lineTo(5, 24);
+      g.lineTo(0, 19.5);
+      g.lineTo(-5, 24);
+      g.closePath();
+      g.fill(); g.stroke();
+    }
+  }
+
+  function drawInkSwan(g, p) {
+    // Bóng đổ mềm
+    g.fillStyle = 'rgba(53, 35, 51, 0.1)';
+    g.beginPath();
+    g.ellipse(5, 38, 32, 6.2, 0, 0, Math.PI * 2);
+    g.fill();
+
+    // Thân lông vũ trắng kem mượt mà
+    var bGrad = g.createLinearGradient(0, 4, 0, 37);
+    bGrad.addColorStop(0, '#FFFFFF');
+    bGrad.addColorStop(1, '#F8EEF3');
+    g.fillStyle = bGrad;
+    g.strokeStyle = INK_DARK;
+    g.lineWidth = 2.3;
+    g.beginPath();
+    g.moveTo(-16, 12);
+    g.bezierCurveTo(-22, 26, -7, 36.5, 12, 35.5);
+    g.bezierCurveTo(32, 34.5, 42, 21, 39, 6);
+    g.quadraticCurveTo(35.5, 1, 30.5, 6.5);
+    g.quadraticCurveTo(25, -1, 17, 6);
+    g.quadraticCurveTo(5, 3.5, -16, 12);
+    g.closePath();
+    g.fill();
+    g.stroke();
+
+    // Đôi cánh xếp tầng hồng pastel
+    var wGrad = g.createLinearGradient(0, 8, 28, 25);
+    wGrad.addColorStop(0, '#FFF5F8');
+    wGrad.addColorStop(1, '#FCE1EC');
+    g.fillStyle = wGrad;
+    g.beginPath();
+    g.moveTo(-1, 16);
+    g.bezierCurveTo(6, 7, 25, 7, 30, 15.5);
+    g.bezierCurveTo(25, 25, 8, 27.5, -1, 20.5);
+    g.closePath();
+    g.fill();
+    g.stroke();
+
+    // Nét lông vũ phụ thanh thoát
+    g.strokeStyle = 'rgba(53, 35, 51, 0.25)';
+    g.lineWidth = 1.4;
+    g.beginPath();
+    g.arc(14, 15, 7, 0.2, Math.PI * 0.85);
+    g.stroke();
+
+    // Cổ chữ S liền khối từ ngực lên đầu (không có đường cắt đứt cổ)
+    g.fillStyle = '#FFFDF9';
+    g.beginPath();
+    g.moveTo(-7, 17.5);
+    g.bezierCurveTo(-21, 6, -22.5, -12, -16, -24.5);
+    g.bezierCurveTo(-9, -24, -4, -10, 4, 12);
+    g.closePath();
+    g.fill();
+    g.strokeStyle = INK_DARK;
+    g.lineWidth = 2.3;
+    g.beginPath();
+    g.moveTo(-7.5, 17.5);
+    g.bezierCurveTo(-21, 6, -22.5, -12, -16, -24);
+    g.stroke();
+    g.beginPath();
+    g.moveTo(3.5, 12.2);
+    g.bezierCurveTo(-3.8, -7, -7.8, -17, -10.5, -22.5);
+    g.stroke();
+
+    // Nơ cổ hoặc khăn choàng đi phượt
+    if (p === 'travel') {
+      g.fillStyle = '#C4B5FD';
+      g.strokeStyle = INK_DARK;
+      g.lineWidth = 1.8;
+      g.beginPath(); g.ellipse(-10, 3, 10, 4.2, 0.25, 0, Math.PI * 2); g.fill(); g.stroke();
+      g.beginPath();
+      g.moveTo(-2, 4); g.quadraticCurveTo(10, 7, 14, 16); g.lineTo(7, 18); g.quadraticCurveTo(4, 10, -4, 7);
+      g.closePath(); g.fill(); g.stroke();
+    } else {
+      g.fillStyle = '#F472B6';
+      g.strokeStyle = INK_DARK;
+      g.lineWidth = 1.6;
+      g.beginPath(); g.ellipse(-15.5, 3.8, 5, 3.2, -0.3, 0, Math.PI * 2); g.ellipse(-5.5, 4.8, 5, 3.2, 0.3, 0, Math.PI * 2); g.fill(); g.stroke();
+      g.fillStyle = '#FDE047';
+      g.beginPath(); g.arc(-10.5, 4.2, 2.3, 0, Math.PI * 2); g.fill(); g.stroke();
+    }
+
+    // Đầu tròn thanh nhã
+    sketchOval(g, -14.5, -26.5, 15.5, 14.2, -0.04, '#FFFDF9', INK_DARK, 2.3, 77);
+
+    // Mỏ cam san hô thon gọn
+    g.fillStyle = '#FB923C';
+    g.strokeStyle = INK_DARK;
+    g.lineWidth = 1.9;
+    g.beginPath();
+    g.moveTo(-28.5, -28.5);
+    g.quadraticCurveTo(-40, -25.5, -38.5, -21.8);
+    g.quadraticCurveTo(-32.5, -19.2, -28, -22);
+    g.closePath();
+    g.fill();
+    g.stroke();
+
+    drawKawaiiEye(g, -18.5, -27.2, 3.05, p === 'tea' || p === 'sleepy');
+    g.strokeStyle = INK_DARK;
+    g.lineWidth = 1.5;
+    g.beginPath();
+    g.moveTo(-15.8, -30); g.lineTo(-13, -32.4);
+    g.moveTo(-15.2, -27.5); g.lineTo(-12.5, -28.4);
+    g.stroke();
+    drawBlushCheek(g, -11.5, -21.2, 4.2);
+
+    // Vương miện vàng gắn khít trên đỉnh đầu
+    g.save();
+    g.translate(-12, -39.5);
+    g.rotate(0.14);
+    g.fillStyle = '#FACC15';
+    g.strokeStyle = INK_DARK;
+    g.lineWidth = 1.85;
+    g.beginPath();
+    g.moveTo(-8.5, 3);
+    g.lineTo(-9.2, -6.5);
+    g.lineTo(-3.8, -1.8);
+    g.lineTo(0, -9.2);
+    g.lineTo(3.8, -1.8);
+    g.lineTo(9.2, -6.5);
+    g.lineTo(8.5, 3);
+    g.closePath();
+    g.fill();
+    g.stroke();
+    g.fillStyle = '#EC2B7A';
+    g.beginPath(); g.arc(0, -10.8, 2.2, 0, Math.PI * 2); g.fill();
+    g.restore();
+  }
+
   function drawExclusiveMascot(g, kind, cx, cy, scale, pose) {
+    if (isPixelMode()) {
+      drawPixelSprite(g, kind, cx, cy, scale, pose);
+      return;
+    }
     var sc = scale || 1;
     var p = pose || 'happy';
     g.save();
     g.translate(cx, cy);
     g.scale(sc, sc);
-    inkSetPen(g, '#221A26', 2.5, '#FFFDF9');
+    inkSetPen(g, INK_DARK, 2.3, '#FFFDF9');
 
-    /* Bóng đổ chân mềm mại dưới đất */
-    g.fillStyle = 'rgba(34, 26, 38, 0.11)';
-    g.beginPath();
-    g.ellipse(0, 38, 34, 8, 0, 0, Math.PI * 2);
-    g.fill();
+    if (kind === 'swan') drawInkSwan(g, p);
+    else if (kind === 'seal') drawInkSeal(g, p);
+    else drawInkBunny(g, p);
 
-    if (kind === 'swan') {
-      /* === THIÊN NGA QUÝ TỘC ODETTE (Cổ chữ S liền lạc thân phồng lông vũ + Vương miện nghiêng) === */
-      // Thân phồng lông vũ hình giọt nước mềm
-      g.fillStyle = '#FFFDF9';
-      g.strokeStyle = '#221A26';
-      g.lineWidth = 2.5;
-      g.beginPath();
-      g.moveTo(-18, 12);
-      g.bezierCurveTo(-24, 28, -8, 37, 12, 36);
-      g.bezierCurveTo(34, 35, 44, 21, 40, 7);
-      g.quadraticCurveTo(36, 1, 31, 6);
-      g.quadraticCurveTo(25, -2, 16, 5);
-      g.quadraticCurveTo(4, 3, -18, 12);
-      g.closePath();
-      g.fill();
-      g.stroke();
-
-      // Cánh xếp tầng hồng phấn dễ thương trên lưng
-      g.fillStyle = '#FFF1F5';
-      g.beginPath();
-      g.moveTo(-2, 16);
-      g.bezierCurveTo(6, 7, 26, 7, 31, 16);
-      g.bezierCurveTo(26, 26, 8, 28, -2, 20);
-      g.closePath();
-      g.fill();
-      g.stroke();
-
-      // Cổ chữ S mũm mĩm nối liền thân lên đầu (KHÔNG BAO GIỜ RỜI ĐẦU!)
-      g.fillStyle = '#FFFDF9';
-      g.beginPath();
-      g.moveTo(-6, 17);
-      g.bezierCurveTo(-20, 6, -22, -12, -15, -24);
-      g.bezierCurveTo(-9, -24, -4, -10, 4, 11);
-      g.closePath();
-      g.fill();
-      // Viền 2 bên cổ tự nhiên không cắt ngang ngực
-      g.beginPath();
-      g.moveTo(-7, 17);
-      g.bezierCurveTo(-20, 6, -22, -12, -16, -23);
-      g.stroke();
-      g.beginPath();
-      g.moveTo(3, 11);
-      g.bezierCurveTo(-4, -8, -8, -18, -11, -22);
-      g.stroke();
-
-      // Nơ lụa hồng cổ quý tộc (hoặc khăn choàng khi đi phượt)
-      if (p === 'travel') {
-        g.fillStyle = '#C4B5FD';
-        g.beginPath();
-        g.ellipse(-9, 3, 11, 4.5, 0.25, 0, Math.PI * 2);
-        g.fill();
-        g.stroke();
-        g.beginPath();
-        g.moveTo(-1, 4);
-        g.quadraticCurveTo(12, 8, 15, 17);
-        g.lineTo(8, 19);
-        g.quadraticCurveTo(5, 11, -3, 7);
-        g.closePath();
-        g.fill();
-        g.stroke();
-      } else {
-        g.fillStyle = '#F472B6';
-        g.beginPath();
-        g.ellipse(-15, 4, 5.5, 3.5, -0.3, 0, Math.PI * 2);
-        g.ellipse(-5, 5, 5.5, 3.5, 0.3, 0, Math.PI * 2);
-        g.fill();
-        g.stroke();
-        g.fillStyle = '#FDE047';
-        g.beginPath();
-        g.arc(-10, 4.5, 2.6, 0, Math.PI * 2);
-        g.fill();
-        g.stroke();
-      }
-
-      // Đầu tròn xinh xắn
-      sketchOval(g, -15, -27, 16.5, 15, -0.05, '#FFFDF9', '#221A26', 2.5, 77);
-
-      // Mỏ cam san hô mềm mại
-      g.fillStyle = '#FB923C';
-      g.beginPath();
-      g.moveTo(-30, -29);
-      g.quadraticCurveTo(-42, -26, -40, -22);
-      g.quadraticCurveTo(-33, -19, -29, -22);
-      g.closePath();
-      g.fill();
-      g.stroke();
-
-      // Mắt mi cong quý phái & má hồng
-      drawKawaiiEye(g, -19, -28, 3.2, p === 'tea' || p === 'sleepy');
-      g.strokeStyle = '#221A26';
-      g.lineWidth = 1.7;
-      g.beginPath();
-      g.moveTo(-16, -31); g.lineTo(-13, -33.5);
-      g.moveTo(-15.5, -28.5); g.lineTo(-12.5, -29.5);
-      g.stroke();
-      drawBlushCheek(g, -12, -22, 4.5);
-
-      // Vương miện vàng tí hon đội lệch đáng yêu
-      g.save();
-      g.translate(-12, -42);
-      g.rotate(0.16);
-      g.fillStyle = '#FACC15';
-      g.strokeStyle = '#221A26';
-      g.lineWidth = 2;
-      g.beginPath();
-      g.moveTo(-9, 3);
-      g.lineTo(-10, -7);
-      g.lineTo(-4, -2);
-      g.lineTo(0, -10);
-      g.lineTo(4, -2);
-      g.lineTo(10, -7);
-      g.lineTo(9, 3);
-      g.closePath();
-      g.fill();
-      g.stroke();
-      g.fillStyle = '#EC2B7A';
-      g.beginPath();
-      g.arc(0, -11.5, 2.3, 0, Math.PI * 2);
-      g.fill();
-      g.restore();
-
-    } else if (kind === 'seal') {
-      /* === HẢI CẨU PUDDING (Thân bánh dày Daifuku + Lông mày chấm đậu + Mõm số 3 có râu) === */
-      // Đuôi chẻ đôi phía sau bên phải
-      g.fillStyle = '#E0F2FE';
-      g.strokeStyle = '#221A26';
-      g.lineWidth = 2.4;
-      g.beginPath();
-      g.ellipse(37, 21, 10, 5.5, -0.35, 0, Math.PI * 2);
-      g.ellipse(39, 28, 9, 5, 0.25, 0, Math.PI * 2);
-      g.fill();
-      g.stroke();
-
-      // Thân bánh mochi mũm mĩm
-      sketchOval(g, 0, 8, 39, 30, 0, '#EFF8FF', '#221A26', 2.6, 102);
-
-      // Bụng kem tròn ấm áp
-      g.fillStyle = '#FFFDF7';
-      g.beginPath();
-      g.ellipse(-2, 16, 25, 16, 0, 0, Math.PI * 2);
-      g.fill();
-
-      // Hai vây tay ngắn ngủn cưng xỉu
-      sketchOval(g, -33, 16, 9.5, 5.5, 0.45, '#E0F2FE', '#221A26', 2.3, 15);
-      sketchOval(g, 31, 16, 9.5, 5.5, -0.45, '#E0F2FE', '#221A26', 2.3, 16);
-
-      // Lông mày hạt đậu "maro" ngộ nghĩnh
-      g.fillStyle = '#94A3B8';
-      g.beginPath();
-      g.ellipse(-12, -12, 3.6, 2.2, -0.1, 0, Math.PI * 2);
-      g.ellipse(10, -12, 3.6, 2.2, 0.1, 0, Math.PI * 2);
-      g.fill();
-
-      // Mắt long lanh & má hồng
-      drawKawaiiEye(g, -13, -4, 3.8, p === 'tea' || p === 'sleepy');
-      drawKawaiiEye(g, 11, -4, 3.8, p === 'tea' || p === 'sleepy');
-      drawBlushCheek(g, -22, 3, 5.2);
-      drawBlushCheek(g, 20, 3, 5.2);
-
-      // Mõm củ lạc trắng phồng + mũi đen + miệng ω + 6 sợi râu vẽ tay
-      g.fillStyle = '#FFFFFF';
-      g.strokeStyle = '#221A26';
-      g.lineWidth = 1.9;
-      g.beginPath();
-      g.ellipse(-5, 3.5, 6.5, 4.8, 0, 0, Math.PI * 2);
-      g.ellipse(3, 3.5, 6.5, 4.8, 0, 0, Math.PI * 2);
-      g.fill();
-      g.beginPath();
-      g.arc(-4.5, 4, 4.5, 0.15, Math.PI - 0.15);
-      g.arc(3, 4, 4.5, 0.15, Math.PI - 0.15);
-      g.stroke();
-      // Mũi oval nhỏ
-      g.fillStyle = '#221A26';
-      g.beginPath();
-      g.ellipse(-1, -0.5, 4.2, 2.7, 0, 0, Math.PI * 2);
-      g.fill();
-      // Râu mèo/hải cẩu 2 bên
-      g.lineWidth = 1.4;
-      sketchLine(g, -14, 1, -21, -1, 1, 0.5);
-      sketchLine(g, -14, 4, -22, 4.5, 2, 0.5);
-      sketchLine(g, 12, 1, 19, -1, 3, 0.5);
-      sketchLine(g, 12, 4, 20, 4.5, 4, 0.5);
-
-      // Phụ kiện theo bối cảnh
-      if (p === 'cashier') {
-        // Nón kết thu ngân InkDay Mart xanh mint
-        g.fillStyle = '#34D399';
-        g.strokeStyle = '#221A26';
-        g.lineWidth = 2.1;
-        g.beginPath();
-        g.ellipse(-1, -21, 20, 6.5, -0.05, Math.PI, Math.PI * 2);
-        g.fill();
-        g.stroke();
-        g.fillStyle = '#10B981';
-        g.beginPath();
-        g.ellipse(-6, -20, 23, 4.5, -0.06, 0, Math.PI * 2);
-        g.fill();
-        g.stroke();
-      } else if (p === 'tea') {
-        // Đội quả quýt nhỏ trên đầu kiểu onsen thư giãn
-        g.fillStyle = '#FB923C';
-        g.strokeStyle = '#221A26';
-        g.lineWidth = 1.9;
-        g.beginPath();
-        g.ellipse(-1, -25, 8, 6.2, 0, 0, Math.PI * 2);
-        g.fill();
-        g.stroke();
-        g.fillStyle = '#22C55E';
-        g.beginPath();
-        g.ellipse(3, -31, 4.5, 2.2, -0.4, 0, Math.PI * 2);
-        g.fill();
-        g.stroke();
-      } else if (p === 'interview') {
-        // Cầm ly Matcha đá trân châu
-        sketchRoundRect(g, -38, 2, 15, 20, 3, '#A7F3D0', '#221A26', 1.9, 55);
-        g.strokeStyle = '#EC2B7A';
-        g.lineWidth = 2.6;
-        g.beginPath();
-        g.moveTo(-30, 3);
-        g.lineTo(-27, -7);
-        g.stroke();
-      } else if (p === 'travel') {
-        // Khăn thủy thủ xanh biển
-        g.fillStyle = '#38BDF8';
-        g.strokeStyle = '#221A26';
-        g.lineWidth = 2;
-        g.beginPath();
-        g.moveTo(-18, 14);
-        g.quadraticCurveTo(-1, 22, 16, 14);
-        g.lineTo(4, 24);
-        g.lineTo(-1, 19);
-        g.lineTo(-6, 24);
-        g.closePath();
-        g.fill();
-        g.stroke();
-      }
-
-    } else {
-      /* === BÉ THỎ MOCHI (Má bánh bao phình dưới + 1 tai dựng & 1 tai cụp độc quyền!) === */
-      // Tai trái dựng hơi nghiêng
-      g.save();
-      g.translate(-13, -24);
-      g.rotate(-0.14);
-      sketchOval(g, 0, -16, 8.8, 21, 0, '#FFFDF9', '#221A26', 2.5, 31);
-      sketchOval(g, 0, -15, 4.6, 13.5, 0, '#FBCFE8', null, 0, 32);
-      g.restore();
-
-      // Tai phải cụp gập xuống siêu ngộ nghĩnh & dễ thương!
-      g.save();
-      g.fillStyle = '#FFFDF9';
-      g.strokeStyle = '#221A26';
-      g.lineWidth = 2.5;
-      g.beginPath();
-      g.moveTo(8, -24);
-      g.quadraticCurveTo(14, -42, 25, -35);
-      g.quadraticCurveTo(37, -27, 31, -13);
-      g.quadraticCurveTo(26, -7, 20, -14);
-      g.quadraticCurveTo(17, -23, 13, -21);
-      g.closePath();
-      g.fill();
-      g.stroke();
-      g.fillStyle = '#FBCFE8';
-      g.beginPath();
-      g.ellipse(25, -23, 4.2, 7.5, 0.45, 0, Math.PI * 2);
-      g.fill();
-      g.restore();
-
-      // Thân nhỏ tròn xinh bên dưới
-      sketchOval(g, 0, 23, 21, 15, 0, '#FFFDF9', '#221A26', 2.4, 41);
-
-      // Đầu hình bánh bao mochi (trán thon, hai má dưới phúng phính!)
-      g.fillStyle = '#FFFDF9';
-      g.strokeStyle = '#221A26';
-      g.lineWidth = 2.6;
-      g.beginPath();
-      g.moveTo(0, -27);
-      g.bezierCurveTo(22, -27, 34, -9, 32, 6);
-      g.bezierCurveTo(30, 19, 15, 22, 0, 21);
-      g.bezierCurveTo(-15, 22, -30, 19, -32, 6);
-      g.bezierCurveTo(-34, -9, -22, -27, 0, -27);
-      g.closePath();
-      g.fill();
-      g.stroke();
-
-      // Hai mắt hạt nhãn long lanh & má hồng phúng phính
-      drawKawaiiEye(g, -12, -3, 3.8, p === 'tea' || p === 'sleepy');
-      drawKawaiiEye(g, 12, -3, 3.8, p === 'tea' || p === 'sleepy');
-      drawBlushCheek(g, -20, 4, 5.5);
-      drawBlushCheek(g, 20, 4, 5.5);
-
-      // Mũi hồng tim nhỏ & miệng ω cười tít
-      g.fillStyle = '#F43F5E';
-      g.beginPath();
-      g.arc(0, 1.5, 2.5, 0, Math.PI * 2);
-      g.fill();
-      g.strokeStyle = '#221A26';
-      g.lineWidth = 1.9;
-      g.beginPath();
-      g.arc(-3.6, 5.2, 3.6, 0.1, Math.PI - 0.15);
-      g.arc(3.6, 5.2, 3.6, 0.15, Math.PI - 0.1);
-      g.stroke();
-
-      // Hai tay ngắn tròn trước ngực
-      sketchOval(g, -15, 22, 6.5, 4.8, 0.35, '#FFFDF9', '#221A26', 2.1, 44);
-      sketchOval(g, 15, 22, 6.5, 4.8, -0.35, '#FFFDF9', '#221A26', 2.1, 45);
-
-      // Phụ kiện theo bối cảnh
-      if (p === 'reporter') {
-        // Mũ phóng viên cổ điển có thẻ PRESS + Micro hồng
-        g.fillStyle = '#F59E0B';
-        g.strokeStyle = '#221A26';
-        g.lineWidth = 2;
-        g.beginPath();
-        g.ellipse(-2, -25, 19, 4.5, -0.08, 0, Math.PI * 2);
-        g.fill();
-        g.stroke();
-        sketchRoundRect(g, -13, -36, 21, 12, 5, '#FBBF24', '#221A26', 2, 60);
-        g.fillStyle = '#FFFFFF';
-        g.fillRect(-5, -33, 10, 5);
-        // Micro phỏng vấn
-        g.strokeStyle = '#221A26';
-        g.lineWidth = 3.2;
-        g.beginPath();
-        g.moveTo(22, 22);
-        g.lineTo(42, 4);
-        g.stroke();
-        sketchOval(g, 45, 1, 7.5, 7.5, 0, '#EC2B7A', '#221A26', 2, 61);
-      } else if (p === 'travel') {
-        // Mũ nồi họa sĩ đỏ xinh xắn
-        g.fillStyle = '#EF4444';
-        g.strokeStyle = '#221A26';
-        g.lineWidth = 2.1;
-        g.beginPath();
-        g.ellipse(-3, -27, 17, 7, -0.18, 0, Math.PI * 2);
-        g.fill();
-        g.stroke();
-        g.beginPath();
-        g.moveTo(-4, -34);
-        g.lineTo(-5, -38);
-        g.stroke();
-      }
-    }
-
-    /* Phụ kiện dùng chung cho chế độ Đi Phượt (Tay nải chấm bi buộc cành cây) */
     if (p === 'travel') {
       g.strokeStyle = '#78350F';
-      g.lineWidth = 3.5;
+      g.lineWidth = 3.2;
       g.beginPath();
       g.moveTo(18, 16);
-      g.quadraticCurveTo(38, -2, 54, -18);
+      g.quadraticCurveTo(37, -1, 52, -16);
       g.stroke();
-      sketchOval(g, 52, -5, 12.5, 12, 0.1, '#EF4444', '#221A26', 2.2, 88);
+      sketchOval(g, 50, -4, 11.5, 11, 0.1, '#EF4444', INK_DARK, 2.1, 88);
       g.fillStyle = '#FFFDF7';
       g.beginPath();
-      g.arc(48, -8, 2.2, 0, Math.PI * 2);
-      g.arc(56, -3, 2.2, 0, Math.PI * 2);
-      g.arc(51, 1, 1.9, 0, Math.PI * 2);
+      g.arc(46.5, -7, 2.1, 0, Math.PI * 2);
+      g.arc(53.5, -2.5, 2.1, 0, Math.PI * 2);
+      g.arc(49.5, 1.5, 1.8, 0, Math.PI * 2);
       g.fill();
     }
-
-    /* Phụ kiện dùng chung cho chế độ Thưởng Trà (Thả tim hồng bình yên) */
     if (p === 'tea') {
-      drawHeartDoodle(g, 24, -22, 5.5, '#F472B6');
+      drawHeartDoodle(g, 24, -22, 5.4, '#F472B6');
     }
-
     g.restore();
   }
 
-  /* --- STICKER AVATAR & BIỂU TƯỢNG SVG VẼ TAY ĐỘC QUYỀN (THAY THẾ EMOJI THÔ) --- */
+  /* --- STICKER SVG ĐA CHẾ ĐỘ (TỰ CHUYỂN PIXEL 8-BIT KHI BẬT px-mode!) --- */
   function getMascotSvgSticker(who) {
-    if (who === 'book') {
+    var key = (who === 'book' || who === 'seal' || who === 'swan' || who === 'me') ? who : 'bunny';
+    if (isPixelMode()) {
+      var bgMap = { bunny: '#FFE4E6', seal: '#E0F2FE', swan: '#FCE7F3', me: '#FEF08A', book: '' };
+      return renderSvgFromPixelGrid(PX_SPRITES[key], bgMap[key], true);
+    }
+
+    if (key === 'book') {
       return '<svg viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">' +
-        '<path d="M4 8.5C4 7 6 6 9.5 6.3C13 6.6 15.2 7.8 16 9C16.8 7.8 19 6.6 22.5 6.3C26 6 28 7 28 8.5V24C28 25 26.2 24.4 22.8 24.5C19.5 24.6 17 25.5 16 26.5C15 25.5 12.5 24.6 9.2 24.5C5.8 24.4 4 25 4 24V8.5Z" fill="#FFFDF7" stroke="#221A26" stroke-width="2.2" stroke-linejoin="round"/>' +
-        '<path d="M16 9V26" stroke="#221A26" stroke-width="2" stroke-linecap="round"/>' +
-        '<path d="M7.5 12.5H12.8M7.5 16.5H12.2M19.2 12.5H24.5" stroke="#EC2B7A" stroke-width="1.8" stroke-linecap="round"/>' +
-        '<path d="M22 18.5C22 16.8 24.5 16.8 24.5 18.5C24.5 20 22 21.6 22 21.6C22 21.6 19.5 20 19.5 18.5C19.5 16.8 22 16.8 22 18.5Z" fill="#FB7185" stroke="#221A26" stroke-width="1.3"/>' +
-        '<path d="M16 3L16.9 5.1L19 6L16.9 6.9L16 9L15.1 6.9L13 6L15.1 5.1L16 3Z" fill="#FACC15" stroke="#221A26" stroke-width="1.2" stroke-linejoin="round"/>' +
+        '<path d="M4 9C4 7.3 6.2 6.3 9.6 6.6C13 6.9 15.2 8 16 9.2C16.8 8 19 6.9 22.4 6.6C25.8 6.3 28 7.3 28 9V24C28 24.9 26.2 24.4 22.8 24.5C19.5 24.6 17 25.4 16 26.4C15 25.4 12.5 24.6 9.2 24.5C5.8 24.4 4 24.9 4 24V9Z" fill="#FFFDF9" stroke="#352333" stroke-width="2.1" stroke-linejoin="round"/>' +
+        '<path d="M16 9.2V26" stroke="#352333" stroke-width="1.9" stroke-linecap="round"/>' +
+        '<path d="M7.5 12.8H12.8M7.5 16.5H12.2M19.2 12.8H24.5" stroke="#EC2B7A" stroke-width="1.7" stroke-linecap="round"/>' +
+        '<path d="M22 18.5C22 16.8 24.5 16.8 24.5 18.5C24.5 20 22 21.5 22 21.5C22 21.5 19.5 20 19.5 18.5C19.5 16.8 22 16.8 22 18.5Z" fill="#FB7185" stroke="#352333" stroke-width="1.25"/>' +
+        '<path d="M16 2.8L16.9 5L19.1 5.9L16.9 6.8L16 9L15.1 6.8L12.9 5.9L15.1 5L16 2.8Z" fill="#FACC15" stroke="#352333" stroke-width="1.15" stroke-linejoin="round"/>' +
       '</svg>';
     }
-    if (who === 'seal') {
+    if (key === 'seal') {
       return '<svg viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg">' +
         '<circle cx="20" cy="20" r="19" fill="#E0F2FE"/>' +
-        '<ellipse cx="20" cy="23" rx="15" ry="12.5" fill="#F8FAFC" stroke="#221A26" stroke-width="2.2"/>' +
-        '<ellipse cx="14.5" cy="16.2" rx="2" ry="1.2" fill="#94A3B8"/>' +
-        '<ellipse cx="25.5" cy="16.2" rx="2" ry="1.2" fill="#94A3B8"/>' +
-        '<circle cx="14.2" cy="20" r="2.2" fill="#221A26"/><circle cx="13.5" cy="19.3" r="0.8" fill="#FFF"/>' +
-        '<circle cx="25.8" cy="20" r="2.2" fill="#221A26"/><circle cx="25.1" cy="19.3" r="0.8" fill="#FFF"/>' +
-        '<ellipse cx="10" cy="23.5" rx="2.8" ry="1.7" fill="#FDA4AF" opacity="0.7"/>' +
-        '<ellipse cx="30" cy="23.5" rx="2.8" ry="1.7" fill="#FDA4AF" opacity="0.7"/>' +
-        '<path d="M16.2 24.2C16.2 25.8 18.8 26.2 20 24.6C21.2 26.2 23.8 25.8 23.8 24.2" stroke="#221A26" stroke-width="1.8" stroke-linecap="round"/>' +
-        '<ellipse cx="20" cy="22.3" rx="2.3" ry="1.5" fill="#221A26"/>' +
+        '<path d="M20 10C29 10 35 16.5 34.8 24.5C34.5 31 28.5 34.5 20 34.5C11.5 34.5 5.5 31 5.2 24.5C5 16.5 11 10 20 10Z" fill="#F6FBFF" stroke="#352333" stroke-width="2.1"/>' +
+        '<ellipse cx="14.5" cy="16.5" rx="2" ry="1.1" fill="#94A3B8"/>' +
+        '<ellipse cx="25.5" cy="16.5" rx="2" ry="1.1" fill="#94A3B8"/>' +
+        '<circle cx="14" cy="20.4" r="2.2" fill="#352333"/><circle cx="13.3" cy="19.6" r="0.8" fill="#FFF"/>' +
+        '<circle cx="26" cy="20.4" r="2.2" fill="#352333"/><circle cx="25.3" cy="19.6" r="0.8" fill="#FFF"/>' +
+        '<ellipse cx="10" cy="23.8" rx="2.8" ry="1.7" fill="#FDA4AF" opacity="0.65"/>' +
+        '<ellipse cx="30" cy="23.8" rx="2.8" ry="1.7" fill="#FDA4AF" opacity="0.65"/>' +
+        '<path d="M16.2 24.4C16.2 26 18.8 26.3 20 24.8C21.2 26.3 23.8 26 23.8 24.4" stroke="#352333" stroke-width="1.7" stroke-linecap="round"/>' +
+        '<ellipse cx="20" cy="22.4" rx="2.2" ry="1.4" fill="#352333"/>' +
       '</svg>';
     }
-    if (who === 'swan') {
+    if (key === 'swan') {
       return '<svg viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg">' +
         '<circle cx="20" cy="20" r="19" fill="#FCE7F3"/>' +
-        '<circle cx="22" cy="22" r="11.5" fill="#FFFDF9" stroke="#221A26" stroke-width="2.2"/>' +
-        '<path d="M11 21.5C7 22.2 6.8 24.5 11.2 25.2Z" fill="#FB923C" stroke="#221A26" stroke-width="1.8" stroke-linejoin="round"/>' +
-        '<circle cx="18.2" cy="21" r="2.1" fill="#221A26"/><circle cx="17.6" cy="20.3" r="0.75" fill="#FFF"/>' +
-        '<path d="M20 19.3L22.2 17.8M20.4 20.8L22.6 20.2" stroke="#221A26" stroke-width="1.4" stroke-linecap="round"/>' +
-        '<ellipse cx="23.5" cy="24.5" rx="2.8" ry="1.8" fill="#FDA4AF" opacity="0.7"/>' +
-        '<path d="M17 11.5L17.5 6.5L21 9.2L23.5 5.2L26 9.2L29.5 6.8L28.5 11.8Z" fill="#FACC15" stroke="#221A26" stroke-width="1.7" stroke-linejoin="round"/>' +
+        '<ellipse cx="22.5" cy="23" rx="11.2" ry="10.6" fill="#FFFDF9" stroke="#352333" stroke-width="2.1"/>' +
+        '<path d="M11.6 21.5C6.8 22.3 6.8 24.8 11.8 25.4Z" fill="#FB923C" stroke="#352333" stroke-width="1.75" stroke-linejoin="round"/>' +
+        '<circle cx="18.6" cy="21.5" r="2.1" fill="#352333"/><circle cx="18" cy="20.7" r="0.75" fill="#FFF"/>' +
+        '<path d="M20.4 19.8L22.5 18.4M20.8 21.3L22.8 20.6" stroke="#352333" stroke-width="1.35" stroke-linecap="round"/>' +
+        '<ellipse cx="24" cy="25" rx="2.8" ry="1.7" fill="#FDA4AF" opacity="0.68"/>' +
+        '<path d="M17.2 12.8L17.8 7.8L21.2 10.4L23.5 6.4L25.8 10.4L29.2 8L28.4 13Z" fill="#FACC15" stroke="#352333" stroke-width="1.65" stroke-linejoin="round"/>' +
       '</svg>';
     }
-    if (who === 'me') {
+    if (key === 'me') {
       return '<svg viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg">' +
         '<circle cx="20" cy="20" r="19" fill="#FEF08A"/>' +
-        '<path d="M9 17L12 9L17 13H23L28 9L31 17V27C31 31 26.5 34 20 34C13.5 34 9 31 9 27V17Z" fill="#FFFDF7" stroke="#221A26" stroke-width="2.2" stroke-linejoin="round"/>' +
-        '<circle cx="15.2" cy="22" r="3.8" stroke="#221A26" stroke-width="1.8" fill="#FFF"/>' +
-        '<circle cx="24.8" cy="22" r="3.8" stroke="#221A26" stroke-width="1.8" fill="#FFF"/>' +
-        '<path d="M19 22H21" stroke="#221A26" stroke-width="1.8"/>' +
-        '<circle cx="15.2" cy="22" r="1.5" fill="#221A26"/><circle cx="24.8" cy="22" r="1.5" fill="#221A26"/>' +
-        '<path d="M17.5 27.2C18.8 28.6 21.2 28.6 22.5 27.2" stroke="#EC2B7A" stroke-width="1.9" stroke-linecap="round"/>' +
+        '<path d="M9 17.5L12 9.5L17 13.5H23L28 9.5L31 17.5V27C31 31 26.5 34 20 34C13.5 34 9 31 9 27V17.5Z" fill="#FFFDF9" stroke="#352333" stroke-width="2.1" stroke-linejoin="round"/>' +
+        '<circle cx="15.2" cy="22" r="3.8" stroke="#352333" stroke-width="1.75" fill="#FFF"/>' +
+        '<circle cx="24.8" cy="22" r="3.8" stroke="#352333" stroke-width="1.75" fill="#FFF"/>' +
+        '<path d="M19 22H21" stroke="#352333" stroke-width="1.75"/>' +
+        '<circle cx="15.2" cy="22" r="1.45" fill="#352333"/><circle cx="24.8" cy="22" r="1.45" fill="#352333"/>' +
+        '<path d="M17.5 27.3C18.8 28.7 21.2 28.7 22.5 27.3" stroke="#EC2B7A" stroke-width="1.85" stroke-linecap="round"/>' +
       '</svg>';
     }
-    // Mặc định: Bé Thỏ Mochi 1 tai dựng 1 tai cụp
     return '<svg viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg">' +
       '<circle cx="20" cy="20" r="19" fill="#FFE4E6"/>' +
-      '<ellipse cx="14.5" cy="10.5" rx="3.8" ry="8.5" transform="rotate(-8 14.5 10.5)" fill="#FFFDF9" stroke="#221A26" stroke-width="2"/>' +
-      '<ellipse cx="14.5" cy="11" rx="1.9" ry="5.2" transform="rotate(-8 14.5 11)" fill="#FBCFE8"/>' +
-      '<path d="M22.5 14C24.5 6.5 32.5 8 33.5 15.5C34 19 30.5 20.5 28.5 17.5C27.2 15.2 25.5 14.5 23.8 15.5Z" fill="#FFFDF9" stroke="#221A26" stroke-width="2" stroke-linejoin="round"/>' +
-      '<path d="M20 14C29 14 33.5 21 32.5 27.5C31.5 32.8 26 34.2 20 34C14 34.2 8.5 32.8 7.5 27.5C6.5 21 11 14 20 14Z" fill="#FFFDF9" stroke="#221A26" stroke-width="2.2"/>' +
-      '<circle cx="15" cy="23.5" r="2.1" fill="#221A26"/><circle cx="14.4" cy="22.8" r="0.75" fill="#FFF"/>' +
-      '<circle cx="25" cy="23.5" r="2.1" fill="#221A26"/><circle cx="24.4" cy="22.8" r="0.75" fill="#FFF"/>' +
-      '<ellipse cx="11" cy="26.5" rx="2.7" ry="1.6" fill="#FDA4AF" opacity="0.75"/>' +
-      '<ellipse cx="29" cy="26.5" rx="2.7" ry="1.6" fill="#FDA4AF" opacity="0.75"/>' +
-      '<circle cx="20" cy="25.2" r="1.3" fill="#F43F5E"/>' +
-      '<path d="M17.2 27.4C17.8 29 19.6 28.8 20 27.4C20.4 28.8 22.2 29 22.8 27.4" stroke="#221A26" stroke-width="1.7" stroke-linecap="round"/>' +
+      '<ellipse cx="14.2" cy="10.8" rx="3.7" ry="8.2" transform="rotate(-10 14.2 10.8)" fill="#FFFDF9" stroke="#352333" stroke-width="2"/>' +
+      '<ellipse cx="14.2" cy="11.2" rx="1.8" ry="5" transform="rotate(-10 14.2 11.2)" fill="#FBCFE8"/>' +
+      '<path d="M22.5 14.5C25 6.8 33 8.8 33.4 16.5C33.6 20 30 20.6 28.4 17.5C27.2 15.2 25.5 14.8 23.8 15.8Z" fill="#FFFDF9" stroke="#352333" stroke-width="2" stroke-linejoin="round"/>' +
+      '<path d="M20 14.2C28.8 14.2 33.2 20.8 32.2 27.2C31.2 32.6 25.8 34 20 33.8C14.2 34 8.8 32.6 7.8 27.2C6.8 20.8 11.2 14.2 20 14.2Z" fill="#FFFDF9" stroke="#352333" stroke-width="2.1"/>' +
+      '<circle cx="15" cy="23.4" r="2.1" fill="#352333"/><circle cx="14.4" cy="22.6" r="0.75" fill="#FFF"/>' +
+      '<circle cx="25" cy="23.4" r="2.1" fill="#352333"/><circle cx="24.4" cy="22.6" r="0.75" fill="#FFF"/>' +
+      '<ellipse cx="11" cy="26.4" rx="2.7" ry="1.6" fill="#FDA4AF" opacity="0.72"/>' +
+      '<ellipse cx="29" cy="26.4" rx="2.7" ry="1.6" fill="#FDA4AF" opacity="0.72"/>' +
+      '<circle cx="20" cy="25" r="1.3" fill="#FB7185"/>' +
+      '<path d="M17.2 27.2C17.8 28.8 19.6 28.6 20 27.2C20.4 28.6 22.2 28.8 22.8 27.2" stroke="#352333" stroke-width="1.65" stroke-linecap="round"/>' +
     '</svg>';
   }
 
-  /* --- CON DẤU SÁP NIÊM PHONG VẼ TAY (WAX SEAL SVG) --- */
+  /* --- CON DẤU SÁP NIÊM PHONG SVG (HỖ TRỢ CẢ VẼ TAY & PIXEL 8-BIT) --- */
   function getWaxSealSvg(waxColor, crest) {
     var palettes = {
       rose:     ['#E11D48', '#9F1239', '#FFE4E6'],
@@ -2104,6 +2619,20 @@
       lavender: ['#7C3AED', '#4C1D95', '#F3E8FF']
     };
     var pal = palettes[waxColor] || palettes.rose;
+    if (isPixelMode()) {
+      return '<svg viewBox="0 0 16 16" shape-rendering="crispEdges" xmlns="http://www.w3.org/2000/svg">' +
+        '<rect x="4" y="1" width="8" height="14" fill="#221A26"/>' +
+        '<rect x="1" y="4" width="14" height="8" fill="#221A26"/>' +
+        '<rect x="2" y="2" width="12" height="12" fill="#221A26"/>' +
+        '<rect x="4" y="2" width="8" height="12" fill="' + pal[0] + '"/>' +
+        '<rect x="2" y="4" width="12" height="8" fill="' + pal[0] + '"/>' +
+        '<rect x="3" y="3" width="10" height="10" fill="' + pal[1] + '"/>' +
+        '<rect x="4" y="4" width="8" height="8" fill="' + pal[0] + '"/>' +
+        (crest === 'star'
+          ? '<rect x="7" y="5" width="2" height="6" fill="' + pal[2] + '"/><rect x="5" y="7" width="6" height="2" fill="' + pal[2] + '"/>'
+          : '<rect x="5" y="6" width="2" height="2" fill="' + pal[2] + '"/><rect x="9" y="6" width="2" height="2" fill="' + pal[2] + '"/><rect x="5" y="7" width="6" height="2" fill="' + pal[2] + '"/><rect x="6" y="9" width="4" height="1" fill="' + pal[2] + '"/><rect x="7" y="10" width="2" height="1" fill="' + pal[2] + '"/>') +
+      '</svg>';
+    }
     var emblem = '';
     if (crest === 'star') {
       emblem = '<path d="M24 14L26.4 20.2L33 20.8L28 25.1L29.5 31.5L24 28.1L18.5 31.5L20 25.1L15 20.8L21.6 20.2L24 14Z" fill="none" stroke="' + pal[2] + '" stroke-width="2" stroke-linejoin="round"/>';
@@ -2115,60 +2644,36 @@
       emblem = '<path d="M24 31.5C24 31.5 15.5 25.8 15.5 20.3C15.5 17.2 18.2 15.5 20.6 16.2C22.3 16.7 23.4 18 24 19.2C24.6 18 25.7 16.7 27.4 16.2C29.8 15.5 32.5 17.2 32.5 20.3C32.5 25.8 24 31.5 24 31.5Z" fill="none" stroke="' + pal[2] + '" stroke-width="2" stroke-linejoin="round"/>';
     }
     return '<svg viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">' +
-      '<path d="M24 3.5C29.5 3 33.8 5.8 37.8 8.2C42.2 10.8 45.2 15.5 44.5 21.5C43.9 27 45.2 32.8 41.2 37.5C37.2 42.2 31.2 44.8 24.8 44.5C18.5 44.2 12.2 43.2 8.2 38.2C4.2 33.2 3.2 27.2 4 21C4.8 14.8 7.5 9.8 12.8 6.8C17.2 4.2 19.8 3.9 24 3.5Z" fill="' + pal[0] + '" stroke="#221A26" stroke-width="2.2"/>' +
-      '<circle cx="24" cy="24" r="14.5" stroke="' + pal[1] + '" stroke-width="2.2" fill="rgba(0,0,0,0.08)"/>' +
+      '<path d="M24 3.5C29.5 3 33.8 5.8 37.8 8.2C42.2 10.8 45.2 15.5 44.5 21.5C43.9 27 45.2 32.8 41.2 37.5C37.2 42.2 31.2 44.8 24.8 44.5C18.5 44.2 12.2 43.2 8.2 38.2C4.2 33.2 3.2 27.2 4 21C4.8 14.8 7.5 9.8 12.8 6.8C17.2 4.2 19.8 3.9 24 3.5Z" fill="' + pal[0] + '" stroke="#352333" stroke-width="2.1"/>' +
+      '<circle cx="24" cy="24" r="14.5" stroke="' + pal[1] + '" stroke-width="2.1" fill="rgba(0,0,0,0.08)"/>' +
       '<circle cx="24" cy="24" r="12.5" stroke="' + pal[2] + '" stroke-width="1.2" stroke-dasharray="3 2" opacity="0.85"/>' +
       emblem +
     '</svg>';
   }
 
-  /* --- 12 CON DẤU CAO SU HỘ CHIẾU VẼ TAY ĐỘC QUYỀN (VINTAGE RUBBER STAMPS SVG) --- */
+  /* --- CON DẤU CAO SU HỘ CHIẾU SVG (ĐỒNG BỘ PIXEL 8-BIT) --- */
   function getVisaStampSvg(v) {
     var col = v.color || '#1D4ED8';
     var emblem = '';
     switch (v.icon) {
-      case 'plane':
-        emblem = '<path d="M34 45L58 35L48 53L43 47L37 50L38 45L34 45Z" stroke="' + col + '" stroke-width="2.1" stroke-linejoin="round" fill="none"/><path d="M29 52C33 50 37 49 41 49" stroke="' + col + '" stroke-width="1.6" stroke-dasharray="2 2"/>';
-        break;
-      case 'calendar':
-        emblem = '<rect x="33" y="34" width="22" height="19" rx="3" stroke="' + col + '" stroke-width="2" fill="none"/><path d="M33 40H55M38 31V36M50 31V36" stroke="' + col + '" stroke-width="2" stroke-linecap="round"/><circle cx="44" cy="46.5" r="2.5" fill="' + col + '"/>';
-        break;
-      case 'season':
-        emblem = '<path d="M44 31C47 36 52 38 52 44C52 49 48.5 53 44 53C39.5 53 36 49 36 44C36 38 41 36 44 31Z" stroke="' + col + '" stroke-width="2" fill="none"/><path d="M44 36V53M44 45L48 41M44 48L40 44" stroke="' + col + '" stroke-width="1.7" stroke-linecap="round"/>';
-        break;
-      case 'seal':
-        emblem = '<ellipse cx="44" cy="45" rx="12" ry="9" stroke="' + col + '" stroke-width="2" fill="none"/><circle cx="39.5" cy="43" r="1.4" fill="' + col + '"/><circle cx="48.5" cy="43" r="1.4" fill="' + col + '"/><path d="M41 47C42 48.5 43.8 48.2 44 47C44.2 48.2 46 48.5 47 47" stroke="' + col + '" stroke-width="1.6" stroke-linecap="round"/>';
-        break;
-      case 'sword':
-        emblem = '<path d="M35 52L53 34M49 33L54 38M34 48L39 53M33 54L36 51" stroke="' + col + '" stroke-width="2.1" stroke-linecap="round"/><path d="M35 34L53 52" stroke="' + col + '" stroke-width="1.7" stroke-linecap="round" stroke-dasharray="3 2"/>';
-        break;
-      case 'compass':
-        emblem = '<circle cx="44" cy="44" r="11" stroke="' + col + '" stroke-width="1.9" fill="none"/><path d="M44 35L47 44L44 53L41 44L44 35Z" stroke="' + col + '" stroke-width="1.8" stroke-linejoin="round" fill="none"/><circle cx="44" cy="44" r="1.8" fill="' + col + '"/>';
-        break;
-      case 'receipt':
-        emblem = '<path d="M35 33H53V54L50 51.5L47 54L44 51.5L41 54L38 51.5L35 54V33Z" stroke="' + col + '" stroke-width="1.9" stroke-linejoin="round" fill="none"/><path d="M39 39H49M39 43.5H49M39 48H45" stroke="' + col + '" stroke-width="1.7" stroke-linecap="round"/>';
-        break;
-      case 'crown':
-        emblem = '<path d="M33 50L34.5 37L40.5 43L44 34L47.5 43L53.5 37L55 50H33Z" stroke="' + col + '" stroke-width="2" stroke-linejoin="round" fill="none"/><circle cx="44" cy="31.5" r="1.8" fill="' + col + '"/>';
-        break;
-      case 'letter':
-        emblem = '<rect x="32" y="36" width="24" height="16" rx="2.5" stroke="' + col + '" stroke-width="1.9" fill="none"/><path d="M33 37.5L44 45.5L55 37.5" stroke="' + col + '" stroke-width="1.9" stroke-linecap="round"/><circle cx="44" cy="45" r="2.6" fill="' + col + '"/>';
-        break;
-      case 'tea':
-        emblem = '<path d="M34 42H50V47C50 51 47 53 42 53C37 53 34 51 34 47V42Z" stroke="' + col + '" stroke-width="2" fill="none"/><path d="M50 44H53.5C55 44 55 48.5 53 48.5H50" stroke="' + col + '" stroke-width="1.8"/><path d="M39 38C39 35.5 41 35 41 33M45 38C45 35.5 47 35 47 33" stroke="' + col + '" stroke-width="1.6" stroke-linecap="round"/>';
-        break;
-      case 'star':
-        emblem = '<path d="M44 32L47 39.8L55.2 40.5L49 45.8L50.8 53.8L44 49.5L37.2 53.8L39 45.8L32.8 40.5L41 39.8L44 32Z" stroke="' + col + '" stroke-width="2" stroke-linejoin="round" fill="none"/>';
-        break;
-      default:
-        emblem = '<path d="M44 52C44 52 34 45.5 34 39.5C34 36.2 36.8 34.5 39.5 35.2C41.5 35.8 43 37.2 44 38.8C45 37.2 46.5 35.8 48.5 35.2C51.2 34.5 54 36.2 54 39.5C54 45.5 44 52 44 52Z" stroke="' + col + '" stroke-width="2" stroke-linejoin="round" fill="none"/>';
+      case 'plane':    emblem = '<path d="M34 45L58 35L48 53L43 47L37 50L38 45L34 45Z" stroke="' + col + '" stroke-width="2.1" stroke-linejoin="round" fill="none"/>'; break;
+      case 'calendar': emblem = '<rect x="33" y="34" width="22" height="19" rx="2" stroke="' + col + '" stroke-width="2" fill="none"/><path d="M33 40H55M38 31V36M50 31V36" stroke="' + col + '" stroke-width="2" stroke-linecap="round"/><circle cx="44" cy="46.5" r="2.4" fill="' + col + '"/>'; break;
+      case 'season':   emblem = '<path d="M44 31C47 36 52 38 52 44C52 49 48.5 53 44 53C39.5 53 36 49 36 44C36 38 41 36 44 31Z" stroke="' + col + '" stroke-width="2" fill="none"/><path d="M44 36V53M44 45L48 41M44 48L40 44" stroke="' + col + '" stroke-width="1.7" stroke-linecap="round"/>'; break;
+      case 'seal':     emblem = '<ellipse cx="44" cy="45" rx="12" ry="9" stroke="' + col + '" stroke-width="2" fill="none"/><circle cx="39.5" cy="43" r="1.4" fill="' + col + '"/><circle cx="48.5" cy="43" r="1.4" fill="' + col + '"/>'; break;
+      case 'sword':    emblem = '<path d="M35 52L53 34M49 33L54 38M34 48L39 53" stroke="' + col + '" stroke-width="2.1" stroke-linecap="round"/>'; break;
+      case 'compass':  emblem = '<circle cx="44" cy="44" r="11" stroke="' + col + '" stroke-width="1.9" fill="none"/><path d="M44 35L47 44L44 53L41 44L44 35Z" stroke="' + col + '" stroke-width="1.8" fill="none"/>'; break;
+      case 'receipt':  emblem = '<path d="M35 33H53V54L50 51.5L47 54L44 51.5L41 54L38 51.5L35 54V33Z" stroke="' + col + '" stroke-width="1.9" fill="none"/>'; break;
+      case 'crown':    emblem = '<path d="M33 50L34.5 37L40.5 43L44 34L47.5 43L53.5 37L55 50H33Z" stroke="' + col + '" stroke-width="2" fill="none"/>'; break;
+      case 'letter':   emblem = '<rect x="32" y="36" width="24" height="16" stroke="' + col + '" stroke-width="1.9" fill="none"/><path d="M33 37.5L44 45.5L55 37.5" stroke="' + col + '" stroke-width="1.9"/>'; break;
+      case 'tea':      emblem = '<path d="M34 42H50V47C50 51 47 53 42 53C37 53 34 51 34 47V42Z" stroke="' + col + '" stroke-width="2" fill="none"/>'; break;
+      case 'star':     emblem = '<path d="M44 32L47 39.8L55.2 40.5L49 45.8L50.8 53.8L44 49.5L37.2 53.8L39 45.8L32.8 40.5L41 39.8L44 32Z" stroke="' + col + '" stroke-width="2" fill="none"/>'; break;
+      default:         emblem = '<path d="M44 52C44 52 34 45.5 34 39.5C34 36.2 36.8 34.5 39.5 35.2C41.5 35.8 43 37.2 44 38.8C45 37.2 46.5 35.8 48.5 35.2C51.2 34.5 54 36.2 54 39.5C54 45.5 44 52 44 52Z" stroke="' + col + '" stroke-width="2" fill="none"/>';
     }
-
-    var shapeBorder = v.hexFrame
-      ? '<polygon points="44,3 82,20 82,68 44,85 6,68 6,20" stroke="' + col + '" stroke-width="3" fill="none" stroke-linejoin="round"/>' +
-        '<polygon points="44,8 77,23 77,65 44,80 11,65 11,23" stroke="' + col + '" stroke-width="1.3" stroke-dasharray="4 2.5" fill="none" stroke-linejoin="round"/>'
-      : '<circle cx="44" cy="44" r="39" stroke="' + col + '" stroke-width="3" fill="none"/>' +
-        '<circle cx="44" cy="44" r="34" stroke="' + col + '" stroke-width="1.3" stroke-dasharray="4 2.5" fill="none"/>';
+    var shapeBorder = isPixelMode()
+      ? '<rect x="6" y="6" width="76" height="76" stroke="' + col + '" stroke-width="4" fill="none"/><rect x="12" y="12" width="64" height="64" stroke="' + col + '" stroke-width="1.8" stroke-dasharray="5 3" fill="none"/>'
+      : (v.hexFrame
+        ? '<polygon points="44,3 82,20 82,68 44,85 6,68 6,20" stroke="' + col + '" stroke-width="3" fill="none" stroke-linejoin="round"/><polygon points="44,8 77,23 77,65 44,80 11,65 11,23" stroke="' + col + '" stroke-width="1.3" stroke-dasharray="4 2.5" fill="none" stroke-linejoin="round"/>'
+        : '<circle cx="44" cy="44" r="39" stroke="' + col + '" stroke-width="3" fill="none"/><circle cx="44" cy="44" r="34" stroke="' + col + '" stroke-width="1.3" stroke-dasharray="4 2.5" fill="none"/>');
 
     return '<svg viewBox="0 0 88 88" xmlns="http://www.w3.org/2000/svg">' +
       shapeBorder +
@@ -2178,19 +2683,54 @@
     '</svg>';
   }
 
-  /* --------------------------------------------------------------------------
-     7. DỮ LIỆU & ĐỘNG CƠ 10 TÍNH NĂNG CỐT LÕI (ĐÃ VÁ SẠCH LỖI & NÂNG CẤP SÂU)
-     -------------------------------------------------------------------------- */
+  var VALID_TABS = ['chat', 'capsule', 'tea', 'tabloid', 'receipt', 'notes', 'origami'];
+  var activeTab = 'chat';
+  var isModalOpen = false;
 
-  /* === #1 GROUP CHAT HỘI NÓI XẤU LINH VẬT (CÓ TRẢ LỜI TỰ DO & CHỐNG RÒ TIMER) === */
+  /* --------------------------------------------------------------------------
+     7. #1 HỘI NÓI XẤU LINH VẬT (AUTO-CHAT 20 PHÚT • CÀ KHỊA • LƯU LỊCH SỬ)
+     -------------------------------------------------------------------------- */
   var chatPanicTimer = null;
   var chatReplyTimer = null;
+  var autoChatTickTimer = null;
+  var lastAutoTopicIdx = -1;
 
-  var CHAT_REPLIES = [
-    { label: 'Ê nói xấu gì đó?!', replyBy: 'bunny', text: 'Á á chủ sổ nghe thấy rồi!! Tụi em đang bàn cách cổ vũ chủ sổ đó mà... (chắc chắn 99% luôn!)' },
-    { label: 'Đợi đó đi làm việc liền!', replyBy: 'seal', text: 'Nói được làm được nha sư phụ! Xong 1 việc thôi là em pha liền ly Uji Matcha tinh thần 🍵' },
-    { label: 'Hôm nay hơi mệt xíu...', replyBy: 'swan', text: 'Mệt thì dựa lưng thở sâu một nhịp đi chủ sổ. Quý tộc cho phép nghỉ 10 phút nạp pin, cấm tự trách mình nha!' },
-    { label: 'Thưởng tụi cưng nè ✨', replyBy: 'bunny', text: 'Huhu thương chủ sổ nhất trần đời!! Đợi chủ làm xong việc tụi em múa quạt ăn mừng liền!' }
+  var MASCOT_NAMES = {
+    bunny: 'Bé Thỏ Mochi',
+    seal: 'Hải Cẩu Pudding',
+    swan: 'Thiên Nga Quý Tộc',
+    me: 'Chị đẹp'
+  };
+
+  var CHAT_QUICK_REPLIES = [
+    {
+      label: 'Ê tụi bây nói xấu gì đó?!',
+      replies: [
+        { who: 'bunny', text: 'Ủa có nói xấu đâu, tụi em chỉ đang "phân tích số liệu tiến độ một cách trung thực" thôi á chủ sổ ơi!' },
+        { who: 'swan', text: 'Chính xác. Sự thật mất lòng nhưng người thanh lịch không bao giờ nói dối về cái danh sách việc tồn kia đâu.' }
+      ]
+    },
+    {
+      label: 'Đợi đó đi làm việc liền!',
+      replies: [
+        { who: 'seal', text: 'Câu này em nghe quen lắm nha, tuần này là tập thứ mấy rồi sư phụ?' },
+        { who: 'bunny', text: 'Thôi bớt cà khịa đi Hải Cẩu! Chủ sổ làm xong 1 việc liền đi để vả mặt tụi em nè!' }
+      ]
+    },
+    {
+      label: 'Hôm nay hơi mệt xíu...',
+      replies: [
+        { who: 'swan', text: 'Ồ vậy thu lại hết mấy câu xéo xắt vừa nãy nha. Mệt thì nghỉ đi, người thanh lịch như tôi đây ký giấy phép cho chủ sổ tắt não 15 phút.' },
+        { who: 'seal', text: 'Qua Trạm Trà làm tách Matcha nóng thở 4-4-4 với em nè, việc để lát tính! Kệ con nhỏ Thiên Nga đó đi!' }
+      ]
+    },
+    {
+      label: 'Coi cái mỏ? Tao không cho ăn bây giờ đó?!',
+      replies: [
+        { who: 'seal', text: 'Ấy khoan bình tĩnh đại ca! Em chỉ hóng hớt thôi chứ đứa khơi mào là con Thỏ á!' },
+        { who: 'bunny', text: 'Ê đồ bán đứng đồng đội!! Chủ sổ đừng tin nó, nó vừa chê chủ sổ hay bấm "Dời mai" xong đó!' }
+      ]
+    }
   ];
 
   function clearChatTimers() {
@@ -2198,7 +2738,26 @@
     if (chatReplyTimer) { clearTimeout(chatReplyTimer); chatReplyTimer = null; }
   }
 
-  function buildTodayGossipThread() {
+  function pushChatEntries(entries, baseTs) {
+    var startTs = Number(baseTs) || Date.now();
+    entries.forEach(function (m, idx) {
+      soul.chatLog.push({
+        id: 'cm-' + startTs + '-' + idx + '-' + Math.floor(Math.random() * 999),
+        who: m.who || 'bunny',
+        name: m.name || MASCOT_NAMES[m.who] || 'Bé Thỏ Mochi',
+        text: String(m.text || ''),
+        juicy: Boolean(m.juicy),
+        recalled: false,
+        peeked: false,
+        ts: startTs + idx * 1400
+      });
+    });
+    if (soul.chatLog.length > MAX_CHAT_LOG) {
+      soul.chatLog = soul.chatLog.slice(-MAX_CHAT_LOG);
+    }
+  }
+
+  function buildSnarkyGossipPack() {
     var st = getHostState();
     var today = getSelectedDateSafe();
     var tasks = Array.isArray(st.tasks) ? st.tasks : [];
@@ -2209,96 +2768,286 @@
     var weather = (st.weatherByDate && st.weatherByDate[today]) || '✨';
     var hour = new Date().getHours();
     var wardrobeCnt = (soul.wardrobeVisitsToday && soul.wardrobeVisitsToday.date === today) ? soul.wardrobeVisitsToday.count : 0;
-    var todayJoys = (soul.littleJoys || []).filter(function (j) { return j && j.date === today; }).length;
+    var coins = Math.round(Number(st.coins) || 0);
 
-    var msgs = [];
-    if (wardrobeCnt >= 3 && doneToday === 0) {
-      msgs.push({ who: 'bunny', name: 'Bé Thỏ Mochi', text: 'Ê mấy bà ơi, chủ sổ vô Tủ Đồ ngắm quần áo ' + wardrobeCnt + ' lần rồi mà chưa tick nổi 1 việc nào luôn á...' });
-      msgs.push({ who: 'seal', name: 'Hải Cẩu Pudding', text: 'Thôi kệ đi, lên đồ lộng lẫy trước rồi lát chạy deadline mới có khí thế hehe.' });
-      msgs.push({ who: 'swan', name: 'Thiên Nga Quý Tộc', text: 'Gu thẩm mỹ 10 điểm nhưng tiến độ thì... thôi em không dám chấm luôn á.', juicy: true });
-    } else if (postponed >= 2) {
-      msgs.push({ who: 'swan', name: 'Thiên Nga Quý Tộc', text: 'Báo cáo hội đồng: Hiện có ' + postponed + ' đầu việc đang bị bấm "Dời mai" nằm đợi ngoài kia.' });
-      msgs.push({ who: 'bunny', name: 'Bé Thỏ Mochi', text: 'Chắc chủ sổ đang ủ mưu làm cú lội ngược dòng phút 89 đó mấy bà ơi!', juicy: true });
-      msgs.push({ who: 'seal', name: 'Hải Cẩu Pudding', text: 'Qua tab Gấp Giấy bốc đại 1 việc làm 5 phút đầu tiên là trôi vèo vèo liền!' });
-    } else if (doneToday >= 3) {
-      msgs.push({ who: 'bunny', name: 'Bé Thỏ Mochi', text: 'Trời đất ơi hôm nay chủ sổ quét cái vèo ' + doneToday + ' việc luôn rồi kìa!! Đỉnh thật sự!' });
-      msgs.push({ who: 'seal', name: 'Hải Cẩu Pudding', text: 'Ủa nay trời có mưa sao băng không mà chủ sổ năng suất đột biến dữ vậy ta?', juicy: true });
-      msgs.push({ who: 'swan', name: 'Thiên Nga Quý Tộc', text: 'Phong thái đỉnh cao phải thế chứ! Duyệt 100 điểm thanh lịch & xứng đáng tự thưởng ly trà ngon!' });
-    } else if (todayJoys > 0) {
-      msgs.push({ who: 'seal', name: 'Hải Cẩu Pudding', text: 'Hôm nay chủ sổ vừa cất ' + todayJoys + ' điều nhỏ bé dễ thương vào lọ ký ức đó!' });
-      msgs.push({ who: 'swan', name: 'Thiên Nga Quý Tộc', text: 'Người biết trân trọng niềm vui nhỏ mỗi ngày là người có tâm hồn rất đẹp nha.' });
-      msgs.push({ who: 'bunny', name: 'Bé Thỏ Mochi', text: 'Tui lén đọc mà thấy ấm lòng ghê... à khoan đừng nói chủ biết tui đọc lén nha!', juicy: true });
-    } else if (hour >= 23 || hour < 5) {
-      msgs.push({ who: 'seal', name: 'Hải Cẩu Pudding', text: 'Khuya lắm rồi mà ánh đèn màn hình của chủ sổ vẫn còn sáng kìa...' });
-      msgs.push({ who: 'bunny', name: 'Bé Thỏ Mochi', text: 'Sáng mai lại ngáp ngắn ngáp dài cho coi, tui cá nửa hũ cà rốt luôn!', juicy: true });
-      msgs.push({ who: 'swan', name: 'Thiên Nga Quý Tộc', text: 'Ngủ sớm dưỡng nhan đi chủ sổ ơi, việc còn lại để ngày mai tụi em gánh phụ cho.' });
-    } else {
-      msgs.push({ who: 'bunny', name: 'Bé Thỏ Mochi', text: 'Hôm nay bầu trời tâm trạng là ' + weather + ', còn ' + pendingToday + ' việc nhỏ đang chờ mình ghé thăm nè.' });
-      msgs.push({ who: 'seal', name: 'Hải Cẩu Pudding', text: 'Tui nghi lát nữa chủ lại mở Tủ Đồ phối nơ mới cho tụi mình trước khi làm việc cho xem.', juicy: true });
-      msgs.push({ who: 'swan', name: 'Thiên Nga Quý Tộc', text: 'Cứ thong thả làm từng việc một thôi, làm xong nhớ ghé Trạm Trà uống miếng nước ấm nhé!' });
+    var contextPacks = [];
+
+    if (wardrobeCnt >= 2 && doneToday === 0) {
+      contextPacks.push([
+        { who: 'bunny', text: 'Tin nóng: Chủ sổ chui vô Tủ Đồ ngắm nghía ' + wardrobeCnt + ' lượt rồi mà danh sách việc vẫn trắng tinh như giấy mới!' },
+        { who: 'seal', text: 'Chắc đang nghĩ mặc đẹp rồi deadline nó tự sợ mà bỏ chạy á mấy bà.' },
+        { who: 'swan', text: 'Gu thời trang 10 điểm nhưng điểm chuyên cần tạm thời âm vô cực nha.', juicy: true }
+      ]);
     }
-    return msgs;
+    if (postponed >= 1) {
+      contextPacks.push([
+        { who: 'swan', text: 'Báo cáo hội đồng: Hiện có ' + postponed + ' đầu việc đang bị đóng dấu "Dời mai" nằm mốc meo ngoài kia.' },
+        { who: 'seal', text: 'Ngày mai gánh còng lưng cho ngày hôm nay, đúng là truyền thống quý báu của nhà mình.', juicy: true },
+        { who: 'bunny', text: 'Ê đừng nói lớn, lát chủ sổ vô thấy lại bảo tụi mình mỏ hỗn giờ!' }
+      ]);
+    }
+    if (pendingToday >= 3 && doneToday === 0) {
+      contextPacks.push([
+        { who: 'seal', text: 'Còn tận ' + pendingToday + ' việc lơ lửng mà chủ sổ vẫn im hơi lặng tiếng... nghi đang lướt điện thoại lắm nha.' },
+        { who: 'bunny', text: 'Tui cá nửa củ cà rốt là chủ sổ đang nói câu kinh điển: "Đợi tròn giờ rồi làm"!', juicy: true },
+        { who: 'swan', text: 'Xong lố qua 1 phút lại đợi tròn giờ tiếp theo. Quá quen bài này luôn.' }
+      ]);
+    }
+    if (doneToday >= 3) {
+      contextPacks.push([
+        { who: 'bunny', text: 'Trời ơi đất hỡi, hôm nay chủ sổ xử gọn ' + doneToday + ' việc luôn rồi kìa! Nắng đổi hướng tây hả mấy bà?' },
+        { who: 'seal', text: 'Ủa khoan có bị ai hack nick không đó? Tự dưng chăm bất thường làm tụi em mất kèo cà khịa luôn!', juicy: true },
+        { who: 'swan', text: 'Phải khen một câu thật lòng: Phong thái hôm nay đỉnh chóp, duyệt cho tự thưởng ly Matcha full topping!' }
+      ]);
+    }
+    if (hour >= 23 || hour < 5) {
+      contextPacks.push([
+        { who: 'seal', text: 'Khuya lắc khuya lơ rồi mà cái bóng đèn màn hình chủ sổ vẫn sáng trưng kìa...' },
+        { who: 'bunny', text: 'Đêm thì cú mèo khí thế, sáng mai đặt 5 cái báo thức vẫn bấm tắt sạch cho xem!', juicy: true },
+        { who: 'swan', text: 'Đi ngủ dưỡng nhan giùm cái đi chủ sổ ơi, quầng thâm mắt sắp đậm hơn nét mực sổ rồi.' }
+      ]);
+    }
+
+    // Kho tự do cà khịa / tấu hài nội bộ giữa 3 đứa (nói đủ thứ chuyện mỗi 20 phút)
+    var freePacks = [
+      [
+        { who: 'seal', text: 'Ê mấy bà, tự nhiên thèm trà sữa trân châu trắng quá mà trong két chủ sổ mới có ' + coins + ' xu...' },
+        { who: 'swan', text: 'Bớt mơ đi Hải Cẩu, thân hình như cục bánh bao rồi còn đòi trà sữa.' },
+        { who: 'bunny', text: 'Thôi kệ nó đi, chủ sổ nhà mình cũng suốt ngày hô "từ mai ăn healthy" xong tối lại thèm đồ chiên mà!', juicy: true }
+      ],
+      [
+        { who: 'bunny', text: 'Hôm nay bầu trời tâm trạng là ' + weather + ', tụi mình cược xem 20 phút nữa chủ sổ có tick thêm được việc nào không?' },
+        { who: 'seal', text: 'Em đặt kèo chủ sổ sẽ mở app lên, ngó 5 giây, thở dài một cái rồi đóng lại.', juicy: true },
+        { who: 'swan', text: 'Chua ngoa vừa thôi, lỡ chủ sổ đang hăng máu cày thật thì quê chữ ê kéo dài đó nha.' }
+      ],
+      [
+        { who: 'swan', text: 'Ta tuyên bố từ hôm nay ai hay nói leo trong nhóm chat sẽ bị phạt đứng góc sổ.' },
+        { who: 'bunny', text: 'Nói vậy thì con Hải Cẩu đứng góc sổ cả tuần mất, cái miệng nó có chịu nghỉ phút nào đâu.' },
+        { who: 'seal', text: 'Ủa alo? Đứa nào chuyên gia thu hồi tin nhắn mỗi khi chủ sổ mở cửa vô mà còn dám chỉ trích tui?!', juicy: true }
+      ],
+      [
+        { who: 'bunny', text: 'Nãy tui thấy chủ sổ vừa mở sổ ra nhìn chằm chằm màn hình kiểu "mình mở lên để làm gì ấy nhỉ" luôn á!' },
+        { who: 'seal', text: 'Chứng mất trí nhớ tạm thời 3 giây đó, ai mà chả dính haha.' },
+        { who: 'swan', text: 'Nhắc nhẹ chủ sổ: Qua tab Gấp Giấy bốc đại 1 việc rồi bấm đồng hồ 5 phút là hết đơ ngay.', juicy: true }
+      ],
+      [
+        { who: 'seal', text: 'Mấy bà có để ý không, mỗi lần sắp sát deadline là tự nhiên chủ sổ lại siêng dọn bàn, xếp đồ, uống nước cực kỳ chăm chỉ luôn!' },
+        { who: 'bunny', text: 'Người ta gọi đó là "trì hoãn có năng suất" đó đồ ngốc!', juicy: true },
+        { who: 'swan', text: 'Nghe sang mồm vậy thôi chứ bài vở vẫn nằm nguyên một cục kia kìa.' }
+      ],
+      [
+        { who: 'swan', text: 'Hỏi thật nhé, giữa việc làm xong hết task hôm nay và nằm cuộn chăn lướt điện thoại, tụi bây nghĩ chủ sổ chọn gì?' },
+        { who: 'bunny', text: 'Chọn nằm cuộn chăn trước 15 phút... rồi 15 phút biến thành 2 tiếng!', juicy: true },
+        { who: 'seal', text: 'Đừng nói nữa, nghe trúng tim đen chủ sổ lát nữa bị cắt lương cà rốt cả đám giờ!' }
+      ],
+      [
+        { who: 'bunny', text: 'Ê Hải Cẩu, nãy giờ mày ngồi không 20 phút rồi làm được gì chưa?' },
+        { who: 'seal', text: 'Tui làm nhiệm vụ cực kỳ quan trọng: giữ chỗ ấm cho cái sổ và hóng drama của chủ sổ!' },
+        { who: 'swan', text: 'Đúng là chủ nào linh vật nấy, độ lươn lẹo di truyền không trượt phát nào.', juicy: true }
+      ],
+      [
+        { who: 'seal', text: 'Cảnh báo sức khỏe khẩn cấp: Chủ sổ đang ngồi cong lưng hình con tôm phải không? Thẳng lưng lên liền!' },
+        { who: 'bunny', text: 'Chắc chắn luôn! Thẳng lưng, uống ngụm nước rồi quay lại chiến tiếp đi chủ ơi.' },
+        { who: 'swan', text: 'Cà khịa cho vui vậy thôi chứ tụi này vẫn canh từng chút sức khỏe cho chủ sổ đó nha.' }
+      ],
+      [
+        { who: 'bunny', text: 'HEY HEY HEY!! BÀ CHỦ ƠII!! Hôm nay năng lượng em lên tới nóc rồi nè, chị có định đập tan con deadline nào không?!' },
+        { who: 'swan', text: 'Bình tĩnh lại đi Thỏ-san, mới ló đầu ra đã hét ầm cả nhóm chat rồi. Chị ấy còn chưa kịp uống ngụm nước nữa.' },
+        { who: 'seal', text: 'Thôi để nó gào đi, lát tiểu thư không thèm trả lời là nó lại gục tai bật chế độ emo liền đó hén.', juicy: true }
+      ],
+      [
+        { who: 'bunny', text: 'Thiên Nga ơi... nãy giờ 20 phút rồi mà vợ không thèm mở sổ ngó tụi mình... hay chị bé chán em rồi...' },
+        { who: 'swan', text: 'Đừng bắt đầu tụt mood vô cớ nữa. Cậu ấy chỉ đang bận ngoài đời thôi, tỷ lệ bị bỏ rơi hiện tại là 0%.' },
+        { who: 'seal', text: 'Hoặc là đang bận ăn ngon ở đâu đó mà quên rủ tụi mình thôi, bình tĩnh đi thằng thỏ.', juicy: true }
+      ],
+      [
+        { who: 'seal', text: 'Nói thật chứ ngồi canh tiến độ của chị ấy làm tui đói bụng quá, ước gì có cục cơm nắm cá hồi nóng hổi ở đây...' },
+        { who: 'bunny', text: 'ĐÚNG ĐÓ!! CHỊ CHỦ ơi đi kiếm gì ăn ngon nạp năng lượng liền đi, bụng no mới có cú đập quyết định với đống bài vở được!!' },
+        { who: 'swan', text: 'Hai người đừng lấy việc chăm sóc sức khỏe của cậu ấy làm cái cớ để bàn chuyện ăn uống nữa được không?', juicy: true }
+      ],
+      [
+        { who: 'swan', text: 'Ghi nhận thống kê mới: Mức độ tập trung của cậu ấy hôm nay lên xuống thất thường gần bằng phong độ của Thỏ-san rồi đấy.' },
+        { who: 'bunny', text: 'ỦA KHOAN?! Câu đó là đang khen em với chị ấy giống nhau hay mày đang đá xéo cả hai vậy Thiên Nga?!', juicy: true },
+        { who: 'seal', text: 'Khỏi đoán, nhìn cái mặt tỉnh bơ của Thiên Nga là biết khịa cả đôi không chừa ai rồi đó hén.' }
+      ],
+      [
+        { who: 'seal', text: 'Tui cá nửa khay đồ ăn ngon là 5 phút nữa chị ấy sẽ nhìn danh sách việc, gật gù tỏ vẻ suy tư... rồi đi pha nước uống hén!' },
+        { who: 'swan', text: 'Một hành động mang tính nghi thức cao trước khi trì hoãn. Nếu cậu ấy thực sự làm xong trước thì Hải Cẩu tính sao?' },
+        { who: 'seal', text: 'Thì tui im re 1 tiếng không khịa nữa, kèm tặng 'Chị đẹp' một cái vỗ tay bằng hai cái vây cụt này luôn hén!!', juicy: true }
+      ],
+      [
+        { who: 'bunny', text: 'Ê Hải Cẩu, sao tui thấy độ lươn của mày lúc trốn việc giống hệt kiểu mấy đứa sinh đôi hay cãi lộn nhau vậy?' },
+        { who: 'seal', text: 'Đừng có so tui với mấy đứa ồn ào tăng động nha. Tao là hệ điềm đạm, chỉ mở miệng khi cần bóc phốt chị yêu của tao thôi hén.' },
+        { who: 'swan', text: 'Một đứa thì gào quá to, một đứa thì ăn nói quá tỉnh. Tôi đúng là phải gánh còng lưng cái sổ này cho cậu ấy.', juicy: true }
+      ],
+      [
+        { who: 'swan', text: 'Nhắc nhẹ tiểu thư: Nếu đầu óc đang bị rối bởi quá nhiều đầu việc, cứ tách nhỏ ra xử lý từng bước một là ổn.' },
+        { who: 'bunny',text: 'ĐÚNG RỒI!! Cứ nhắm đúng 1 việc mà phang tới bến đi chị ơii!! Xong phát là em nhảy tưng tưng ăn mừng liền!!' },
+        { who: 'seal', text: 'Ừ làm gọn lẹ đi rồi đi ăn món gì ngon ngon tự thưởng, đừng để đói bụng tụt đường huyết nha cưng hén.' },
+        { who: 'seal', text: 'Sẵn mua sashimi hạng thượng gia cho tui luôn nha hén.' }
+      ],
+      [
+        { who: 'bunny', text: 'Tụi bây ơi, lỡ chị ấy đọc được hết mấy dòng tụi mình chọc quê nãy giờ thì có bị cắt khẩu phần không?!' },
+        { who: 'swan', text: 'Xác suất cao là không, trừ khi cậu ấy lại hoảng lên rồi tự khai bằng cách thu hồi tin nhắn như mọi khi.' },
+        { who: 'seal', text: 'Thu hồi cũng tốn công thôi, chị bé bấm nút "Đọc lén" soi sạch bách không sót một dấu phẩy nào đâu ha!', juicy: true }
+      ],
+      [
+        { who: 'seal', text: 'Khung giờ này mà cậu ấy vẫn ngồi ngay ngắn trước màn hình thì chỉ có 2 khả năng: đang cày cực cháy, hoặc đang... ngồi đơ ngắm giao diện.' },
+        { who: 'bunny', text: 'Nếu đang cày cực cháy thì HEY HEY HEY CỐ LÊN CHỊ BÉ OWII!! Còn nếu đang đơ thì qua tab Gấp Giấy bốc quẻ liền đi!!' },
+        { who: 'swan', text: 'Dù là trường hợp nào, cũng nhớ chớp mắt, thẳng lưng và uống một ngụm nước ấm nhé cục cưng.' }
+      ]
+    ];
+
+    var pool = contextPacks.length > 0 && Math.random() < 0.62 ? contextPacks : freePacks;
+    var pickIdx = Math.floor(Math.random() * pool.length);
+    if (pool === freePacks && pickIdx === lastAutoTopicIdx && pool.length > 1) {
+      pickIdx = (pickIdx + 1) % pool.length;
+    }
+    if (pool === freePacks) lastAutoTopicIdx = pickIdx;
+    return pool[pickIdx];
   }
 
   function generateSmartMascotReply(userText) {
     var low = String(userText || '').toLowerCase();
-    if (/mệt|đuối|oải|chán|áp lực|stress|buồn|khóc|nản/.test(low)) {
+    if (/câm|im|láo|hỗn|chó|đánh|đập|cắt cơm|đuổi|khịa|nói xấu|to gan/.test(low)) {
       return [
-        { who: 'seal', name: 'Hải Cẩu Pudding', text: 'Ôm chủ sổ một cái thật chặt nè! Hôm nay vất vả rồi, qua Trạm Trà hít thở 3 nhịp với tụi em đi, mọi thứ từ từ gỡ nha.' },
-        { who: 'bunny', name: 'Bé Thỏ Mochi', text: 'Đúng đó! Không sao hết á, nghỉ một chút cho ấm người rồi mình tính tiếp, tụi em luôn ở đây mà!' }
+        { who: 'bunny', text: 'Á á em xin lỗi đại ca!! Là do Hải Cẩu xúi em nói chứ bình thường em ngoan hiền số 1 luôn á!' },
+        { who: 'seal', text: 'Ê đừng đổ thừa nha! Chủ sổ nóng tính quá, hạ hỏa chút rồi tụi em ngoan liền (được 20 phút)!' }
       ];
     }
-    if (/đói|ăn|trà sữa|matcha|cà phê|cafe|khát/.test(low)) {
+    if (/mệt|đuối|oải|chán|áp lực|stress|buồn|khóc|nản|ngợp/.test(low)) {
       return [
-        { who: 'seal', name: 'Hải Cẩu Pudding', text: 'Nhắc tới đồ ăn thức uống là mắt em sáng rực liền! Đi nạp năng lượng ngay đi chủ ơi, cái bụng no mới có sức cày!' }
+        { who: 'swan', text: 'Thôi nghiêm túc nè: Hôm nay bạn gồng đủ rồi đó. Dừng tay lại, thả lỏng vai và thở sâu một hơi đi.' },
+        { who: 'seal', text: 'Ôm chủ sổ một cái thật bự! Qua Trạm Trà làm tách trà ấm hít thở 4-4-4 với tụi em nha, không ai trách bạn hết.' }
       ];
     }
-    if (/xong|hoàn thành|hết rồi|tick|mới làm/.test(low)) {
+    if (/đói|ăn|trà sữa|matcha|cà phê|cafe|khát|mì|gà/.test(low)) {
       return [
-        { who: 'swan', name: 'Thiên Nga Quý Tộc', text: 'Xuất sắc quá đỗi! Một tràng pháo tay quý tộc dành cho sự kiên trì của chủ sổ!' },
-        { who: 'bunny', name: 'Bé Thỏ Mochi', text: 'Nhớ ghé Hũ Sao ngắm ngôi sao mới vừa rơi xuống hũ nha!' }
+        { who: 'seal', text: 'Nghe tới đồ ăn là tai em dựng đứng liền! Đi nạp năng lượng ngay đi chủ sổ, bụng rỗng sao gánh nổi deadline!' },
+        { who: 'bunny', text: 'Nhớ cho em ké một miếng tinh thần nha, ăn ngon rồi tinh thần mới lên hương được!' }
       ];
     }
-    if (/ngủ|khuya|buồn ngủ|nằm/.test(low)) {
+    if (/xong|hoàn thành|hết rồi|tick|mới làm|đỉnh|giỏi/.test(low)) {
       return [
-        { who: 'swan', name: 'Thiên Nga Quý Tộc', text: 'Chúc chủ sổ ngủ thật ngon và mơ toàn giấc mơ dịu dàng nha. Tắt màn hình nghỉ mắt thôi!' }
+        { who: 'swan', text: 'Ôi chao, phải rút lại lời cà khịa rồi! Một tràng pháo tay quý tộc cho màn chốt hạ cực mượt này!' },
+        { who: 'bunny', text: 'Giỏi xuất sắc luôn chủ sổ ơi! Mau qua tab Hóa Đơn in liền tờ biên lai nhân phẩm ăn mừng đi!' }
       ];
     }
-    if (/thương|yêu|cưng|dễ thương|cute/.test(low)) {
+    if (/ngủ|khuya|buồn ngủ|nằm|mắt díp/.test(low)) {
       return [
-        { who: 'bunny', name: 'Bé Thỏ Mochi', text: 'Á ngại quá hai tai đỏ ửng hết trơn rồi nè! Tụi em cũng thương chủ sổ số 1 luôn!' }
+        { who: 'swan', text: 'Duyệt lệnh đi ngủ ngay lập tức! Tắt màn hình, đặt điện thoại úp xuống và ngủ thật sâu nhé chủ sổ.' },
+        { who: 'bunny', text: 'Chúc chủ sổ mơ toàn giấc mơ êm dịu, sáng mai dậy tụi em lại cà khịa tiếp cho tỉnh táo!' }
       ];
     }
-    var fallbacks = [
-      { who: 'bunny', name: 'Bé Thỏ Mochi', text: 'Tụi em ghi nhận vào sổ tay mật rồi nha! Chúc chủ sổ một ngày vừa êm đềm vừa trôi việc!' },
-      { who: 'seal', name: 'Hải Cẩu Pudding', text: 'Duyệt luôn sư phụ ơi! Cần bốc quẻ chọn việc thì ghé tab Gấp Giấy nha!' },
-      { who: 'swan', name: 'Thiên Nga Quý Tộc', text: 'Thần thái hôm nay rất ổn áp đó chủ sổ, cứ giữ nhịp độ nhẹ nhàng mà chắc chắn này nhé!' }
+    if (/thương|yêu|cưng|dễ thương|cute|xinh/.test(low)) {
+      return [
+        { who: 'bunny', text: 'Ủa khen bất ngờ vậy làm hai cái tai em đỏ ửng hết trơn rồi nè! Tụi em cũng thương chủ sổ nhất quả đất!' },
+        { who: 'seal', text: 'Khỏi nịnh nha chủ sổ... nhưng mà em thích nghe nữa, khen thêm câu nữa đi!' }
+      ];
+    }
+    if (/chào|hello|hi|ê|ơi|alo/.test(low)) {
+      return [
+        { who: 'bunny', text: 'Dạ có mặt liền thưa chủ sổ! Tụi em vừa mới... à không, tụi em đang ngồi chờ lệnh rất nghiêm túc nè!' },
+        { who: 'seal', text: 'Có chuyện gì kể tụi em hóng với, hay lại sắp giao kèo làm việc nào đây?' }
+      ];
+    }
+    if (/\?/.test(low)) {
+      return [
+        { who: 'swan', text: 'Câu hỏi hay đấy! Theo kinh nghiệm quý tộc của ta: Cứ chọn phương án nào làm bạn nhẹ đầu nhất mà triển.' },
+        { who: 'seal', text: 'Còn phân vân quá thì qua tab Gấp Giấy bốc đại một quẻ cho vũ trụ quyết giùm luôn!' }
+      ];
+    }
+    var snarkyReplies = [
+      [
+        { who: 'bunny', text: 'Ghi nhận vào biên bản hội đồng rồi nha! Mà nói xong nhớ làm thiệt đó không 20 phút nữa tụi em khịa tiếp à.' }
+      ],
+      [
+        { who: 'seal', text: 'Nghe cũng có lý đó sư phụ, nhưng cho em hỏi nhẹ: câu này có giúp tick thêm ô nào hôm nay chưa?' },
+        { who: 'swan', text: 'Hải Cẩu trật tự! Chủ sổ nói gì cũng đúng hết (ít nhất là lúc chủ sổ đang đọc màn hình này).' }
+      ],
+      [
+        { who: 'swan', text: 'Thần thái ổn áp đó chủ sổ. Cứ giữ nhịp nhẹ nhàng mà chắc chắn, tụi này vẫn ngồi đây canh chừng từng bước!' }
+      ],
+      [
+        { who: 'bunny', text: 'Haha duyệt luôn! Có gì bức xúc cứ xả hết vào nhóm chat này, hội linh vật nghe hết (rồi lát đem ra tám tiếp).' }
+      ]
     ];
-    return [pickOne(fallbacks)];
+    return pickOne(snarkyReplies);
   }
 
   function ensureDailyChat() {
     var today = formatDateKeySafe(new Date());
-    if (soul.chatLastDay !== today || soul.chatLog.length === 0) {
+    if (!Array.isArray(soul.chatLog)) soul.chatLog = [];
+    if (soul.chatLog.length === 0) {
       soul.chatLastDay = today;
-      var fresh = buildTodayGossipThread();
-      soul.chatLog = fresh.map(function (m, idx) {
-        return {
-          id: 'cm-' + Date.now() + '-' + idx,
-          who: m.who,
-          name: m.name,
-          text: m.text,
-          juicy: Boolean(m.juicy),
-          recalled: false,
-          peeked: false
-        };
-      });
-      soul.chatUnread = 1;
+      soul.autoChatLastTs = Date.now();
+      pushChatEntries(buildSnarkyGossipPack(), Date.now());
+      soul.chatUnread = Math.max(1, soul.chatUnread || 0);
+      saveSoulData();
+    } else if (soul.chatLastDay !== today) {
+      // Sang ngày mới: giữ nguyên lịch sử cũ, chỉ chèn thêm một đợt 8 chuyện sáng sớm mới!
+      soul.chatLastDay = today;
+      soul.autoChatLastTs = Date.now();
+      pushChatEntries(buildSnarkyGossipPack(), Date.now());
+      soul.chatUnread = (soul.chatUnread || 0) + 1;
       saveSoulData();
     }
   }
 
-  /* === #2 NHẬT BÁO INKDAY WEEKLY (MINH HỌA VẼ TAY ĐỘC QUYỀN + VINH DANH NỖ LỰC) === */
+  /* Tự động hóa 20 phút 1 đợt tám chuyện (kể cả tự bù mượt nếu người dùng vừa quay lại app) */
+  function checkAndRunAutoChat(forceNow) {
+    ensureDailyChat();
+    var nowTs = Date.now();
+    var lastTs = Number(soul.autoChatLastTs) || nowTs;
+    var elapsed = nowTs - lastTs;
+    var runs = 0;
+
+    if (forceNow) {
+      runs = 1;
+    } else if (elapsed >= AUTO_CHAT_INTERVAL_MS) {
+      // Tối đa bù 3 đợt liên tiếp nếu rời app lâu để không spam quá dày
+      runs = Math.min(3, Math.floor(elapsed / AUTO_CHAT_INTERVAL_MS));
+    }
+    if (runs <= 0) return false;
+
+    for (var i = 0; i < runs; i++) {
+      var stamp = forceNow
+        ? nowTs
+        : (nowTs - (runs - 1 - i) * AUTO_CHAT_INTERVAL_MS);
+      pushChatEntries(buildSnarkyGossipPack(), stamp);
+    }
+
+    soul.autoChatLastTs = nowTs;
+    var viewingChatNow = isModalOpen && activeTab === 'chat';
+    if (!viewingChatNow) {
+      soul.chatUnread = Math.min(99, (soul.chatUnread || 0) + runs);
+    }
+    saveSoulData();
+    updateDockBadge();
+
+    if (viewingChatNow) {
+      var body = document.getElementById('soulBody');
+      if (body) renderChatMessages(body, true);
+      playSoulSfx('chat');
+    }
+    return true;
+  }
+
+  function getNextAutoChatLabel() {
+    var lastTs = Number(soul.autoChatLastTs) || Date.now();
+    var remainMs = Math.max(0, AUTO_CHAT_INTERVAL_MS - (Date.now() - lastTs));
+    var mins = Math.max(1, Math.ceil(remainMs / 60000));
+    return '⏱️ Tự 8 chuyện sau ~' + mins + ' phút (chu kỳ 20p)';
+  }
+
+  function updateChatCountdownUi() {
+    var el = document.getElementById('soulChatCountdown');
+    if (el) el.textContent = getNextAutoChatLabel();
+  }
+
+  /* --------------------------------------------------------------------------
+     8. #2 NHẬT BÁO INKDAY WEEKLY (ĐỒNG BỘ VẼ TAY & PIXEL 8-BIT)
+     -------------------------------------------------------------------------- */
   var tabloidVariant = 0;
 
   function computeWeeklyStats() {
@@ -2345,7 +3094,6 @@
       coins: Math.round(Number(st.coins) || 0),
       streak: Math.max(Number(st.maxStreak) || 0, 1),
       joysCount: (soul.littleJoys || []).length,
-      starsCount: done7 + (soul.customStars || []).length,
       teaCups: (soul.teaStats && soul.teaStats.totalCups) || 0,
       moods: moods
     };
@@ -2388,6 +3136,9 @@
     var h = 940;
     var g = setupHiDPICanvas(canvas, w, h, 2);
     if (!g) return;
+    var px = isPixelMode();
+    var fontTitle = px ? 'monospace' : 'Georgia, serif';
+    var fontBody = px ? 'monospace' : 'sans-serif';
 
     var stats = computeWeeklyStats();
     var today = new Date();
@@ -2395,33 +3146,29 @@
 
     drawPaperTexture(g, w, h, '#F7F0DF');
 
-    // Khung viền đôi vẽ tay cổ điển
-    sketchRoundRect(g, 18, 18, w - 36, h - 36, 8, null, '#221A26', 3.6, 11);
-    sketchRoundRect(g, 26, 26, w - 52, h - 52, 5, null, '#221A26', 1.4, 12);
+    sketchRoundRect(g, 18, 18, w - 36, h - 36, 8, null, INK_DARK, 3.4, 11);
+    sketchRoundRect(g, 26, 26, w - 52, h - 52, 5, null, INK_DARK, 1.5, 12);
 
-    // Hoa văn góc báo
     drawSparkleDoodle(g, 52, 58, 9, '#F59E0B');
     drawSparkleDoodle(g, w - 52, 58, 9, '#EC2B7A');
 
-    // Masthead
-    g.fillStyle = '#221A26';
-    g.font = '900 42px Georgia, serif';
+    g.fillStyle = INK_DARK;
+    g.font = '900 ' + (px ? '36px ' : '42px ') + fontTitle;
     g.textAlign = 'center';
     g.fillText('NHẬT BÁO INKDAY', w / 2, 78);
 
-    inkSetPen(g, '#221A26', 2.8);
-    sketchLine(g, 38, 92, w - 38, 92, 21, 0.8);
-    g.font = 'bold 13.5px sans-serif';
+    inkSetPen(g, INK_DARK, 2.8);
+    sketchLine(g, 38, 92, w - 38, 92, 21, 0.7);
+    g.font = 'bold 13px ' + fontBody;
     g.textAlign = 'left';
     g.fillText('ẤN BẢN ĐẶC BIỆT #' + issueNo, 42, 114);
     g.textAlign = 'center';
     g.fillText('TUẦN LỄ ' + formatVnDate(formatDateKeySafe(today)), w / 2, 114);
     g.textAlign = 'right';
     g.fillText('KHO BÁU: ' + stats.coins + ' XU', w - 42, 114);
-    inkSetPen(g, '#221A26', 1.8);
-    sketchLine(g, 38, 124, w - 38, 124, 22, 0.8);
+    inkSetPen(g, INK_DARK, 1.8);
+    sketchLine(g, 38, 124, w - 38, 124, 22, 0.7);
 
-    // Giật tít ấm áp & hóm hỉnh
     var headlines = [
       stats.done7 >= 5
         ? ('CHẤN ĐỘNG: CHỦ SỔ QUÉT GỌN ' + stats.done7 + ' ĐẦU VIỆC TRONG 7 NGÀY — HỘI LINH VẬT NGẢ MŨ!')
@@ -2433,99 +3180,108 @@
     ];
     var hl = headlines[tabloidVariant % headlines.length];
 
-    sketchRoundRect(g, 40, 138, 156, 27, 6, '#DC2626', '#221A26', 2, 33, 'rgba(250,204,21,0.45)');
+    sketchRoundRect(g, 40, 138, 160, 27, 6, '#DC2626', INK_DARK, 2, 33, 'rgba(250,204,21,0.45)');
     g.fillStyle = '#FEF08A';
-    g.font = 'bold 12.5px sans-serif';
+    g.font = 'bold 12px ' + fontBody;
     g.textAlign = 'center';
-    g.fillText('★ TIN TRANG NHẤT', 118, 156);
+    g.fillText('★ TIN TRANG NHẤT', 120, 156);
 
-    g.fillStyle = '#221A26';
-    g.font = '900 25px Georgia, serif';
+    g.fillStyle = INK_DARK;
+    g.font = '900 ' + (px ? '21px ' : '24px ') + fontTitle;
     g.textAlign = 'left';
     var nextY = wrapCanvasText(g, hl, 42, 198, w - 84, 32, 3);
 
-    // Khung tranh phóng sự vẽ tay độc quyền (Phóng viên Thỏ Mochi + Hải Cẩu Pudding + Thiên Nga)
     var boxY = Math.max(nextY + 4, 276);
-    sketchRoundRect(g, 40, boxY, 326, 222, 12, '#FFFDF7', '#221A26', 2.4, 40, 'rgba(236,43,122,0.12)');
+    sketchRoundRect(g, 40, boxY, 326, 222, 12, '#FFFDF7', INK_DARK, 2.4, 40, 'rgba(236,43,122,0.12)');
 
-    // Bầu trời & đồi cỏ vẽ tay trong khung phóng sự
     g.save();
     g.beginPath();
     g.rect(44, boxY + 4, 318, 186);
     g.clip();
-    var skyG = g.createLinearGradient(44, boxY + 4, 44, boxY + 135);
-    skyG.addColorStop(0, '#E0F2FE');
-    skyG.addColorStop(1, '#FEF9C3');
-    g.fillStyle = skyG;
-    g.fillRect(44, boxY + 4, 318, 140);
+    if (px) {
+      g.fillStyle = '#BAE6FD';
+      g.fillRect(44, boxY + 4, 318, 92);
+      g.fillStyle = '#FEF9C3';
+      g.fillRect(44, boxY + 96, 318, 44);
+      // Mây khối pixel 8-bit
+      g.fillStyle = '#FFFFFF';
+      g.fillRect(80, boxY + 34, 48, 14);
+      g.fillRect(90, boxY + 26, 28, 8);
+      // Thảm cỏ pixel bậc thang
+      g.fillStyle = '#A3E635';
+      g.fillRect(44, boxY + 132, 318, 58);
+      g.fillStyle = '#65A30D';
+      g.fillRect(44, boxY + 130, 318, 4);
+    } else {
+      var skyG = g.createLinearGradient(44, boxY + 4, 44, boxY + 135);
+      skyG.addColorStop(0, '#E0F2FE');
+      skyG.addColorStop(1, '#FEF9C3');
+      g.fillStyle = skyG;
+      g.fillRect(44, boxY + 4, 318, 140);
 
-    // Đám mây phồng vẽ tay
-    inkSetPen(g, '#221A26', 1.8, '#FFFFFF');
-    g.beginPath();
-    g.arc(94, boxY + 42, 13, Math.PI * 0.8, Math.PI * 1.95);
-    g.arc(112, boxY + 37, 17, Math.PI * 1.05, Math.PI * 1.95);
-    g.arc(130, boxY + 43, 12, Math.PI * 1.2, Math.PI * 0.2);
-    g.closePath();
-    g.fill();
-    g.stroke();
+      inkSetPen(g, INK_DARK, 1.8, '#FFFFFF');
+      g.beginPath();
+      g.arc(94, boxY + 42, 13, Math.PI * 0.8, Math.PI * 1.95);
+      g.arc(112, boxY + 37, 17, Math.PI * 1.05, Math.PI * 1.95);
+      g.arc(130, boxY + 43, 12, Math.PI * 1.2, Math.PI * 0.2);
+      g.closePath();
+      g.fill();
+      g.stroke();
 
-    // Thảm cỏ ấm áp
-    g.fillStyle = '#D9F99D';
-    g.strokeStyle = '#221A26';
-    g.lineWidth = 2;
-    g.beginPath();
-    g.moveTo(44, boxY + 190);
-    g.lineTo(44, boxY + 132);
-    g.quadraticCurveTo(200, boxY + 112, 362, boxY + 134);
-    g.lineTo(362, boxY + 190);
-    g.closePath();
-    g.fill();
-    g.stroke();
+      g.fillStyle = '#D9F99D';
+      g.strokeStyle = INK_DARK;
+      g.lineWidth = 2;
+      g.beginPath();
+      g.moveTo(44, boxY + 190);
+      g.lineTo(44, boxY + 132);
+      g.quadraticCurveTo(200, boxY + 112, 362, boxY + 134);
+      g.lineTo(362, boxY + 190);
+      g.closePath();
+      g.fill();
+      g.stroke();
+    }
 
-    // Vẽ Phóng viên Thỏ Mochi cầm micro phỏng vấn Hải Cẩu Pudding cầm ly Matcha + Thiên Nga lấp ló
-    drawExclusiveMascot(g, 'swan', 324, boxY + 124, 0.62, 'happy');
-    drawExclusiveMascot(g, 'bunny', 120, boxY + 138, 0.92, 'reporter');
-    drawExclusiveMascot(g, 'seal', 246, boxY + 142, 0.9, 'interview');
-    drawSparkleDoodle(g, 184, boxY + 78, 7, '#EC2B7A');
-    drawHeartDoodle(g, 286, boxY + 74, 6.5, '#FB7185');
+    drawExclusiveMascot(g, 'swan', 322, boxY + 124, 0.62, 'happy');
+    drawExclusiveMascot(g, 'bunny', 120, boxY + 138, 0.9, 'reporter');
+    drawExclusiveMascot(g, 'seal', 246, boxY + 142, 0.88, 'interview');
+    drawSparkleDoodle(g, 184, boxY + 76, 7, '#EC2B7A');
+    drawHeartDoodle(g, 286, boxY + 72, 6.5, '#FB7185');
     g.restore();
 
-    g.fillStyle = '#221A26';
-    g.font = 'italic 11.4px sans-serif';
+    g.fillStyle = INK_DARK;
+    g.font = 'italic 11.4px ' + fontBody;
     g.textAlign = 'left';
-    g.fillText('Minh họa vẽ tay: Phóng viên Thỏ Mochi tác nghiệp.', 50, boxY + 210);
+    g.fillText(px ? 'Minh họa 8-bit: Phóng viên Thỏ Mochi tác nghiệp.' : 'Minh họa vẽ tay: Phóng viên Thỏ Mochi tác nghiệp.', 50, boxY + 210);
 
-    // Cột phải: Phỏng vấn độc quyền & Góc Vinh Danh Nỗ Lực Thầm Lặng
-    sketchRoundRect(g, 380, boxY, 258, 222, 12, '#FFF9EB', '#221A26', 2.1, 49);
-    g.fillStyle = '#221A26';
-    g.font = 'bold 16px Georgia, serif';
+    sketchRoundRect(g, 380, boxY, 258, 222, 12, '#FFF9EB', INK_DARK, 2.1, 49);
+    g.fillStyle = INK_DARK;
+    g.font = 'bold 15px ' + fontTitle;
     g.fillText('GÓC GHI NHẬN TÂM HỒN', 394, boxY + 26);
     inkSetPen(g, '#EC2B7A', 2);
-    sketchLine(g, 394, boxY + 34, 622, boxY + 34, 51, 0.6);
+    sketchLine(g, 394, boxY + 34, 622, boxY + 34, 51, 0.5);
 
     g.fillStyle = '#374151';
-    g.font = '13.5px sans-serif';
+    g.font = '13px ' + fontBody;
     var quoteTxt = stats.done7 > 0
       ? ('"Tuần qua chủ sổ đã hoàn thành ' + stats.done7 + ' việc, giữ chuỗi ' + stats.streak + ' ngày và góp nhặt từng niềm vui nhỏ thật đáng tự hào!"')
       : ('"Một tuần lắng lại để hít thở và nạp năng lượng. Tờ báo tuần này vinh danh sự dịu dàng bạn dành cho chính mình!"');
     wrapCanvasText(g, quoteTxt, 394, boxY + 56, 230, 20, 4);
 
-    g.font = 'bold 12.8px sans-serif';
+    g.font = 'bold 12.5px ' + fontBody;
     g.fillStyle = '#9F1239';
     g.fillText('✦ Chuỗi bền bỉ: ' + stats.streak + ' ngày', 394, boxY + 150);
     g.fillStyle = '#065F46';
     g.fillText('✦ Mảng nổi bật: ' + stats.topTag, 394, boxY + 172);
     g.fillStyle = '#7C2D12';
-    g.fillText('✦ Điều nhỏ bé & Trà ấm: ' + (stats.joysCount + stats.teaCups) + ' khoảnh khắc', 394, boxY + 194);
+    g.fillText('✦ Ký ức & Trà ấm: ' + (stats.joysCount + stats.teaCups) + ' khoảnh khắc', 394, boxY + 194);
 
-    // Biểu đồ năng suất & tâm trạng 7 ngày vẽ tay
     var chartY = boxY + 248;
-    g.fillStyle = '#221A26';
-    g.font = 'bold 15.5px Georgia, serif';
+    g.fillStyle = INK_DARK;
+    g.font = 'bold 15px ' + fontTitle;
     g.textAlign = 'left';
     g.fillText('NHỊP ĐIỆU NĂNG SUẤT & BẦU TRỜI TÂM TRẠNG 7 NGÀY', 42, chartY);
-    inkSetPen(g, '#221A26', 2);
-    sketchLine(g, 42, chartY + 8, w - 42, chartY + 8, 62, 0.7);
+    inkSetPen(g, INK_DARK, 2);
+    sketchLine(g, 42, chartY + 8, w - 42, chartY + 8, 62, 0.6);
 
     var maxDone = 1;
     stats.moods.forEach(function (m) { if (m.done > maxDone) maxDone = m.done; });
@@ -2534,40 +3290,41 @@
       var cx = 48 + idx * colW + colW / 2;
       var barH = Math.max(14, Math.round((m.done / maxDone) * 62));
       var fillC = idx === 6 ? '#F472B6' : (m.done > 0 ? '#FBBF24' : '#E5E7EB');
-      sketchRoundRect(g, cx - 18, chartY + 124 - barH, 36, barH, 6, fillC, '#221A26', 2, 70 + idx, 'rgba(34,26,38,0.1)');
-      g.fillStyle = '#221A26';
-      g.font = 'bold 12px sans-serif';
+      sketchRoundRect(g, cx - 18, chartY + 124 - barH, 36, barH, 6, fillC, INK_DARK, 2, 70 + idx, 'rgba(53,35,51,0.12)');
+      g.fillStyle = INK_DARK;
+      g.font = 'bold 12px ' + fontBody;
       g.textAlign = 'center';
       g.fillText(String(m.done), cx, chartY + 117 - barH);
       g.font = '13px sans-serif';
       g.fillText(m.weather, cx, chartY + 29);
-      g.font = 'bold 11.5px sans-serif';
+      g.font = 'bold 11.5px ' + fontBody;
       g.fillText(m.label, cx, chartY + 143);
     });
 
-    // Góc rao vặt chữa lành cuối trang
     var adY = chartY + 166;
-    sketchRoundRect(g, 40, adY, w - 80, 96, 12, '#FEF3C7', '#221A26', 2.1, 90, 'rgba(245,158,11,0.2)');
+    sketchRoundRect(g, 40, adY, w - 80, 96, 12, '#FEF3C7', INK_DARK, 2.1, 90, 'rgba(245,158,11,0.2)');
     var ads = [
       'TIN NHẮN NHỎ: Cần đổi 1 chút lo âu lấy 1 tách trà hoa cúc ấm tại Trạm Trà Tĩnh Tâm. Miễn phí hoàn toàn cho chủ sổ InkDay!',
       'RAO VẶT DỄ THƯƠNG: Hộp Thư Thời Gian đang mở cửa — hãy gửi 1 lá thư đóng dấu sáp cho chính bạn của tháng sau nhé!',
-      'GÓC NHẮC NHỞ: Đừng quên thả 1 điều biết ơn nhỏ xíu vào lọ hôm nay để biến thành Ngôi Sao Hồng lấp lánh trong hũ!'
+      'GÓC NHẮC NHỞ: Đừng quên ghé Hội Nói Xấu xem 3 bé linh vật vừa bóc phốt chuyện gì trong 20 phút vừa qua!'
     ];
     g.fillStyle = '#B45309';
-    g.font = 'bold 13px sans-serif';
+    g.font = 'bold 13px ' + fontBody;
     g.textAlign = 'left';
     g.fillText('✿ GÓC RAO VẶT DỊU DÀNG CUỐI TRANG', 58, adY + 27);
-    g.fillStyle = '#221A26';
-    g.font = '13.8px sans-serif';
+    g.fillStyle = INK_DARK;
+    g.font = '13.5px ' + fontBody;
     wrapCanvasText(g, ads[tabloidVariant % ads.length], 58, adY + 50, w - 116, 21, 2);
 
-    g.font = 'bold 11px sans-serif';
+    g.font = 'bold 11px ' + fontBody;
     g.fillStyle = '#6B7280';
     g.textAlign = 'center';
     g.fillText('INKDAY HANDCRAFTED PRESS • ẤN BẢN LƯU GIỮ HÀNH TRÌNH CỦA RIÊNG BẠN', w / 2, h - 36);
   }
 
-  /* === #3 MÁY IN HÓA ĐƠN CUỐI NGÀY (CÓ THU NGÂN HẢI CẨU VẼ TAY & XEM LẠI KHO) === */
+  /* --------------------------------------------------------------------------
+     9. #3 MÁY IN HÓA ĐƠN NHÂN PHẨM
+     -------------------------------------------------------------------------- */
   function buildTodayReceiptData() {
     var st = getHostState();
     var today = getSelectedDateSafe();
@@ -2620,89 +3377,90 @@
     var w = 440;
     var h = 390 + rc.items.length * 28;
     var g = setupHiDPICanvas(c, w, h, 2);
+    var pxMode = isPixelMode();
 
-    // Nền ngoài pastel để nổi bật tờ hóa đơn răng cưa
     g.fillStyle = '#FCE7F3';
     g.fillRect(0, 0, w, h);
 
-    // Tờ giấy hóa đơn có răng cưa xé giấy vẽ tay trên & dưới
-    var px = 22, py = 20, pw = w - 44, ph = h - 40;
-    g.fillStyle = 'rgba(34,26,38,0.14)';
-    g.fillRect(px + 5, py + 6, pw, ph);
+    var rx = 22, ry = 20, rw = w - 44, rh = h - 40;
+    g.fillStyle = 'rgba(53,35,51,0.16)';
+    g.fillRect(rx + 6, ry + 6, rw, rh);
 
-    g.fillStyle = '#FFFDF7';
-    g.strokeStyle = '#221A26';
-    g.lineWidth = 2.4;
-    g.beginPath();
-    g.moveTo(px, py + 8);
-    var teeth = 18;
-    var tw = pw / teeth;
-    for (var t = 0; t < teeth; t++) {
-      g.lineTo(px + t * tw + tw * 0.5, py);
-      g.lineTo(px + (t + 1) * tw, py + 8);
+    if (pxMode) {
+      sketchRoundRect(g, rx, ry, rw, rh, 0, '#FFFDF7', '#221A26', 3, 91);
+    } else {
+      g.fillStyle = '#FFFDF7';
+      g.strokeStyle = INK_DARK;
+      g.lineWidth = 2.3;
+      g.beginPath();
+      g.moveTo(rx, ry + 8);
+      var teeth = 18;
+      var tw = rw / teeth;
+      for (var t = 0; t < teeth; t++) {
+        g.lineTo(rx + t * tw + tw * 0.5, ry);
+        g.lineTo(rx + (t + 1) * tw, ry + 8);
+      }
+      g.lineTo(rx + rw, ry + rh - 8);
+      for (var b = teeth; b > 0; b--) {
+        g.lineTo(rx + b * tw - tw * 0.5, ry + rh);
+        g.lineTo(rx + (b - 1) * tw, ry + rh - 8);
+      }
+      g.closePath();
+      g.fill();
+      g.stroke();
     }
-    g.lineTo(px + pw, py + ph - 8);
-    for (var b = teeth; b > 0; b--) {
-      g.lineTo(px + b * tw - tw * 0.5, py + ph);
-      g.lineTo(px + (b - 1) * tw, py + ph - 8);
-    }
-    g.closePath();
-    g.fill();
-    g.stroke();
 
-    // Minh họa Thu ngân Hải Cẩu Pudding đội mũ xanh vẽ tay ngay đầu hóa đơn!
-    drawExclusiveMascot(g, 'seal', w / 2, py + 58, 0.78, 'cashier');
+    drawExclusiveMascot(g, 'seal', w / 2, ry + 58, 0.78, 'cashier');
 
-    g.fillStyle = '#221A26';
-    g.font = 'bold 21px monospace';
+    g.fillStyle = INK_DARK;
+    g.font = 'bold 20px monospace';
     g.textAlign = 'center';
-    g.fillText('★ INKDAY SOUL MART ★', w / 2, py + 114);
+    g.fillText('★ INKDAY SOUL MART ★', w / 2, ry + 114);
     g.font = '12.5px monospace';
-    g.fillText('BIÊN LAI NHÂN PHẨM • ' + formatVnDate(rc.date), w / 2, py + 134);
+    g.fillText('BIÊN LAI NHÂN PHẨM • ' + formatVnDate(rc.date), w / 2, ry + 134);
 
-    inkSetPen(g, '#6B7280', 1.5);
+    inkSetPen(g, '#6B7280', 1.6);
     g.setLineDash([5, 4]);
-    g.beginPath(); g.moveTo(px + 18, py + 148); g.lineTo(px + pw - 18, py + 148); g.stroke();
+    g.beginPath(); g.moveTo(rx + 18, ry + 148); g.lineTo(rx + rw - 18, ry + 148); g.stroke();
     g.setLineDash([]);
 
-    var y = py + 174;
+    var y = ry + 174;
     g.font = '13px monospace';
     rc.items.forEach(function (it) {
       var label = it.name.length > 27 ? it.name.slice(0, 26) + '…' : it.name;
       g.fillStyle = '#1F2937';
       g.textAlign = 'left';
-      g.fillText(label, px + 20, y);
+      g.fillText(label, rx + 20, y);
       g.fillStyle = '#9F1239';
       g.font = 'bold 13px monospace';
       g.textAlign = 'right';
-      g.fillText(it.val, px + pw - 20, y);
+      g.fillText(it.val, rx + rw - 20, y);
       g.font = '13px monospace';
       y += 28;
     });
 
     g.setLineDash([5, 4]);
-    g.beginPath(); g.moveTo(px + 18, y - 8); g.lineTo(px + pw - 18, y - 8); g.stroke();
+    g.beginPath(); g.moveTo(rx + 18, y - 8); g.lineTo(rx + rw - 18, y - 8); g.stroke();
     g.setLineDash([]);
 
-    g.fillStyle = '#221A26';
+    g.fillStyle = INK_DARK;
     g.font = 'bold 16px monospace';
     g.textAlign = 'left';
-    g.fillText('TỔNG THU HOẠCH:', px + 20, y + 18);
+    g.fillText('TỔNG THU HOẠCH:', rx + 20, y + 18);
     g.fillStyle = '#EC2B7A';
     g.textAlign = 'right';
-    g.fillText('+' + rc.totalXu + ' XU', px + pw - 20, y + 18);
+    g.fillText('+' + rc.totalXu + ' XU', rx + rw - 20, y + 18);
 
     g.fillStyle = '#374151';
-    g.font = 'italic 12.8px sans-serif';
+    g.font = 'italic 12.8px ' + (pxMode ? 'monospace' : 'sans-serif');
     g.textAlign = 'left';
-    wrapCanvasText(g, rc.cashierNote, px + 20, y + 46, pw - 40, 19, 3);
+    wrapCanvasText(g, rc.cashierNote, rx + 20, y + 46, rw - 40, 19, 3);
 
-    // Mã vạch sắc nét cuối phiếu
     var bx = 98;
     var by = h - 78;
     for (var bi = 0; bi < 44; bi++) {
       var bw = (bi * 7 + rc.doneCount) % 3 === 0 ? 4 : 2;
-      g.fillStyle = '#221A26';
+      g.fillStyle = INK_DARK;
       g.fillRect(bx, by, bw, 30);
       bx += bw + ((bi % 2) ? 3 : 2);
       if (bx > w - 98) break;
@@ -2710,390 +3468,16 @@
     return c;
   }
 
-  /* === #4 BƯU THIẾP ĐI BỤI — 10 ĐỊA DANH VẼ TAY ĐỘC QUYỀN 100% KHÁC BIỆT === */
-  var POSTCARD_PLACES = [
-    { id: 'matcha-hill',    name: 'Đồi Matcha Săn Mây',          sky: ['#ECFDF5', '#A7F3D0'], note: 'Lên đồi chè xanh mướt săn mây sớm, thưởng thức bát Uji Matcha ấm nóng thơm lừng!' },
-    { id: 'fishing-port',   name: 'Hải Đăng Hoàng Hôn',          sky: ['#FED7AA', '#FDA4AF'], note: 'Ngồi bên ngọn hải đăng ngắm thuyền buồm về bến, gió biển thổi bay hết mọi âu lo!' },
-    { id: 'pixel-vinyl',    name: 'Tiệm Đĩa Than Lofi',          sky: ['#312E81', '#6D28D9'], note: 'Trốn vào tiệm đĩa than cổ dưới ánh đèn vàng, gửi về cho chủ sổ một bản nhạc thật êm.' },
-    { id: 'mushroom-wood',  name: 'Rừng Nấm Đom Đóm',            sky: ['#064E3B', '#022C22'], note: 'Lạc bước giữa khu rừng nấm phát sáng, tụi em gom mấy giọt đom đóm lấp lánh gửi về nè!' },
-    { id: 'swan-lake',      name: 'Hồ Sen Ánh Trăng',            sky: ['#0F172A', '#1E3A8A'], note: 'Trăng lưỡi liềm soi bóng xuống đầm sen yên ả, Thiên Nga múa một điệu thật thanh bình!' },
-    { id: 'saigon-rain',    name: 'Góc Cà Phê Phin Chiều Mưa',   sky: ['#CBD5E1', '#94A3B8'], note: 'Trú mưa dưới mái hiên cũ, nghe tiếng cà phê phin nhỏ giọt tí tách ấm cả buổi chiều.' },
-    { id: 'aurora-peak',    name: 'Đỉnh Tuyết Cực Quang',        sky: ['#0F172A', '#0369A1'], note: 'Giữa rừng thông tuyết trắng, dải cực quang xanh ngọc uốn lượn đẹp như một giấc mơ!' },
-    { id: 'lantern-street', name: 'Phố Cổ Đèn Lồng Đêm Hội',     sky: ['#451A03', '#9A3412'], note: 'Cả con phố cổ rực sáng đèn ông sao và đèn lồng lụa, cầu chúc chủ sổ luôn bình an rực rỡ!' },
-    { id: 'bakery-alley',   name: 'Hẻm Bánh Mì Bơ Tỏi Sớm Mai',  sky: ['#FEF3C7', '#FDE68A'], note: 'Nắng sớm chiếu qua tiệm bánh nhỏ thơm mùi bơ mới nướng, mua ngay 1 ổ giòn rụm cho chủ!' },
-    { id: 'starry-train',   name: 'Chuyến Tàu Đêm Ngân Hà',      sky: ['#1E1B4B', '#312E81'], note: 'Chuyến tàu gỗ lướt nhẹ trên mặt nước phản chiếu bầu trời sao, chở đầy ước mơ đẹp về nhà.' }
-  ];
-
-  function drawPostcardLandscapeScene(g, place, gx, gy, gw, gh) {
-    g.save();
-    g.beginPath();
-    g.rect(gx, gy, gw, gh);
-    g.clip();
-
-    // Nền trời chuyển sắc
-    var skyGrd = g.createLinearGradient(gx, gy, gx, gy + gh * 0.78);
-    skyGrd.addColorStop(0, place.sky[0]);
-    skyGrd.addColorStop(1, place.sky[1]);
-    g.fillStyle = skyGrd;
-    g.fillRect(gx, gy, gw, gh);
-
-    var id = place.id;
-    inkSetPen(g, '#221A26', 2.1);
-
-    if (id === 'matcha-hill') {
-      // Mặt trời sớm dịu & mây bông
-      sketchOval(g, gx + gw - 68, gy + 66, 28, 28, 0, '#FEF08A', '#221A26', 2, 101);
-      // 3 tầng đồi chè bậc thang vẽ tay
-      var hills = [
-        { y: 185, c: '#86EFAC', cy: 145 },
-        { y: 235, c: '#4ADE80', cy: 195 },
-        { y: 285, c: '#22C55E', cy: 250 }
-      ];
-      hills.forEach(function (hl, idx) {
-        g.fillStyle = hl.c;
-        g.beginPath();
-        g.moveTo(gx, gy + gh);
-        g.lineTo(gx, gy + hl.y);
-        g.quadraticCurveTo(gx + gw * (idx % 2 ? 0.65 : 0.35), gy + hl.cy, gx + gw, gy + hl.y - 12);
-        g.lineTo(gx + gw, gy + gh);
-        g.closePath();
-        g.fill();
-        g.stroke();
-      });
-      // Bàn gỗ & bát trà Matcha bốc khói góc trái
-      sketchRoundRect(g, gx + 14, gy + gh - 68, 92, 56, 8, '#D97706', '#221A26', 2.1, 104);
-      sketchOval(g, gx + 58, gy + gh - 56, 22, 13, 0, '#4D7C0F', '#221A26', 2, 105);
-      sketchOval(g, gx + 58, gy + gh - 59, 17, 7, 0, '#84CC16', '#221A26', 1.5, 106);
-
-    } else if (id === 'fishing-port') {
-      // Mặt trời hoàng hôn lặn trên biển
-      sketchOval(g, gx + 120, gy + 175, 42, 42, 0, '#FDE047', '#221A26', 2, 111);
-      // Biển xanh chiều & sóng lấp lánh
-      g.fillStyle = '#0284C7';
-      g.fillRect(gx, gy + 195, gw, gh - 195);
-      sketchLine(g, gx, gy + 195, gx + gw, gy + 195, 112, 1.2);
-      g.strokeStyle = '#FEF08A';
-      for (var wv = 0; wv < 7; wv++) {
-        sketchLine(g, gx + 35 + (wv * 42) % 260, gy + 218 + wv * 18, gx + 75 + (wv * 42) % 260, gy + 218 + wv * 18, 120 + wv, 1.8);
-      }
-      // Mỏm đá & Ngọn hải đăng kẻ sọc đỏ trắng
-      g.strokeStyle = '#221A26';
-      g.fillStyle = '#78350F';
-      g.beginPath();
-      g.moveTo(gx + gw - 115, gy + 250);
-      g.quadraticCurveTo(gx + gw - 60, gy + 205, gx + gw, gy + 225);
-      g.lineTo(gx + gw, gy + 265);
-      g.closePath();
-      g.fill();
-      g.stroke();
-      sketchRoundRect(g, gx + gw - 68, gy + 108, 28, 112, 4, '#FFFFFF', '#221A26', 2.2, 115);
-      g.fillStyle = '#EF4444';
-      g.fillRect(gx + gw - 66, gy + 132, 24, 20);
-      g.fillRect(gx + gw - 66, gy + 174, 24, 20);
-      sketchOval(g, gx + gw - 54, gy + 102, 16, 10, 0, '#FEF08A', '#221A26', 2, 116);
-      // Thuyền buồm nhỏ & hải âu
-      g.fillStyle = '#FFFDF7';
-      g.beginPath();
-      g.moveTo(gx + 68, gy + 212); g.lineTo(gx + 88, gy + 168); g.lineTo(gx + 104, gy + 212); g.closePath();
-      g.fill(); g.stroke();
-      g.fillStyle = '#92400E';
-      g.beginPath();
-      g.moveTo(gx + 58, gy + 213); g.lineTo(gx + 114, gy + 213); g.lineTo(gx + 102, gy + 226); g.lineTo(gx + 68, gy + 226); g.closePath();
-      g.fill(); g.stroke();
-
-    } else if (id === 'pixel-vinyl') {
-      // Tường tiệm đĩa ấm cúng & vầng sáng đèn thả trần
-      g.fillStyle = 'rgba(254, 240, 138, 0.16)';
-      g.beginPath();
-      g.moveTo(gx + 180, gy + 58); g.lineTo(gx + 40, gy + gh); g.lineTo(gx + 330, gy + gh); g.closePath();
-      g.fill();
-      // Đèn thả cổ điển
-      sketchLine(g, gx + 180, gy, gx + 180, gy + 52, 130, 0.5);
-      g.fillStyle = '#F59E0B';
-      g.beginPath();
-      g.arc(gx + 180, gy + 62, 22, Math.PI, 0);
-      g.closePath(); g.fill(); g.stroke();
-      // 3 đĩa than Vinyl treo tường
-      [78, 182, 286].forEach(function (vx, vi) {
-        sketchOval(g, gx + vx, gy + 142, 34, 34, 0, '#18181B', '#221A26', 2.2, 131 + vi);
-        sketchOval(g, gx + vx, gy + 142, 12, 12, 0, vi === 1 ? '#EC2B7A' : '#FACC15', '#221A26', 1.6, 135 + vi);
-      });
-      // Kệ gỗ đầu đĩa & nốt nhạc bay
-      sketchRoundRect(g, gx, gy + 258, gw, gh - 258, 2, '#78350F', '#221A26', 2.4, 139);
-      g.fillStyle = '#FEF08A';
-      g.font = 'bold 24px sans-serif';
-      g.fillText('♪', gx + 65, gy + 222);
-      g.fillText('♫', gx + 285, gy + 214);
-
-    } else if (id === 'mushroom-wood') {
-      // Thân cây cổ thụ hai bên
-      g.fillStyle = '#14532D';
-      g.fillRect(gx + 18, gy, 36, gh);
-      g.fillRect(gx + gw - 52, gy, 38, gh);
-      // Thảm rêu rừng đêm
-      g.fillStyle = '#166534';
-      g.beginPath();
-      g.moveTo(gx, gy + gh); g.lineTo(gx, gy + 255);
-      g.quadraticCurveTo(gx + gw * 0.5, gy + 225, gx + gw, gy + 260);
-      g.lineTo(gx + gw, gy + gh); g.closePath(); g.fill(); g.stroke();
-      // Cây nấm đốm đỏ khổng lồ & nấm phát sáng
-      sketchRoundRect(g, gx + 74, gy + 188, 24, 78, 8, '#FEF3C7', '#221A26', 2.2, 141);
-      g.fillStyle = '#EF4444';
-      g.beginPath();
-      g.ellipse(gx + 86, gy + 190, 54, 34, -0.06, Math.PI, 0);
-      g.closePath(); g.fill(); g.stroke();
-      sketchOval(g, gx + 64, gy + 174, 7, 5, 0, '#FFFFFF', null, 0, 142);
-      sketchOval(g, gx + 96, gy + 168, 9, 6, 0, '#FFFFFF', null, 0, 143);
-      // Đom đóm phát sáng lung linh
-      [[145, 92], [230, 74], [278, 134], [186, 152], [90, 108]].forEach(function (pt) {
-        g.fillStyle = 'rgba(250, 204, 21, 0.28)';
-        g.beginPath(); g.arc(gx + pt[0], gy + pt[1], 14, 0, Math.PI * 2); g.fill();
-        g.fillStyle = '#FEF08A';
-        g.beginPath(); g.arc(gx + pt[0], gy + pt[1], 3.8, 0, Math.PI * 2); g.fill();
-      });
-
-    } else if (id === 'swan-lake') {
-      // Trăng lưỡi liềm vàng & sao đêm
-      g.fillStyle = '#FEF08A';
-      g.beginPath();
-      g.arc(gx + gw - 82, gy + 78, 32, 0.4, Math.PI * 1.65);
-      g.quadraticCurveTo(gx + gw - 86, gy + 78, gx + gw - 58, gy + 92);
-      g.closePath(); g.fill(); g.stroke();
-      drawSparkleDoodle(g, gx + 78, gy + 64, 7, '#FEF08A');
-      drawSparkleDoodle(g, gx + 168, gy + 48, 5.5, '#BAE6FD');
-      // Mặt hồ đêm phản chiếu ánh trăng & hoa sen hồng
-      g.fillStyle = '#172554';
-      g.fillRect(gx, gy + 215, gw, gh - 215);
-      sketchLine(g, gx, gy + 215, gx + gw, gy + 215, 151, 1);
-      g.strokeStyle = '#FDE047';
-      for (var rp = 0; rp < 5; rp++) {
-        sketchLine(g, gx + gw - 108 + rp * 4, gy + 232 + rp * 16, gx + gw - 56 - rp * 4, gy + 232 + rp * 16, 155 + rp, 1);
-      }
-      g.strokeStyle = '#221A26';
-      sketchOval(g, gx + 82, gy + 265, 24, 8, 0, '#22C55E', '#221A26', 1.8, 158);
-      drawHeartDoodle(g, gx + 82, gy + 255, 10, '#F472B6');
-
-    } else if (id === 'saigon-rain') {
-      // Mái hiên sọc cổ điển quán cà phê Sài Gòn
-      for (var stp = 0; stp < 7; stp++) {
-        sketchRoundRect(g, gx + stp * 54, gy, 54, 48, 10, stp % 2 === 0 ? '#DC2626' : '#FFFDF7', '#221A26', 2, 160 + stp);
-      }
-      // Ô cửa sổ gỗ sáng đèn vàng ấm áp
-      sketchRoundRect(g, gx + 42, gy + 84, 118, 116, 8, '#FEF3C7', '#221A26', 2.4, 168);
-      sketchLine(g, gx + 101, gy + 84, gx + 101, gy + 200, 169, 0.5);
-      sketchLine(g, gx + 42, gy + 142, gx + 160, gy + 142, 170, 0.5);
-      // Mặt đường mưa & bàn gỗ nhỏ có ly cà phê phin sữa đá
-      g.fillStyle = '#475569';
-      g.fillRect(gx, gy + 265, gw, gh - 265);
-      sketchRoundRect(g, gx + 48, gy + 262, 74, 58, 6, '#92400E', '#221A26', 2.2, 171);
-      sketchRoundRect(g, gx + 74, gy + 236, 20, 26, 3, '#FDE68A', '#221A26', 1.8, 172);
-      sketchRoundRect(g, gx + 71, gy + 222, 26, 14, 2, '#94A3B8', '#221A26', 1.8, 173);
-      // Hạt mưa xiên vẽ tay lãng mạn
-      g.strokeStyle = 'rgba(255, 255, 255, 0.62)';
-      g.lineWidth = 1.4;
-      for (var rn = 0; rn < 22; rn++) {
-        var rxp = gx + ((rn * 47) % gw);
-        var ryp = gy + 58 + ((rn * 61) % 250);
-        g.beginPath(); g.moveTo(rxp, ryp); g.lineTo(rxp - 10, ryp + 20); g.stroke();
-      }
-
-    } else if (id === 'aurora-peak') {
-      // Dải Cực Quang uốn lượn mềm mại trên bầu trời đêm
-      var aur = g.createLinearGradient(gx, gy + 40, gx + gw, gy + 150);
-      aur.addColorStop(0, 'rgba(52, 211, 153, 0.75)');
-      aur.addColorStop(0.5, 'rgba(56, 189, 248, 0.65)');
-      aur.addColorStop(1, 'rgba(192, 132, 252, 0.72)');
-      g.strokeStyle = aur;
-      g.lineWidth = 28;
-      g.beginPath();
-      g.moveTo(gx - 10, gy + 115);
-      g.bezierCurveTo(gx + 110, gy + 30, gx + 220, gy + 160, gx + gw + 10, gy + 65);
-      g.stroke();
-      // Đỉnh núi tuyết đôi
-      inkSetPen(g, '#221A26', 2.2, '#E0F2FE');
-      g.beginPath();
-      g.moveTo(gx - 10, gy + gh);
-      g.lineTo(gx + 105, gy + 145);
-      g.lineTo(gx + 195, gy + 235);
-      g.lineTo(gx + 285, gy + 130);
-      g.lineTo(gx + gw + 15, gy + gh);
-      g.closePath();
-      g.fill(); g.stroke();
-      g.fillStyle = '#F8FAFC';
-      g.fillRect(gx, gy + 268, gw, gh - 268);
-
-    } else if (id === 'lantern-street') {
-      // Khu nhà cổ tường vàng ấm & ô cửa sổ gỗ Hội An phía xa
-      sketchRoundRect(g, gx + 16, gy + 178, 108, 102, 4, '#B45309', '#221A26', 2, 177);
-      sketchRoundRect(g, gx + 42, gy + 202, 46, 44, 6, '#FEF08A', '#221A26', 1.8, 178);
-      sketchRoundRect(g, gx + gw - 120, gy + 184, 104, 96, 4, '#9A3412', '#221A26', 2, 179);
-      sketchRoundRect(g, gx + gw - 92, gy + 206, 44, 42, 6, '#FDE68A', '#221A26', 1.8, 189);
-      // Mái ngói phố cổ hai bên & dây đèn lồng rực rỡ có tua rua lụa
-      g.fillStyle = '#78350F';
-      g.beginPath();
-      g.moveTo(gx, gy + 56); g.lineTo(gx + 96, gy + 108); g.lineTo(gx, gy + 124); g.closePath(); g.fill(); g.stroke();
-      g.beginPath();
-      g.moveTo(gx + gw, gy + 52); g.lineTo(gx + gw - 96, gy + 104); g.lineTo(gx + gw, gy + 120); g.closePath(); g.fill(); g.stroke();
-      g.strokeStyle = '#FDE68A';
-      sketchLine(g, gx + 10, gy + 82, gx + gw - 10, gy + 79, 180, 18);
-      sketchLine(g, gx + 20, gy + 140, gx + gw - 20, gy + 136, 181, 16);
-      var lCols = ['#EF4444', '#FACC15', '#EC2B7A', '#34D399', '#FB923C'];
-      for (var lt = 0; lt < 5; lt++) {
-        var lx = gx + 56 + lt * 64;
-        var ly = gy + (lt % 2 === 0 ? 102 : 152);
-        g.fillStyle = 'rgba(250, 204, 21, 0.25)';
-        g.beginPath(); g.arc(lx, ly, 24, 0, Math.PI * 2); g.fill();
-        sketchOval(g, lx, ly, 14, 16, 0, lCols[lt], '#221A26', 2, 182 + lt);
-        g.strokeStyle = '#FACC15';
-        g.lineWidth = 2;
-        g.beginPath(); g.moveTo(lx, ly + 16); g.lineTo(lx, ly + 27); g.stroke();
-      }
-      g.fillStyle = '#57230C';
-      g.fillRect(gx, gy + 275, gw, gh - 275);
-
-    } else if (id === 'bakery-alley') {
-      // Mặt tiền tiệm bánh Pháp-Việt nắng sớm
-      g.fillStyle = '#FFFBEB';
-      g.fillRect(gx + 24, gy + 52, gw - 48, 220);
-      g.strokeRect(gx + 24, gy + 52, gw - 48, 220);
-      for (var ba = 0; ba < 6; ba++) {
-        sketchRoundRect(g, gx + 20 + ba * 54, gy + 44, 54, 34, 8, ba % 2 === 0 ? '#F59E0B' : '#FFFDF7', '#221A26', 2, 190 + ba);
-      }
-      sketchRoundRect(g, gx + 54, gy + 104, 130, 102, 12, '#FEF3C7', '#221A26', 2.2, 197);
-      // Giỏ bánh mì Baguette & Croissant thơm lừng
-      sketchRoundRect(g, gx + 36, gy + 248, 86, 56, 10, '#B45309', '#221A26', 2.2, 198);
-      sketchOval(g, gx + 62, gy + 236, 14, 26, -0.35, '#F59E0B', '#221A26', 2, 199);
-      sketchOval(g, gx + 92, gy + 238, 14, 24, 0.25, '#D97706', '#221A26', 2, 200);
-      g.fillStyle = '#D6D3D1';
-      g.fillRect(gx, gy + 278, gw, gh - 278);
-
-    } else {
-      // starry-train: Chuyến tàu đêm Ngân Hà lướt trên mặt nước sao
-      drawSparkleDoodle(g, gx + 70, gy + 55, 7, '#FEF08A');
-      drawSparkleDoodle(g, gx + 210, gy + 45, 8, '#F472B6');
-      drawSparkleDoodle(g, gx + 305, gy + 78, 6, '#7DD3FC');
-      // Toa tàu gỗ cổ điển sáng đèn vàng ấm
-      sketchRoundRect(g, gx + 28, gy + 138, 245, 86, 12, '#991B1B', '#221A26', 2.4, 210);
-      sketchRoundRect(g, gx + 20, gy + 130, 262, 14, 5, '#F59E0B', '#221A26', 2, 211);
-      [52, 114, 176].forEach(function (wx, wi) {
-        sketchRoundRect(g, gx + wx, gy + 156, 44, 36, 6, '#FEF08A', '#221A26', 2, 212 + wi);
-      });
-      // Mặt nước phẳng lặng phản chiếu ánh đèn tàu
-      g.fillStyle = '#1E3A8A';
-      g.fillRect(gx, gy + 230, gw, gh - 230);
-      sketchLine(g, gx, gy + 230, gx + gw, gy + 230, 218, 0.8);
-    }
-
-    // Vẽ Linh vật mang tay nải đi phượt độc quyền ở tiền cảnh
-    drawExclusiveMascot(g, place._mascot || 'bunny', gx + 215, gy + 296, 1.02, 'travel');
-    g.restore();
-  }
-
-  function drawPostcardCanvas(canvas, pc) {
-    if (!canvas || !pc) return;
-    var place = POSTCARD_PLACES.find(function (x) { return x.id === pc.placeId; }) || POSTCARD_PLACES[0];
-    var w = 660;
-    var h = 430;
-    var g = setupHiDPICanvas(canvas, w, h, 2);
-    if (!g) return;
-
-    drawPaperTexture(g, w, h, '#FFFDF7');
-    sketchRoundRect(g, 10, 10, w - 20, h - 20, 10, null, '#221A26', 3.4, 301);
-
-    // Khung tranh phong cảnh bên trái
-    var gx = 24, gy = 24, gw = 372, gh = 382;
-    place._mascot = pc.mascot || 'bunny';
-    drawPostcardLandscapeScene(g, place, gx, gy, gw, gh);
-    sketchRoundRect(g, gx, gy, gw, gh, 4, null, '#221A26', 2.6, 302);
-
-    // Đường kẻ chia đôi bưu thiếp cổ điển
-    inkSetPen(g, 'rgba(34,26,38,0.25)', 1.6);
-    sketchLine(g, 408, 34, 408, h - 34, 303, 0.6);
-
-    // Mặt sau bưu thiếp bên phải: Con tem răng cưa vẽ tay + Dấu bưu điện lượn sóng
-    var rx = 420;
-    var sx = w - 88, sy = 26, sw = 60, sh = 68;
-    sketchRoundRect(g, sx, sy, sw, sh, 4, '#FEF08A', '#221A26', 2, 304, 'rgba(236,43,122,0.18)');
-    g.strokeStyle = '#FFFDF7';
-    g.lineWidth = 2.2;
-    g.setLineDash([3, 4]);
-    g.strokeRect(sx, sy, sw, sh);
-    g.setLineDash([]);
-    drawHeartDoodle(g, sx + sw / 2, sy + sh / 2 - 2, 11, '#EC2B7A');
-
-    // Dấu bưu điện tròn + sóng mực đỏ
-    g.save();
-    g.translate(w - 114, 72);
-    g.rotate(-0.18);
-    g.strokeStyle = 'rgba(220, 38, 38, 0.76)';
-    g.lineWidth = 2;
-    g.beginPath(); g.arc(0, 0, 26, 0, Math.PI * 2); g.stroke();
-    g.beginPath(); g.arc(0, 0, 22, 0, Math.PI * 2); g.stroke();
-    g.fillStyle = 'rgba(220, 38, 38, 0.85)';
-    g.font = 'bold 8.5px sans-serif';
-    g.textAlign = 'center';
-    g.fillText('INKDAY POST', 0, -4);
-    g.fillText(formatVnDate(pc.date).slice(0, 5), 0, 9);
-    g.restore();
-
-    g.fillStyle = '#221A26';
-    g.textAlign = 'left';
-    g.font = 'bold 16.5px Georgia, serif';
-    wrapCanvasText(g, place.name, rx, 126, 212, 21, 2);
-
-    // Dòng kẻ thư viết tay
-    g.strokeStyle = '#E5E7EB';
-    g.lineWidth = 1.3;
-    for (var li = 0; li < 7; li++) {
-      g.beginPath();
-      g.moveTo(rx, 182 + li * 27);
-      g.lineTo(w - 26, 182 + li * 27);
-      g.stroke();
-    }
-
-    g.fillStyle = '#374151';
-    g.font = '13.2px sans-serif';
-    var ny = wrapCanvasText(g, place.note, rx, 177, 212, 27, 4);
-
-    if (pc.customNote) {
-      g.fillStyle = '#7C3AED';
-      g.font = 'italic 12.8px sans-serif';
-      wrapCanvasText(g, '“' + pc.customNote + '”', rx, Math.min(ny + 4, 312), 212, 24, 2);
-    }
-
-    var signName = pc.mascot === 'swan' ? 'Thiên Nga Quý Tộc' : (pc.mascot === 'seal' ? 'Hải Cẩu Pudding' : 'Bé Thỏ Mochi');
-    g.fillStyle = '#EC2B7A';
-    g.font = 'bold 12px sans-serif';
-    g.fillText('Thương gửi từ: ' + signName, rx, h - 28);
-  }
-
-  function triggerMascotTrip(manual) {
-    var st = getHostState();
-    var ownedIds = soul.postcards.map(function (p) { return p.placeId; });
-    var unseen = POSTCARD_PLACES.filter(function (p) { return ownedIds.indexOf(p.id) === -1; });
-    var chosen = unseen.length > 0 ? pickOne(unseen) : pickOne(POSTCARD_PLACES);
-    var pc = {
-      id: 'pc-' + Date.now() + '-' + Math.floor(Math.random() * 999),
-      placeId: chosen.id,
-      mascot: st.activeMascot || 'bunny',
-      date: formatDateKeySafe(new Date()),
-      customNote: ''
-    };
-    soul.postcards.unshift(pc);
-    if (soul.postcards.length > 30) soul.postcards.pop();
-    if (!manual) soul.unreadPostcards += 1;
-    saveSoulData();
-    return pc;
-  }
-
-  /* === #5 BÚT DẠ QUANG QUẸT KÉO TRỰC TIẾP TRÊN LỊCH (PC MOUSE DRAG + MOBILE TOUCH DRAG) === */
+  /* --------------------------------------------------------------------------
+     10. #4 BÚT DẠ QUANG TÔ LỊCH (ĐÃ VÁ DOUBLE-FIRE & KHÔNG CƯỚP PHÍM 1–6)
+     -------------------------------------------------------------------------- */
   var HL_COLORS = [
-    { id: 'pink',     label: 'Hồng Sakura (Phím 1)', hex: '#F9A8D4' },
-    { id: 'mint',     label: 'Xanh Matcha (Phím 2)', hex: '#6EE7B7' },
-    { id: 'yellow',   label: 'Vàng Nắng (Phím 3)',   hex: '#FDE047' },
-    { id: 'lavender', label: 'Tím Khoai Môn (Phím 4)', hex: '#C4B5FD' },
-    { id: 'sky',      label: 'Xanh Mây (Phím 5)',    hex: '#7DD3FC' },
-    { id: 'erase',    label: 'Tẩy nét (Phím 6)',     hex: '#FFFFFF' }
+    { id: 'pink',     label: 'Hồng Sakura (Phím 1)',    hex: '#F9A8D4' },
+    { id: 'mint',     label: 'Xanh Matcha (Phím 2)',    hex: '#6EE7B7' },
+    { id: 'yellow',   label: 'Vàng Nắng (Phím 3)',      hex: '#FDE047' },
+    { id: 'lavender', label: 'Tím Khoai Môn (Phím 4)',  hex: '#C4B5FD' },
+    { id: 'sky',      label: 'Xanh Mây (Phím 5)',       hex: '#7DD3FC' },
+    { id: 'erase',    label: 'Tẩy nét (Phím 6)',        hex: '#FFFFFF' }
   ];
   var activeHlColor = 'pink';
   var isDirectPaintMode = false;
@@ -3128,7 +3512,6 @@
     var cells = document.querySelectorAll('.cal-cell');
     if (!cells.length) return;
     var ym = getHostViewYearMonth();
-
     cells.forEach(function (cell) {
       cell.classList.remove('soul-hl-pink', 'soul-hl-mint', 'soul-hl-yellow', 'soul-hl-lavender', 'soul-hl-sky');
       var dateKey = resolveCalCellDateKey(cell, ym);
@@ -3143,11 +3526,8 @@
     var dk = resolveCalCellDateKey(cell);
     if (!dk || dk === lastPaintedCellKey) return false;
     lastPaintedCellKey = dk;
-    if (activeHlColor === 'erase') {
-      delete soul.highlights[dk];
-    } else {
-      soul.highlights[dk] = activeHlColor;
-    }
+    if (activeHlColor === 'erase') delete soul.highlights[dk];
+    else soul.highlights[dk] = activeHlColor;
     saveSoulData();
     applyCalendarHighlights();
     safePlaySound('tap');
@@ -3159,9 +3539,7 @@
     isDirectPaintMode = Boolean(on);
     isBrushDragging = false;
     lastPaintedCellKey = '';
-    if (document.body) {
-      document.body.classList.toggle('soul-painting-active', isDirectPaintMode);
-    }
+    if (document.body) document.body.classList.toggle('soul-painting-active', isDirectPaintMode);
     renderPaintBar();
   }
 
@@ -3198,7 +3576,6 @@
     });
   }
 
-  // Hỗ trợ Quẹt Kéo Bút Dạ Quang mượt trên cả Chuột Máy Tính lẫn Cảm Ứng Điện Thoại
   document.addEventListener('pointerdown', function (e) {
     if (!isDirectPaintMode) return;
     if (closestSafe(e.target, '#soulPaintBar')) return;
@@ -3223,7 +3600,7 @@
     lastPaintedCellKey = '';
   }, true);
 
-  // Chặn sự kiện click mở ngày lịch khi đang ở chế độ tô bút dạ quang
+  // VÁ DOUBLE-FIRE: chỉ chặn click của host calendar, không tô lại lần 2
   document.addEventListener('click', function (e) {
     if (!isDirectPaintMode) return;
     if (closestSafe(e.target, '#soulPaintBar')) return;
@@ -3231,385 +3608,21 @@
     if (cell) {
       e.preventDefault();
       e.stopPropagation();
-      paintSingleCalendarCell(cell);
     }
   }, true);
 
-  /* === #6 HŨ SAO GIẤY PHỒNG VẼ MẶT KAWAII 2D (KÉO NÉM CHUỘT + NGHIÊNG & LẮC ĐIỆN THOẠI) === */
-  var starSim = {
-    raf: null,
-    stars: [],
-    gx: 0,
-    gy: 430,
-    canvas: null,
-    logicalW: 340,
-    logicalH: 290,
-    selectedStar: null,
-    dragStar: null,
-    dragLastX: 0,
-    dragLastY: 0,
-    gyroEnabled: false,
-    lastShakeTs: 0
-  };
-
-  function initStarJarBodies() {
-    var st = getHostState();
-    var doneTasks = (Array.isArray(st.tasks) ? st.tasks : []).filter(function (t) { return t && t.done; });
-    var tagColorMap = {
-      'Học / Làm': '#7DD3FC',
-      'Cá nhân': '#86EFAC',
-      'Đi chơi': '#F9A8D4',
-      'Gấp lắm': '#FDA4AF'
-    };
-
-    var combined = [];
-    doneTasks.slice(-30).forEach(function (t) {
-      var isBoss = t.diff === 'boss';
-      combined.push({
-        title: t.title || 'Việc đã hoàn thành',
-        date: t.date || formatDateKeySafe(new Date()),
-        color: isBoss ? '#FACC15' : (tagColorMap[t.tag] || '#FDE047'),
-        kind: isBoss ? 'boss' : 'task',
-        r: isBoss ? 17.5 : 13.5
-      });
-    });
-
-    (soul.customStars || []).slice(-18).forEach(function (cs) {
-      combined.push({
-        title: cs.title || 'Điều biết ơn nhỏ bé',
-        date: cs.date || formatDateKeySafe(new Date()),
-        color: cs.color || (cs.kind === 'gratitude' ? '#F9A8D4' : '#C4B5FD'),
-        kind: cs.kind || 'gratitude',
-        r: 15
-      });
-    });
-
-    if (combined.length === 0) {
-      combined = [
-        { title: 'Mở Sổ Có Hồn bắt đầu hành trình mới ✨', color: '#F9A8D4', kind: 'gratitude', r: 15 },
-        { title: 'Giữ tâm hồn dịu dàng & bình yên 🍵', color: '#86EFAC', kind: 'task', r: 13.5 },
-        { title: 'Ngôi sao Boss tiếp lửa tự tin ⭐', color: '#FACC15', kind: 'boss', r: 17.5 },
-        { title: 'Uống đủ nước ấm chăm sóc bản thân 💧', color: '#7DD3FC', kind: 'task', r: 13.5 },
-        { title: 'Mỉm cười với một điều nhỏ bé hôm nay 🌷', color: '#C4B5FD', kind: 'wish', r: 15 }
-      ].map(function (s) {
-        s.date = formatDateKeySafe(new Date());
-        return s;
-      });
-    }
-
-    starSim.stars = combined.map(function (item, i) {
-      return {
-        title: item.title,
-        date: item.date,
-        color: item.color,
-        kind: item.kind,
-        r: item.r,
-        x: 92 + ((i * 39) % 156),
-        y: 78 + ((i * 27) % 145),
-        vx: (Math.random() - 0.5) * 55,
-        vy: (Math.random() - 0.5) * 35,
-        rot: (i * 0.65) % (Math.PI * 2),
-        vrot: (Math.random() - 0.5) * 1.8
-      };
-    });
-  }
-
-  /* Giới hạn thành hũ thủy tinh cong chính xác theo tọa độ Y để sao không xuyên cổ hũ */
-  function getJarHalfWidthAtY(y, w, h) {
-    if (y < 64) return 60;
-    if (y > h - 38) return Math.max(76, (w * 0.5 - 38) * 0.88);
-    var t = clampNum((y - 64) / 38, 0, 1);
-    var neckHalf = 60;
-    var bodyHalf = w * 0.5 - 34;
-    return neckHalf + (bodyHalf - neckHalf) * (1 - Math.pow(1 - t, 2));
-  }
-
-  /* Vẽ ngôi sao giấy gấp phồng 3D có mặt cười Kawaii độc quyền */
-  function drawPuffyOrigamiStar(g, s, selected) {
-    var r = s.r;
-    g.save();
-    g.translate(s.x, s.y);
-    g.rotate(s.rot);
-
-    // Đổ bóng mềm
-    g.fillStyle = 'rgba(34, 26, 38, 0.12)';
-    g.beginPath();
-    g.arc(1.8, 2.4, r * 0.86, 0, Math.PI * 2);
-    g.fill();
-
-    // Thân sao giấy phồng (cánh bầu mềm thay vì nhọn sắc cứng)
-    g.fillStyle = s.color;
-    g.strokeStyle = selected ? '#EC2B7A' : '#221A26';
-    g.lineWidth = selected ? 2.8 : 1.85;
-    g.lineJoin = 'round';
-    g.beginPath();
-    var pts = [];
-    for (var i = 0; i < 10; i++) {
-      var ang = (Math.PI * i) / 5 - Math.PI / 2;
-      var rad = (i % 2 === 0) ? r : r * 0.62;
-      pts.push([Math.cos(ang) * rad, Math.sin(ang) * rad]);
-    }
-    g.moveTo((pts[9][0] + pts[0][0]) * 0.5, (pts[9][1] + pts[0][1]) * 0.5);
-    for (var j = 0; j < 10; j++) {
-      var nxt = pts[(j + 1) % 10];
-      var mx = (pts[j][0] + nxt[0]) * 0.5;
-      var my = (pts[j][1] + nxt[1]) * 0.5;
-      g.quadraticCurveTo(pts[j][0], pts[j][1], mx, my);
-    }
-    g.closePath();
-    g.fill();
-    g.stroke();
-
-    // Nếp gấp giấy phồng & ánh sáng
-    g.fillStyle = 'rgba(255, 255, 255, 0.45)';
-    g.beginPath();
-    g.ellipse(-r * 0.18, -r * 0.22, r * 0.3, r * 0.18, -0.4, 0, Math.PI * 2);
-    g.fill();
-
-    // Khuôn mặt Kawaii tí hon trên ngôi sao giấy!
-    g.fillStyle = '#221A26';
-    g.strokeStyle = '#221A26';
-    g.lineWidth = 1.25;
-    g.lineCap = 'round';
-    if (s.kind === 'gratitude' || s.kind === 'wish') {
-      // Mắt cười cong & tim hồng nhỏ
-      g.beginPath();
-      g.arc(-3.6, -0.5, 1.8, Math.PI * 1.1, Math.PI * 1.9);
-      g.stroke();
-      g.beginPath();
-      g.arc(3.6, -0.5, 1.8, Math.PI * 1.1, Math.PI * 1.9);
-      g.stroke();
-      g.fillStyle = '#E11D48';
-      g.beginPath();
-      g.arc(0, 2.8, 1.9, 0, Math.PI * 2);
-      g.fill();
-    } else {
-      g.beginPath();
-      g.arc(-3.6, -0.5, 1.35, 0, Math.PI * 2);
-      g.arc(3.6, -0.5, 1.35, 0, Math.PI * 2);
-      g.fill();
-      g.beginPath();
-      g.arc(0, 1.2, 2.1, 0.15, Math.PI - 0.15);
-      g.stroke();
-    }
-    g.fillStyle = 'rgba(244, 63, 94, 0.42)';
-    g.beginPath();
-    g.arc(-5.6, 1.8, 1.8, 0, Math.PI * 2);
-    g.arc(5.6, 1.8, 1.8, 0, Math.PI * 2);
-    g.fill();
-
-    g.restore();
-  }
-
-  function stepStarJarLoop() {
-    if (!starSim.canvas || !document.body.contains(starSim.canvas)) {
-      starSim.raf = null;
-      return;
-    }
-    var modal = document.getElementById('inkSoulModal');
-    if (!modal || !modal.classList.contains('open') || activeTab !== 'stars') {
-      starSim.raf = null;
-      return;
-    }
-
-    var w = starSim.logicalW;
-    var h = starSim.logicalH;
-    var g = setupHiDPICanvas(starSim.canvas, w, h, 2);
-    if (!g) return;
-
-    var dt = 0.018;
-    var topWall = 48;
-    var bottomWall = h - 22;
-    var cx = w * 0.5;
-    var stars = starSim.stars;
-
-    // 1. Tích phân vận tốc & va chạm theo đúng đường cong bình thủy tinh
-    for (var i = 0; i < stars.length; i++) {
-      var s = stars[i];
-      if (starSim.dragStar === s) continue;
-      s.vx = (s.vx + starSim.gx * dt) * 0.986;
-      s.vy = (s.vy + starSim.gy * dt) * 0.986;
-      s.x += s.vx * dt;
-      s.y += s.vy * dt;
-      s.rot += s.vrot * dt;
-      s.vrot *= 0.986;
-
-      if (s.y - s.r < topWall) { s.y = topWall + s.r; s.vy = Math.abs(s.vy) * 0.42; }
-      if (s.y + s.r > bottomWall) { s.y = bottomWall - s.r; s.vy = -Math.abs(s.vy) * 0.36; s.vx *= 0.92; }
-
-      var halfW = getJarHalfWidthAtY(s.y, w, h);
-      var leftWall = cx - halfW;
-      var rightWall = cx + halfW;
-      if (s.x - s.r < leftWall) { s.x = leftWall + s.r; s.vx = Math.abs(s.vx) * 0.48; s.vrot += 0.4; }
-      if (s.x + s.r > rightWall) { s.x = rightWall - s.r; s.vx = -Math.abs(s.vx) * 0.48; s.vrot -= 0.4; }
-    }
-
-    // 2. Va chạm đàn hồi giữa các ngôi sao giấy
-    for (var a = 0; a < stars.length; a++) {
-      for (var b = a + 1; b < stars.length; b++) {
-        var sa = stars[a], sb = stars[b];
-        var dx = sb.x - sa.x;
-        var dy = sb.y - sa.y;
-        var dist = Math.hypot(dx, dy) || 0.01;
-        var minDist = sa.r + sb.r - 1.2;
-        if (dist < minDist) {
-          var nx = dx / dist;
-          var ny = dy / dist;
-          var overlap = (minDist - dist) * 0.5;
-          if (starSim.dragStar !== sa) { sa.x -= nx * overlap; sa.y -= ny * overlap; }
-          if (starSim.dragStar !== sb) { sb.x += nx * overlap; sb.y += ny * overlap; }
-          var dvx = sb.vx - sa.vx;
-          var dvy = sb.vy - sa.vy;
-          var vn = dvx * nx + dvy * ny;
-          if (vn < 0) {
-            var imp = -0.68 * vn;
-            if (starSim.dragStar !== sa) { sa.vx -= imp * nx; sa.vy -= imp * ny; }
-            if (starSim.dragStar !== sb) { sb.vx += imp * nx; sb.vy += imp * ny; }
-          }
-        }
-      }
-    }
-
-    // 3. Vẽ nền bàn gỗ & hũ thủy tinh thủ công thắt dây gai
-    drawPaperTexture(g, w, h, '#F0F9FF');
-    g.fillStyle = '#FDE68A';
-    g.fillRect(0, h - 34, w, 34);
-    inkSetPen(g, '#221A26', 2);
-    sketchLine(g, 0, h - 34, w, h - 34, 401, 0.8);
-
-    // Nút bần gỗ vẽ vân tự nhiên
-    sketchRoundRect(g, cx - 56, 10, 112, 24, 6, '#B45309', '#221A26', 2.4, 402);
-    g.strokeStyle = 'rgba(254, 243, 199, 0.45)';
-    g.lineWidth = 1.4;
-    sketchLine(g, cx - 40, 17, cx - 12, 17, 403, 0.5);
-    sketchLine(g, cx + 10, 24, cx + 38, 24, 404, 0.5);
-
-    // Thân hũ thủy tinh trong trẻo
-    var bodyR = w * 0.5 - 30;
-    g.fillStyle = 'rgba(255, 255, 255, 0.78)';
-    g.strokeStyle = '#221A26';
-    g.lineWidth = 2.6;
-    g.beginPath();
-    g.moveTo(cx - 64, 34);
-    g.lineTo(cx + 64, 34);
-    g.quadraticCurveTo(cx + 66, 52, cx + bodyR, 84);
-    g.lineTo(cx + bodyR, bottomWall - 18);
-    g.quadraticCurveTo(cx + bodyR, bottomWall + 6, cx, bottomWall + 6);
-    g.quadraticCurveTo(cx - bodyR, bottomWall + 6, cx - bodyR, bottomWall - 18);
-    g.lineTo(cx - bodyR, 84);
-    g.quadraticCurveTo(cx - 66, 52, cx - 64, 34);
-    g.closePath();
-    g.fill();
-    g.stroke();
-
-    // Dây gai thắt nơ cổ hũ & thẻ giấy Kraft nhỏ
-    g.strokeStyle = '#92400E';
-    g.lineWidth = 3;
-    sketchLine(g, cx - 64, 40, cx + 64, 40, 405, 0.8);
-    sketchRoundRect(g, cx + 32, 43, 38, 20, 4, '#FEF3C7', '#221A26', 1.5, 406);
-    g.fillStyle = '#92400E';
-    g.font = 'bold 8px sans-serif';
-    g.textAlign = 'center';
-    g.fillText('INKDAY', cx + 51, 56);
-
-    // Vẽ toàn bộ sao giấy
-    for (var k = 0; k < stars.length; k++) {
-      drawPuffyOrigamiStar(g, stars[k], starSim.selectedStar === stars[k]);
-    }
-
-    // Vệt ánh sáng lấp lánh trên thành thủy tinh
-    g.strokeStyle = 'rgba(255, 255, 255, 0.82)';
-    g.lineWidth = 5;
-    g.lineCap = 'round';
-    g.beginPath();
-    g.moveTo(cx - bodyR + 12, 92);
-    g.lineTo(cx - bodyR + 12, bottomWall - 34);
-    g.stroke();
-
-    starSim.raf = window.requestAnimationFrame(stepStarJarLoop);
-  }
-
-  function shakeStarJar() {
-    starSim.stars.forEach(function (s) {
-      s.vx += (Math.random() - 0.5) * 480;
-      s.vy -= 210 + Math.random() * 250;
-      s.vrot = (Math.random() - 0.5) * 9.5;
-    });
-    playSoulSfx('clink');
-    safeVibrate(15);
-  }
-
-  function addCustomOrigamiStar(titleText, kind) {
-    var clean = String(titleText || '').trim();
-    if (!clean) return null;
-    var starObj = {
-      id: 'cs-' + Date.now(),
-      title: clean,
-      kind: kind || 'gratitude',
-      color: kind === 'wish' ? '#C4B5FD' : '#F9A8D4',
-      date: formatDateKeySafe(new Date())
-    };
-    if (!Array.isArray(soul.customStars)) soul.customStars = [];
-    soul.customStars.push(starObj);
-    if (soul.customStars.length > 45) soul.customStars = soul.customStars.slice(-45);
-    saveSoulData();
-
-    // Thả trực tiếp ngôi sao mới từ miệng hũ xuống nếu đang mở Hũ Sao
-    var liveStar = {
-      title: starObj.title,
-      date: starObj.date,
-      color: starObj.color,
-      kind: starObj.kind,
-      r: 15,
-      x: starSim.logicalW * 0.5 + (Math.random() - 0.5) * 24,
-      y: 56,
-      vx: (Math.random() - 0.5) * 70,
-      vy: 90,
-      rot: 0,
-      vrot: (Math.random() - 0.5) * 4
-    };
-    starSim.stars.push(liveStar);
-    starSim.selectedStar = liveStar;
-    playSoulSfx('fold');
-    setTimeout(function () { playSoulSfx('clink'); }, 180);
-    return starObj;
-  }
-
-  function handleDeviceOrientation(ev) {
-    if (!starSim.gyroEnabled) return;
-    if (typeof ev.gamma === 'number' && typeof ev.beta === 'number') {
-      var gx = clampNum(ev.gamma, -45, 45) * 12;
-      var gy = clampNum(ev.beta, -25, 75) * 9;
-      starSim.gx = gx;
-      starSim.gy = Math.max(110, gy);
-    }
-  }
-
-  function handleDeviceMotionShake(ev) {
-    var modal = document.getElementById('inkSoulModal');
-    if (!modal || !modal.classList.contains('open') || activeTab !== 'stars') return;
-    var acc = ev.accelerationIncludingGravity || ev.acceleration;
-    if (!acc) return;
-    var mag = Math.abs(acc.x || 0) + Math.abs(acc.y || 0) + Math.abs(acc.z || 0);
-    if (mag > 34 && Date.now() - starSim.lastShakeTs > 750) {
-      starSim.lastShakeTs = Date.now();
-      shakeStarJar();
-    }
-  }
-  window.addEventListener('deviceorientation', handleDeviceOrientation, true);
-  window.addEventListener('devicemotion', handleDeviceMotionShake, true);
-
-  /* === #7 GẤP GIẤY ĐÔNG - TÂY - NAM - BẮC (HOẠT ẢNH 60FPS + 3 CHẾ ĐỘ + ĐỒNG HỒ 5 PHÚT) === */
+  /* --------------------------------------------------------------------------
+     11. #5 GẤP GIẤY ĐÔNG - TÂY - NAM - BẮC (PIXEL SYNC + FOCUS TIMER AN TOÀN)
+     -------------------------------------------------------------------------- */
   var origamiState = {
-    mode: 'task',      // 'task' | 'reward' | 'heal'
-    phase: 'idle',     // 'idle' | 'folding' | 'open'
+    mode: 'task',
+    phase: 'idle',
     foldStep: 0,
     foldTarget: 0,
     animProgress: 0,
-    timerId: null,
     rafId: null,
     focusTimerId: null,
-    focusSecLeft: 0,
+    focusEndTs: 0,
     resultText: '',
     resultSub: ''
   };
@@ -3631,9 +3644,11 @@
     'Không sao cả nếu hôm nay chưa hoàn hảo — sự hiện diện và kiên trì của bạn đã là điều quý giá rồi 💛'
   ];
 
-  function clearOrigamiTimers() {
-    if (origamiState.timerId) { clearInterval(origamiState.timerId); origamiState.timerId = null; }
-    if (origamiState.rafId) { cancelAnimationFrame(origamiState.rafId); origamiState.rafId = null; }
+  function clearOrigamiAnim() {
+    if (origamiState.rafId) {
+      window.cancelAnimationFrame(origamiState.rafId);
+      origamiState.rafId = null;
+    }
   }
 
   function clearFocusStarterTimer() {
@@ -3641,7 +3656,38 @@
       clearInterval(origamiState.focusTimerId);
       origamiState.focusTimerId = null;
     }
-    origamiState.focusSecLeft = 0;
+    origamiState.focusEndTs = 0;
+  }
+
+  function syncFocusTimerDisplay() {
+    var disp = document.getElementById('soul5MinDisplay');
+    var stopBtn = document.getElementById('soulStop5MinBtn');
+    if (origamiState.focusEndTs <= 0) {
+      if (stopBtn) stopBtn.style.display = 'none';
+      return;
+    }
+    var leftSec = Math.max(0, Math.ceil((origamiState.focusEndTs - Date.now()) / 1000));
+    if (leftSec <= 0) {
+      clearFocusStarterTimer();
+      playSoulSfx('unseal');
+      safeVibrate([20, 30, 20]);
+      safeToast('🎉 Tuyệt vời! Bạn đã vượt qua 5 phút khởi động khó nhất rồi đó!');
+      if (disp) disp.textContent = '🎉 Hoàn thành 5 phút khởi động xuất sắc!';
+      if (stopBtn) stopBtn.style.display = 'none';
+      return;
+    }
+    if (disp) {
+      disp.textContent = '⏳ Đang đồng hành 5 phút đầu: ' + pad2(Math.floor(leftSec / 60)) + ':' + pad2(leftSec % 60) + ' — Cố lên chủ sổ ơi!';
+    }
+    if (stopBtn) stopBtn.style.display = 'inline-flex';
+  }
+
+  function startFocusStarter5Min() {
+    clearFocusStarterTimer();
+    origamiState.focusEndTs = Date.now() + 300000;
+    playSoulSfx('chime');
+    syncFocusTimerDisplay();
+    origamiState.focusTimerId = setInterval(syncFocusTimerDisplay, 500);
   }
 
   function drawOrigamiCanvas(canvas) {
@@ -3650,6 +3696,7 @@
     var h = 240;
     var g = setupHiDPICanvas(canvas, w, h, 2);
     if (!g) return;
+    var px = isPixelMode();
 
     drawPaperTexture(g, w, h, '#FFFDF7');
     var cx = w * 0.5;
@@ -3657,79 +3704,100 @@
 
     var pulse = Math.sin(origamiState.animProgress * Math.PI);
     var isH = (origamiState.foldStep % 2 === 1);
-    var spreadX = (origamiState.phase === 'folding' && isH) ? (22 * pulse) : 0;
-    var spreadY = (origamiState.phase === 'folding' && !isH) ? (22 * pulse) : 0;
-    var openScale = origamiState.phase === 'open' ? 1.12 : 1;
+    var spreadX = (origamiState.phase === 'folding' && isH) ? Math.round(20 * pulse) : 0;
+    var spreadY = (origamiState.phase === 'folding' && !isH) ? Math.round(20 * pulse) : 0;
+    var openScale = origamiState.phase === 'open' ? 1.09 : 1;
 
     g.save();
     g.translate(cx, cy);
     g.scale(openScale, openScale);
 
-    // Đổ bóng tờ giấy gấp dưới mặt bàn
-    g.fillStyle = 'rgba(34, 26, 38, 0.1)';
-    g.beginPath();
-    g.ellipse(4, 7, 78, 72, 0, 0, Math.PI * 2);
-    g.fill();
-
-    // Khe tối bên trong khi giấy há miệng mở ra
-    if (origamiState.phase === 'folding' || origamiState.phase === 'open') {
-      g.fillStyle = '#FEF3C7';
-      g.strokeStyle = '#221A26';
-      g.lineWidth = 2;
-      g.beginPath();
-      g.moveTo(0, -48 - spreadY);
-      g.lineTo(48 + spreadX, 0);
-      g.lineTo(0, 48 + spreadY);
-      g.lineTo(-48 - spreadX, 0);
-      g.closePath();
-      g.fill();
-      g.stroke();
-    }
-
     var flaps = [
-      { dx: -46 - spreadX, dy: -46 - spreadY, col: '#FBCFE8', lbl: 'ĐÔNG', icon: 'sun' },
-      { dx:  46 + spreadX, dy: -46 - spreadY, col: '#BAE6FD', lbl: 'TÂY',  icon: 'moon' },
-      { dx: -46 - spreadX, dy:  46 + spreadY, col: '#FEF08A', lbl: 'NAM',  icon: 'star' },
-      { dx:  46 + spreadX, dy:  46 + spreadY, col: '#A7F3D0', lbl: 'BẮC',  icon: 'heart' }
+      { sx: -1, sy: -1, dx: -44 - spreadX, dy: -44 - spreadY, col: '#FBCFE8', lbl: 'ĐÔNG', icon: 'sun' },
+      { sx:  1, sy: -1, dx:  44 + spreadX, dy: -44 - spreadY, col: '#BAE6FD', lbl: 'TÂY',  icon: 'moon' },
+      { sx: -1, sy:  1, dx: -44 - spreadX, dy:  44 + spreadY, col: '#FEF08A', lbl: 'NAM',  icon: 'star' },
+      { sx:  1, sy:  1, dx:  44 + spreadX, dy:  44 + spreadY, col: '#A7F3D0', lbl: 'BẮC',  icon: 'heart' }
     ];
 
-    flaps.forEach(function (f) {
-      g.fillStyle = f.col;
-      g.strokeStyle = '#221A26';
-      g.lineWidth = 2.4;
-      g.lineJoin = 'round';
+    if (px) {
+      // Phiên bản Gấp Giấy 8-bit khối vuông sắc cạnh
+      g.fillStyle = 'rgba(34, 26, 38, 0.16)';
+      g.fillRect(-70, -64, 144, 134);
+
+      if (origamiState.phase === 'folding' || origamiState.phase === 'open') {
+        sketchRoundRect(g, -46 - spreadX, -46 - spreadY, 92 + spreadX * 2, 92 + spreadY * 2, 0, '#FEF3C7', '#221A26', 3, 500);
+      }
+      flaps.forEach(function (f, fi) {
+        var fw = 62;
+        var fh = 58;
+        var fx = f.sx < 0 ? (-fw - 4 - spreadX) : (4 + spreadX);
+        var fy = f.sy < 0 ? (-fh - 4 - spreadY) : (4 + spreadY);
+        sketchRoundRect(g, fx, fy, fw, fh, 0, f.col, '#221A26', 3, 510 + fi);
+        if (f.icon === 'heart') drawHeartDoodle(g, fx + fw * 0.5, fy + 18, 5, '#FB7185');
+        else drawSparkleDoodle(g, fx + fw * 0.5, fy + 18, 6, f.icon === 'sun' ? '#F59E0B' : '#EC2B7A');
+        g.fillStyle = '#221A26';
+        g.font = 'bold 12px monospace';
+        g.textAlign = 'center';
+        g.fillText(f.lbl, fx + fw * 0.5, fy + fh - 12);
+      });
+      var sz = origamiState.phase === 'open' ? 42 : 34;
+      sketchRoundRect(g, -sz * 0.5, -sz * 0.5, sz, sz, 0, '#FFFDF7', '#221A26', 3, 520);
+    } else {
+      g.fillStyle = 'rgba(53, 35, 51, 0.1)';
       g.beginPath();
-      g.moveTo(0, 0);
-      g.lineTo(f.dx * 1.44, f.dy * 0.28);
-      g.quadraticCurveTo(f.dx * 1.38, f.dy * 1.38, f.dx * 0.28, f.dy * 1.44);
-      g.closePath();
+      g.ellipse(4, 7, 78, 70, 0, 0, Math.PI * 2);
       g.fill();
-      g.stroke();
 
-      // Đường gân nếp gấp giấy vẽ tay
-      g.strokeStyle = 'rgba(34, 26, 38, 0.22)';
-      g.lineWidth = 1.3;
-      g.beginPath();
-      g.moveTo(0, 0);
-      g.lineTo(f.dx * 1.18, f.dy * 1.18);
-      g.stroke();
+      if (origamiState.phase === 'folding' || origamiState.phase === 'open') {
+        g.fillStyle = '#FEF3C7';
+        g.strokeStyle = INK_DARK;
+        g.lineWidth = 2;
+        g.beginPath();
+        g.moveTo(0, -48 - spreadY);
+        g.lineTo(48 + spreadX, 0);
+        g.lineTo(0, 48 + spreadY);
+        g.lineTo(-48 - spreadX, 0);
+        g.closePath();
+        g.fill();
+        g.stroke();
+      }
 
-      // Biểu tượng vẽ tay trên từng cánh giấy
-      var ix = f.dx * 0.92;
-      var iy = f.dy * 0.56;
-      if (f.icon === 'heart') drawHeartDoodle(g, ix, iy, 5.5, '#FB7185');
-      else drawSparkleDoodle(g, ix, iy, 6, f.icon === 'sun' ? '#F59E0B' : '#EC2B7A');
+      flaps.forEach(function (f) {
+        g.fillStyle = f.col;
+        g.strokeStyle = INK_DARK;
+        g.lineWidth = 2.3;
+        g.lineJoin = 'round';
+        g.beginPath();
+        g.moveTo(0, 0);
+        g.lineTo(f.dx * 1.44, f.dy * 0.28);
+        g.quadraticCurveTo(f.dx * 1.38, f.dy * 1.38, f.dx * 0.28, f.dy * 1.44);
+        g.closePath();
+        g.fill();
+        g.stroke();
 
-      g.fillStyle = '#221A26';
-      g.font = 'bold 12px sans-serif';
-      g.textAlign = 'center';
-      g.fillText(f.lbl, f.dx * 0.68, f.dy * 0.95 + 4);
-    });
+        g.strokeStyle = 'rgba(53, 35, 51, 0.2)';
+        g.lineWidth = 1.25;
+        g.beginPath();
+        g.moveTo(0, 0);
+        g.lineTo(f.dx * 1.16, f.dy * 1.16);
+        g.stroke();
 
-    // Nhụy tâm giấy
-    sketchOval(g, 0, 0, origamiState.phase === 'open' ? 26 : 17, origamiState.phase === 'open' ? 26 : 17, 0, '#FFFDF7', '#221A26', 2.2, 505);
+        var ix = f.dx * 0.92;
+        var iy = f.dy * 0.56;
+        if (f.icon === 'heart') drawHeartDoodle(g, ix, iy, 5.5, '#FB7185');
+        else drawSparkleDoodle(g, ix, iy, 6, f.icon === 'sun' ? '#F59E0B' : '#EC2B7A');
+
+        g.fillStyle = INK_DARK;
+        g.font = 'bold 12px sans-serif';
+        g.textAlign = 'center';
+        g.fillText(f.lbl, f.dx * 0.68, f.dy * 0.95 + 4);
+      });
+
+      sketchOval(g, 0, 0, origamiState.phase === 'open' ? 25 : 17, origamiState.phase === 'open' ? 25 : 17, 0, '#FFFDF7', INK_DARK, 2.2, 505);
+    }
+
     g.fillStyle = '#EC2B7A';
-    g.font = 'bold 13px sans-serif';
+    g.font = 'bold 12.5px ' + (px ? 'monospace' : 'sans-serif');
     g.textAlign = 'center';
     var centerTxt = origamiState.phase === 'folding'
       ? (origamiState.foldStep + '/' + origamiState.foldTarget)
@@ -3740,7 +3808,7 @@
 
   function runOrigamiPick(steps, canvas) {
     if (origamiState.phase === 'folding') return;
-    clearOrigamiTimers();
+    clearOrigamiAnim();
     origamiState.phase = 'folding';
     origamiState.foldStep = 1;
     origamiState.foldTarget = steps;
@@ -3748,14 +3816,15 @@
     playSoulSfx('fold');
 
     var stepStart = performance.now();
-    var stepDur = 230;
+    var stepDur = 220;
 
     function tickFold(now) {
-      if (!canvas || !document.body.contains(canvas) || activeTab !== 'origami') {
+      if (!canvas || !document.body.contains(canvas) || !isModalOpen || activeTab !== 'origami') {
         origamiState.phase = 'idle';
+        origamiState.rafId = null;
         return;
       }
-      var elapsed = now - stepStart;
+      var elapsed = Math.max(0, now - stepStart);
       origamiState.animProgress = clampNum(elapsed / stepDur, 0, 1);
       drawOrigamiCanvas(canvas);
 
@@ -3766,15 +3835,16 @@
           stepStart = now;
           playSoulSfx('fold');
           safeVibrate(8);
-          origamiState.rafId = requestAnimationFrame(tickFold);
+          origamiState.rafId = window.requestAnimationFrame(tickFold);
         } else {
+          origamiState.rafId = null;
           finishOrigamiReveal(canvas);
         }
       } else {
-        origamiState.rafId = requestAnimationFrame(tickFold);
+        origamiState.rafId = window.requestAnimationFrame(tickFold);
       }
     }
-    origamiState.rafId = requestAnimationFrame(tickFold);
+    origamiState.rafId = window.requestAnimationFrame(tickFold);
   }
 
   function finishOrigamiReveal(canvas) {
@@ -3812,134 +3882,31 @@
         '<div style="font-size:11.5px;color:var(--accent-1,#EC2B7A);font-weight:800;">' + escHtml(origamiState.resultSub) + '</div>' +
         '<div style="font-size:15px;font-weight:900;margin-top:5px;line-height:1.4;">' + escHtml(origamiState.resultText) + '</div>' +
         (showFocusStarter
-          ? '<div style="margin-top:9px;"><button type="button" class="soul-btn mint" id="soulStart5MinBtn">⏱️ Bấm đồng hồ khởi động 5 phút!</button><div id="soul5MinDisplay" style="font-size:13px;font-weight:900;margin-top:5px;color:#059669;"></div></div>'
+          ? '<div style="margin-top:9px;display:flex;gap:6px;justify-content:center;flex-wrap:wrap;">' +
+              '<button type="button" class="soul-btn mint" id="soulStart5MinBtn">⏱️ Bấm đồng hồ khởi động 5 phút!</button>' +
+              '<button type="button" class="soul-btn" id="soulStop5MinBtn" style="display:none;">⏹️ Dừng</button>' +
+            '</div>' +
+            '<div id="soul5MinDisplay" style="font-size:13px;font-weight:900;margin-top:6px;color:#059669;"></div>'
           : '');
       var btn5 = resBox.querySelector('#soulStart5MinBtn');
-      if (btn5) {
-        btn5.addEventListener('click', function () {
+      if (btn5) btn5.addEventListener('click', startFocusStarter5Min);
+      var stopBtn = resBox.querySelector('#soulStop5MinBtn');
+      if (stopBtn) {
+        stopBtn.addEventListener('click', function () {
           clearFocusStarterTimer();
-          origamiState.focusSecLeft = 300;
-          playSoulSfx('chime');
-          var disp = resBox.querySelector('#soul5MinDisplay');
-          var updateDisp = function () {
-            if (!disp || !document.body.contains(disp)) return;
-            var mm = pad2(Math.floor(origamiState.focusSecLeft / 60));
-            var ss = pad2(origamiState.focusSecLeft % 60);
-            disp.textContent = '⏳ Đang đồng hành 5 phút đầu: ' + mm + ':' + ss + ' — Cố lên chủ sổ ơi!';
-          };
-          updateDisp();
-          origamiState.focusTimerId = setInterval(function () {
-            origamiState.focusSecLeft -= 1;
-            if (origamiState.focusSecLeft <= 0) {
-              clearFocusStarterTimer();
-              playSoulSfx('unseal');
-              safeVibrate([20, 30, 20]);
-              safeToast('🎉 Tuyệt vời! Bạn đã vượt qua 5 phút khởi động khó nhất rồi đó!');
-              if (disp && document.body.contains(disp)) {
-                disp.textContent = '🎉 Hoàn thành 5 phút khởi động xuất sắc!';
-              }
-            } else {
-              updateDisp();
-            }
-          }, 1000);
+          var d = document.getElementById('soul5MinDisplay');
+          if (d) d.textContent = '⏸️ Đã dừng đồng hồ khởi động.';
+          stopBtn.style.display = 'none';
+          safePlaySound('tap');
         });
       }
+      if (origamiState.focusEndTs > Date.now()) syncFocusTimerDisplay();
     }
   }
 
-  /* === #8 HỘ CHIẾU THỜI GIAN (12 CON DẤU CAO SU VẼ TAY + XUẤT TRANG HỘ CHIẾU PNG) === */
-  function getPassportVisas() {
-    var st = getHostState();
-    var doneTotal = (Array.isArray(st.tasks) ? st.tasks : []).filter(function (t) { return t && t.done; }).length;
-    var bestStreak = Number(st.maxStreak) || 0;
-    var season = getCurrentSeasonKey();
-    var seasonNames = { spring: 'MÙA XUÂN', summer: 'MÙA HẠ', autumn: 'MÙA THU', winter: 'MÙA ĐÔNG' };
-    var now = new Date();
-    var monthCode = 'T' + (now.getMonth() + 1) + '/' + now.getFullYear();
-    var totalStars = doneTotal + (soul.customStars ? soul.customStars.length : 0);
-    var teaCnt = (soul.teaStats && soul.teaStats.totalCups) || 0;
-    var capsuleCnt = (soul.timeCapsules || []).length;
-
-    return [
-      { id: 'visa-arrival',          title: 'NHẬP CẢNH',  sub: 'INKDAY',            icon: 'plane',    color: '#1D4ED8', rot: -6, unlocked: true, req: 'Công dân chính thức Sổ Có Hồn' },
-      { id: 'visa-month',            title: 'THÔNG QUAN', sub: monthCode,           icon: 'calendar', color: '#DC2626', rot: 5,  unlocked: true, req: 'Hành khách tháng hiện tại', hexFrame: true },
-      { id: 'visa-season-' + season, title: 'LỮ KHÁCH',   sub: seasonNames[season], icon: 'season',   color: '#059669', rot: -5, unlocked: true, req: 'Đồng bộ nhịp chuyển 4 Mùa' },
-      { id: 'visa-travel',           title: 'PHƯỢT THỦ',  sub: 'BƯU THIẾP',         icon: 'compass',  color: '#EA580C', rot: 6,  unlocked: soul.postcards.length >= 1, req: 'Sưu tầm 1 Bưu thiếp đi bụi', hexFrame: true },
-      { id: 'visa-receipt',          title: 'THU NGÂN',   sub: 'NHÂN PHẨM',         icon: 'receipt',  color: '#B45309', rot: -6, unlocked: soul.receipts.length >= 1, req: 'Xé lưu 1 Hóa đơn cuối ngày' },
-      { id: 'visa-capsule',          title: 'NIÊM PHONG', sub: 'THƯ SÁP',           icon: 'letter',   color: '#BE185D', rot: 4,  unlocked: capsuleCnt >= 2 || (soul.littleJoys || []).length >= 1, req: 'Gửi 1 Thư sáp hoặc 1 Điều biết ơn', hexFrame: true },
-      { id: 'visa-tea',              title: 'TRÀ ĐẠO',    sub: 'TĨNH TÂM',          icon: 'tea',      color: '#15803D', rot: -4, unlocked: teaCnt >= 1, req: 'Pha 1 tách trà tại Trạm Trà' },
-      { id: 'visa-stars5',           title: 'NGƯỜI GẤP',  sub: '5 NGÔI SAO',        icon: 'star',     color: '#7C3AED', rot: 7,  unlocked: totalStars >= 5, req: 'Có 5 ngôi sao trong hũ (' + Math.min(totalStars, 5) + '/5)' },
-      { id: 'visa-streak7',          title: 'CHUỖI 7D',   sub: 'HẢI CẨU',           icon: 'seal',     color: '#0284C7', rot: 8,  unlocked: bestStreak >= 7, req: 'Đạt chuỗi 7 ngày liên tiếp', hexFrame: true },
-      { id: 'visa-done10',           title: 'KIẾM SĨ',    sub: '10 VIỆC',           icon: 'sword',    color: '#9333EA', rot: -8, unlocked: doneTotal >= 10, req: 'Hoàn thành 10 việc (' + Math.min(doneTotal, 10) + '/10)' },
-      { id: 'visa-joy3',             title: 'GÓP NHẶT',   sub: '3 NIỀM VUI',        icon: 'heart',    color: '#E11D48', rot: 5,  unlocked: (soul.littleJoys || []).length >= 3, req: 'Ghi 3 điều nhỏ bé (' + Math.min((soul.littleJoys || []).length, 3) + '/3)' },
-      { id: 'visa-streak30',         title: 'QUÝ TỘC',    sub: 'THIÊN NGA',         icon: 'crown',    color: '#BE123C', rot: 6,  unlocked: bestStreak >= 30, req: 'Đạt chuỗi 30 ngày huyền thoại', hexFrame: true }
-    ];
-  }
-
-  function renderPassportToPngCanvas() {
-    var visas = getPassportVisas();
-    var c = document.createElement('canvas');
-    var w = 640;
-    var h = 760;
-    var g = setupHiDPICanvas(c, w, h, 2);
-    drawPaperTexture(g, w, h, '#FAF5E8');
-    sketchRoundRect(g, 16, 16, w - 32, h - 32, 14, null, '#1E1B4B', 3.5, 601);
-
-    // Header bìa hộ chiếu
-    sketchRoundRect(g, 34, 34, w - 68, 86, 12, '#1E1B4B', '#FACC15', 2.5, 602);
-    g.fillStyle = '#FDE68A';
-    g.font = 'bold 12px sans-serif';
-    g.textAlign = 'left';
-    g.fillText('INKDAY REPUBLIC • OFFICIAL TIME PASSPORT', 54, 62);
-    g.font = 'bold 24px Georgia, serif';
-    g.fillText('HỘ CHIẾU THỜI GIAN & KÝ ỨC', 54, 94);
-    drawExclusiveMascot(g, getHostState().activeMascot || 'bunny', w - 84, 78, 0.72, 'happy');
-
-    // Lưới 12 con dấu
-    var cols = 3;
-    var cellW = (w - 88) / cols;
-    var cellH = 142;
-    visas.forEach(function (v, idx) {
-      var colIdx = idx % cols;
-      var rowIdx = Math.floor(idx / cols);
-      var sx = 36 + colIdx * (cellW + 8);
-      var sy = 140 + rowIdx * (cellH + 10);
-      sketchRoundRect(g, sx, sy, cellW, cellH, 10, '#FFFDF7', 'rgba(34,26,38,0.3)', 1.6, 610 + idx);
-
-      var isStamped = soul.stampedVisas.indexOf(v.id) !== -1;
-      if (isStamped) {
-        g.save();
-        g.translate(sx + cellW * 0.5, sy + 58);
-        g.rotate((v.rot || 0) * Math.PI / 180);
-        g.strokeStyle = v.color;
-        g.lineWidth = 2.8;
-        g.beginPath(); g.arc(0, 0, 38, 0, Math.PI * 2); g.stroke();
-        g.lineWidth = 1.2;
-        g.setLineDash([4, 3]);
-        g.beginPath(); g.arc(0, 0, 33, 0, Math.PI * 2); g.stroke();
-        g.setLineDash([]);
-        g.fillStyle = v.color;
-        g.font = 'bold 10px sans-serif';
-        g.textAlign = 'center';
-        g.fillText(v.title, 0, -10);
-        g.font = 'bold 12px sans-serif';
-        g.fillText('★ ' + v.sub + ' ★', 0, 8);
-        g.restore();
-      } else {
-        g.fillStyle = 'rgba(107, 114, 128, 0.45)';
-        g.font = 'bold 12px sans-serif';
-        g.textAlign = 'center';
-        g.fillText('CHƯA ĐÓNG MỘC', sx + cellW * 0.5, sy + 60);
-      }
-      g.fillStyle = '#374151';
-      g.font = '11px sans-serif';
-      g.textAlign = 'center';
-      g.fillText(v.req.slice(0, 26), sx + cellW * 0.5, sy + cellH - 14);
-    });
-    return c;
-  }
-
-  /* === #9 💌 HỘP THƯ THỜI GIAN ĐÓNG DẤU SÁP & LỌ ĐIỀU NHỎ BÉ (NEW MEANINGFUL TAB) === */
+  /* --------------------------------------------------------------------------
+     12. #6 HỘP THƯ THỜI GIAN ĐÓNG DẤU SÁP & LỌ ĐIỀU NHỎ BÉ
+     -------------------------------------------------------------------------- */
   var selectedCapsuleId = null;
 
   function renderLetterToPngCanvas(tc) {
@@ -3947,49 +3914,50 @@
     var w = 560;
     var h = 620;
     var g = setupHiDPICanvas(c, w, h, 2);
-    drawPaperTexture(g, w, h, '#FAF3E3');
-    sketchRoundRect(g, 20, 20, w - 40, h - 40, 14, '#FFFDF7', '#221A26', 3, 701, 'rgba(225,29,72,0.12)');
+    var px = isPixelMode();
 
-    // Hoa văn & Linh vật đầu thư
+    drawPaperTexture(g, w, h, '#FAF3E3');
+    sketchRoundRect(g, 20, 20, w - 40, h - 40, 14, '#FFFDF7', INK_DARK, 3, 701, 'rgba(225,29,72,0.12)');
+
     drawExclusiveMascot(g, getHostState().activeMascot || 'bunny', w - 82, 86, 0.85, 'tea');
     drawSparkleDoodle(g, 54, 58, 8, '#EC2B7A');
 
     g.fillStyle = '#9F1239';
-    g.font = 'bold 12px sans-serif';
+    g.font = 'bold 12px ' + (px ? 'monospace' : 'sans-serif');
     g.textAlign = 'left';
-    g.fillText('HỘP THƯ THỜI GIAN INKDAY • NIÊM PHONG NGÀY ' + formatVnDate(tc.createdAt), 48, 86);
+    g.fillText('HỘP THƯ THỜI GIAN INKDAY • NIÊM PHONG ' + formatVnDate(tc.createdAt), 48, 86);
 
-    g.fillStyle = '#221A26';
-    g.font = 'bold 22px Georgia, serif';
+    g.fillStyle = INK_DARK;
+    g.font = 'bold ' + (px ? '19px monospace' : '22px Georgia, serif');
     wrapCanvasText(g, tc.title || 'Thư gửi chính mình', 48, 122, w - 160, 28, 2);
 
-    // Kẻ dòng giấy viết thư
-    g.strokeStyle = 'rgba(236, 43, 122, 0.16)';
-    g.lineWidth = 1.3;
+    g.strokeStyle = 'rgba(236, 43, 122, 0.18)';
+    g.lineWidth = px ? 2 : 1.3;
     for (var r = 0; r < 11; r++) {
       var ly = 186 + r * 32;
       g.beginPath(); g.moveTo(48, ly); g.lineTo(w - 48, ly); g.stroke();
     }
 
     g.fillStyle = '#1F2937';
-    g.font = '15px sans-serif';
+    g.font = '15px ' + (px ? 'monospace' : 'sans-serif');
     wrapCanvasText(g, tc.body || '', 50, 180, w - 100, 32, 10);
 
-    // Dấu sáp đỏ ở góc dưới
-    sketchOval(g, 88, h - 76, 26, 25, 0, '#E11D48', '#221A26', 2.2, 709);
+    sketchOval(g, 88, h - 76, 26, 25, 0, '#E11D48', INK_DARK, 2.2, 709);
     drawHeartDoodle(g, 88, h - 77, 10, '#FFE4E6');
 
-    g.fillStyle = '#221A26';
-    g.font = 'bold 14px Georgia, serif';
+    g.fillStyle = INK_DARK;
+    g.font = 'bold 14px ' + (px ? 'monospace' : 'Georgia, serif');
     g.textAlign = 'right';
     g.fillText('Người gửi: ' + (tc.from || 'Chính bạn của quá khứ'), w - 50, h - 72);
-    g.font = '12px sans-serif';
+    g.font = '12px ' + (px ? 'monospace' : 'sans-serif');
     g.fillStyle = '#6B7280';
     g.fillText('Mở niêm phong: ' + formatVnDate(tc.unlockDate), w - 50, h - 50);
     return c;
   }
 
-  /* === #10 🍵 TRẠM TRÀ TĨNH TÂM & NHỊP THỞ 4-4-4 CHỮA LÀNH (NEW MEANINGFUL TAB) === */
+  /* --------------------------------------------------------------------------
+     13. #7 TRẠM TRÀ TĨNH TÂM (DELTA-TIME 60/120HZ + PIXEL 8-BIT ĐỒNG BỘ)
+     -------------------------------------------------------------------------- */
   var TEA_MENU = [
     {
       id: 'matcha',
@@ -4043,6 +4011,7 @@
     breathing: false,
     soundChime: true,
     breathStartTs: 0,
+    lastFrameTs: 0,
     lastPhaseIdx: -1,
     steamTick: 0
   };
@@ -4053,12 +4022,7 @@
   }
 
   function stepTeaSanctuaryLoop(now) {
-    if (!teaSim.canvas || !document.body.contains(teaSim.canvas)) {
-      teaSim.raf = null;
-      return;
-    }
-    var modal = document.getElementById('inkSoulModal');
-    if (!modal || !modal.classList.contains('open') || activeTab !== 'tea') {
+    if (!teaSim.canvas || !document.body.contains(teaSim.canvas) || !isModalOpen || activeTab !== 'tea') {
       teaSim.raf = null;
       return;
     }
@@ -4068,53 +4032,57 @@
     var g = setupHiDPICanvas(teaSim.canvas, w, h, 2);
     if (!g) return;
 
-    teaSim.steamTick += 0.035;
+    if (!teaSim.lastFrameTs) teaSim.lastFrameTs = now;
+    var dt = clampNum((now - teaSim.lastFrameTs) / 1000, 0.004, 0.05);
+    teaSim.lastFrameTs = now;
+    teaSim.steamTick += dt * 2.1;
+
+    var px = isPixelMode();
     var tea = getSelectedTeaObj();
     var hr = new Date().getHours();
     var isNight = (hr >= 19 || hr < 6);
     var isSunset = (hr >= 16 && hr < 19);
 
-    // Tường phòng trà ấm áp
     drawPaperTexture(g, w, h, isNight ? '#272036' : '#FDF6E7');
 
-    // Khung cửa sổ gỗ nhìn ra bầu trời theo thời gian thực!
+    // Khung cửa sổ theo giờ thực
     var wx = 26, wy = 22, ww = 126, wh = 122;
-    var winSky = g.createLinearGradient(wx, wy, wx, wy + wh);
-    if (isNight) {
-      winSky.addColorStop(0, '#0F172A');
-      winSky.addColorStop(1, '#312E81');
-    } else if (isSunset) {
-      winSky.addColorStop(0, '#FDBA74');
-      winSky.addColorStop(1, '#FDA4AF');
+    if (px) {
+      sketchRoundRect(g, wx, wy, ww, wh, 0, isNight ? '#1E1B4B' : (isSunset ? '#FDBA74' : '#BAE6FD'), '#221A26', 3, 801);
+      g.fillStyle = isNight ? '#312E81' : (isSunset ? '#FDA4AF' : '#FEF9C3');
+      g.fillRect(wx + 4, wy + wh * 0.52, ww - 8, wh * 0.44);
     } else {
-      winSky.addColorStop(0, '#BAE6FD');
-      winSky.addColorStop(1, '#FEF9C3');
+      var winSky = g.createLinearGradient(wx, wy, wx, wy + wh);
+      if (isNight) { winSky.addColorStop(0, '#0F172A'); winSky.addColorStop(1, '#312E81'); }
+      else if (isSunset) { winSky.addColorStop(0, '#FDBA74'); winSky.addColorStop(1, '#FDA4AF'); }
+      else { winSky.addColorStop(0, '#BAE6FD'); winSky.addColorStop(1, '#FEF9C3'); }
+      sketchRoundRect(g, wx, wy, ww, wh, 10, winSky, INK_DARK, 2.5, 801);
     }
-    sketchRoundRect(g, wx, wy, ww, wh, 10, winSky, '#221A26', 2.6, 801);
     if (isNight) {
       sketchOval(g, wx + 88, wy + 38, 14, 14, 0, '#FEF08A', null, 0, 802);
       drawSparkleDoodle(g, wx + 42, wy + 34, 5.5, '#FEF08A');
       drawSparkleDoodle(g, wx + 58, wy + 76, 4.5, '#BAE6FD');
     } else {
-      sketchOval(g, wx + 88, wy + 40, 18, 18, 0, '#FDE047', '#221A26', 1.8, 803);
+      sketchOval(g, wx + 88, wy + 40, 17, 17, 0, '#FDE047', INK_DARK, 1.8, 803);
     }
     inkSetPen(g, '#78350F', 3);
-    sketchLine(g, wx + ww * 0.5, wy, wx + ww * 0.5, wy + wh, 804, 0.4);
-    sketchLine(g, wx, wy + wh * 0.5, wx + ww, wy + wh * 0.5, 805, 0.4);
+    sketchLine(g, wx + ww * 0.5, wy, wx + ww * 0.5, wy + wh, 804, 0.3);
+    sketchLine(g, wx, wy + wh * 0.5, wx + ww, wy + wh * 0.5, 805, 0.3);
 
-    // Vòng hào quang Nhịp Thở Chữa Lành 4-4-4 (Hít vào 4s - Giữ 4s - Thở ra 4s)
+    // Nhịp thở 4-4-4 (VÁ CHIA DƯ ÂM bằng Math.max(0, ...))
     var breathPhaseTxt = 'Bấm "Bắt đầu nhịp thở 4-4-4" để thư giãn sâu';
-    var haloR = 46;
     if (teaSim.breathing) {
-      var cycle = ((now - teaSim.breathStartTs) / 1000) % 12;
-      var pIdx = Math.floor(cycle / 4); // 0: Hít vào, 1: Giữ nhẹ, 2: Thở ra
+      var elapsedSec = Math.max(0, (now - teaSim.breathStartTs) / 1000);
+      var cycle = elapsedSec % 12;
+      var pIdx = Math.floor(cycle / 4);
       if (pIdx !== teaSim.lastPhaseIdx) {
         teaSim.lastPhaseIdx = pIdx;
         if (teaSim.soundChime) playSoulSfx('chime');
         safeVibrate(10);
       }
       var frac = (cycle % 4) / 4;
-      var secRemain = Math.ceil(4 - (cycle % 4));
+      var secRemain = Math.max(1, Math.ceil(4 - (cycle % 4)));
+      var haloR = 46;
       if (pIdx === 0) {
         haloR = 36 + frac * 30;
         breathPhaseTxt = '🌿 Hít vào thật sâu bằng mũi... (' + secRemain + 's)';
@@ -4128,50 +4096,69 @@
 
       g.save();
       g.fillStyle = isNight ? 'rgba(167, 243, 208, 0.18)' : 'rgba(244, 114, 182, 0.16)';
-      g.strokeStyle = isNight ? 'rgba(167, 243, 208, 0.65)' : 'rgba(236, 43, 122, 0.48)';
-      g.lineWidth = 2.2;
-      g.beginPath();
-      g.arc(258, 108, haloR, 0, Math.PI * 2);
-      g.fill();
-      g.stroke();
+      g.strokeStyle = isNight ? 'rgba(167, 243, 208, 0.72)' : 'rgba(236, 43, 122, 0.52)';
+      g.lineWidth = px ? 3 : 2.2;
+      if (px) {
+        var rPx = snapPx(haloR, 4);
+        g.fillRect(258 - rPx, 108 - rPx, rPx * 2, rPx * 2);
+        g.strokeRect(258 - rPx, 108 - rPx, rPx * 2, rPx * 2);
+      } else {
+        g.beginPath();
+        g.arc(258, 108, haloR, 0, Math.PI * 2);
+        g.fill();
+        g.stroke();
+      }
       g.restore();
     }
 
-    // Mặt bàn gỗ ấm cúng
-    sketchRoundRect(g, -6, 166, w + 12, 76, 4, '#D97706', '#221A26', 2.4, 808);
+    // Mặt bàn gỗ
+    sketchRoundRect(g, -6, 166, w + 12, 76, 4, '#D97706', INK_DARK, 2.4, 808);
 
-    // Linh vật ngồi nhắm mắt thưởng trà bình yên
     var mascot = getHostState().activeMascot || 'bunny';
-    drawExclusiveMascot(g, mascot, 205, 134, 0.96, 'tea');
+    drawExclusiveMascot(g, mascot, 205, 134, 0.95, 'tea');
 
-    // Tách trà gốm thủ công trên đĩa nhỏ
-    sketchOval(g, 304, 186, 36, 9, 0, '#FFFDF7', '#221A26', 2, 810);
-    sketchRoundRect(g, 280, 152, 48, 33, 11, tea.cupCol, '#221A26', 2.3, 811);
-    sketchOval(g, 304, 154, 21, 6.5, 0, tea.liquid, '#221A26', 1.8, 812);
-    // Quai tách trà
-    g.strokeStyle = '#221A26';
-    g.lineWidth = 2.4;
-    g.beginPath();
-    g.arc(329, 168, 8, -Math.PI * 0.45, Math.PI * 0.45);
-    g.stroke();
-
-    // Làn khói trà uốn lượn mềm mại theo thời gian thực
-    g.strokeStyle = isNight ? 'rgba(255, 253, 247, 0.72)' : 'rgba(120, 113, 108, 0.48)';
-    g.lineWidth = 2.1;
-    g.lineCap = 'round';
-    for (var st = 0; st < 2; st++) {
-      var sx = 297 + st * 14;
-      var wave = Math.sin(teaSim.steamTick + st * 1.9) * 7;
+    // Tách trà đồng bộ Sketchbook / Pixel 8-bit
+    if (px) {
+      sketchRoundRect(g, 272, 182, 64, 10, 0, '#FFFDF7', '#221A26', 2, 810);
+      sketchRoundRect(g, 280, 150, 48, 34, 0, tea.cupCol, '#221A26', 3, 811);
+      g.fillStyle = tea.liquid;
+      g.fillRect(284, 154, 40, 8);
+      sketchRoundRect(g, 326, 158, 12, 18, 0, null, '#221A26', 3, 812);
+      // Khói trà pixel 8-bit
+      g.fillStyle = isNight ? 'rgba(255, 253, 247, 0.78)' : 'rgba(120, 113, 108, 0.55)';
+      for (var ps = 0; ps < 2; ps++) {
+        for (var seg = 0; seg < 6; seg++) {
+          var ox = 296 + ps * 14 + Math.round(Math.sin(teaSim.steamTick + seg * 0.9 + ps * 2) * 3) * 2;
+          var oy = 140 - seg * 8;
+          g.fillRect(ox, oy, 4, 6);
+        }
+      }
+    } else {
+      sketchOval(g, 304, 186, 36, 9, 0, '#FFFDF7', INK_DARK, 2, 810);
+      sketchRoundRect(g, 280, 152, 48, 33, 11, tea.cupCol, INK_DARK, 2.3, 811);
+      sketchOval(g, 304, 154, 21, 6.5, 0, tea.liquid, INK_DARK, 1.8, 812);
+      g.strokeStyle = INK_DARK;
+      g.lineWidth = 2.4;
       g.beginPath();
-      g.moveTo(sx, 144);
-      g.bezierCurveTo(sx + wave, 128, sx - wave, 112, sx + wave * 0.5, 96);
+      g.arc(329, 168, 8, -Math.PI * 0.45, Math.PI * 0.45);
       g.stroke();
+
+      g.strokeStyle = isNight ? 'rgba(255, 253, 247, 0.72)' : 'rgba(120, 113, 108, 0.48)';
+      g.lineWidth = 2.1;
+      g.lineCap = 'round';
+      for (var st = 0; st < 2; st++) {
+        var sx = 297 + st * 14;
+        var wave = Math.sin(teaSim.steamTick + st * 1.9) * 7;
+        g.beginPath();
+        g.moveTo(sx, 144);
+        g.bezierCurveTo(sx + wave, 128, sx - wave, 112, sx + wave * 0.5, 96);
+        g.stroke();
+      }
     }
 
-    // Dòng hướng dẫn nhịp thở ngay trên khung tranh
-    sketchRoundRect(g, 16, h - 35, w - 32, 26, 8, 'rgba(255, 253, 247, 0.92)', '#221A26', 1.7, 815);
-    g.fillStyle = '#221A26';
-    g.font = 'bold 11.8px sans-serif';
+    sketchRoundRect(g, 16, h - 35, w - 32, 26, 8, 'rgba(255, 253, 247, 0.93)', INK_DARK, 1.8, 815);
+    g.fillStyle = INK_DARK;
+    g.font = 'bold 11.5px ' + (px ? 'monospace' : 'sans-serif');
     g.textAlign = 'center';
     g.fillText(breathPhaseTxt, w * 0.5, h - 18);
 
@@ -4179,49 +4166,42 @@
   }
 
   /* --------------------------------------------------------------------------
-     8. GIAO DIỆN MODAL "SỔ CÓ HỒN" v2.0 (10 TAB • TỐI ƯU CẢ PC LẪN MOBILE)
+     14. GIAO DIỆN MODAL "SỔ CÓ HỒN" v2.1 (7 TAB SẠCH GỌN • ĐỒNG BỘ PIXEL LIVE)
      -------------------------------------------------------------------------- */
-  var activeTab = 'chat';
-  var selectedPostcardId = null;
   var currentReceipt = null;
   var receiptTorn = false;
-  var lastJustStampedId = '';
   var waxChoiceColor = 'rose';
   var waxChoiceCrest = 'heart';
+  var noteColorChoice = 'yellow';
+  var noteSecretChoice = false;
 
   function stopActiveTabLoops() {
-    if (starSim.raf) {
-      window.cancelAnimationFrame(starSim.raf);
-      starSim.raf = null;
-    }
     if (teaSim.raf) {
       window.cancelAnimationFrame(teaSim.raf);
       teaSim.raf = null;
     }
     teaSim.breathing = false;
-    starSim.dragStar = null;
-    clearOrigamiTimers();
+    teaSim.lastFrameTs = 0;
+    clearOrigamiAnim();
     clearChatTimers();
   }
 
   function getTabDefinitions() {
     var readyCaps = countReadyTimeCapsules();
     return [
-      { id: 'chat',     ic: '💬', label: 'Hội Nói Xấu',      dot: soul.chatUnread > 0 },
-      { id: 'capsule',  ic: '💌', label: 'Hộp Thư & Biết Ơn', dot: readyCaps > 0 },
-      { id: 'tea',      ic: '🍵', label: 'Trạm Trà Tĩnh Tâm', dot: false },
-      { id: 'tabloid',  ic: '📰', label: 'Nhật Báo Tuần',     dot: false },
-      { id: 'receipt',  ic: '🧾', label: 'Hóa Đơn Ngày',      dot: false },
-      { id: 'postcard', ic: '📮', label: 'Bưu Thiếp Đi Bụi',  dot: soul.unreadPostcards > 0 },
-      { id: 'notes',    ic: '🖍️', label: 'Dạ Quang & Note',   dot: false },
-      { id: 'stars',    ic: '⭐', label: 'Hũ Sao Giấy',       dot: false },
-      { id: 'origami',  ic: '🔺', label: 'Gấp Giấy Bốc Quẻ',  dot: false },
-      { id: 'passport', ic: '🛂', label: 'Hộ Chiếu Ký Ức',    dot: false }
+      { id: 'chat',    ic: '💬', label: 'Hội Nói Xấu',       dot: soul.chatUnread > 0 },
+      { id: 'capsule', ic: '💌', label: 'Hộp Thư & Biết Ơn', dot: readyCaps > 0 },
+      { id: 'tea',     ic: '🍵', label: 'Trạm Trà Tĩnh Tâm', dot: false },
+      { id: 'tabloid', ic: '📰', label: 'Nhật Báo Tuần',     dot: false },
+      { id: 'receipt', ic: '🧾', label: 'Hóa Đơn Ngày',      dot: false },
+      { id: 'notes',   ic: '🖍️', label: 'Dạ Quang & Note',   dot: false },
+      { id: 'origami', ic: '🔺', label: 'Gấp Giấy Bốc Quẻ',  dot: false }
     ];
   }
 
   function renderSoulModal() {
     stopActiveTabLoops();
+    if (VALID_TABS.indexOf(activeTab) === -1) activeTab = 'chat';
 
     var modal = document.getElementById('inkSoulModal');
     if (!modal) {
@@ -4235,14 +4215,15 @@
 
     var tabs = getTabDefinitions();
     var canNativeShare = Boolean(navigator && typeof navigator.share === 'function' && isTouchPrimary());
+    var modePill = isPixelMode() ? 'v2.1 • Pixel 8-bit' : 'v2.1 • Vẽ Tay';
 
     modal.innerHTML =
-      '<div class="soul-sheet" role="dialog" aria-modal="true" aria-label="Sổ Có Hồn InkDay v2.0">' +
+      '<div class="soul-sheet" role="dialog" aria-modal="true" aria-label="Sổ Có Hồn InkDay v2.1">' +
         '<div class="soul-grab-pill" id="soulGrabPill"></div>' +
         '<div class="soul-head" id="soulModalHead">' +
           '<div class="soul-title-wrap">' +
             '<h3 class="soul-title"><span class="soul-btn-doodle">' + getMascotSvgSticker('book') + '</span>Sổ Có Hồn InkDay</h3>' +
-            '<span class="soul-sub-pill">v2.0 • Vẽ Tay</span>' +
+            '<span class="soul-sub-pill">' + modePill + '</span>' +
           '</div>' +
           '<span class="soul-kbd-hint">Phím tắt: Alt+S • Esc</span>' +
           '<button type="button" class="soul-close" id="soulCloseBtn" aria-label="Đóng">✕</button>' +
@@ -4262,7 +4243,6 @@
 
     modal.querySelector('#soulCloseBtn').addEventListener('click', closeSoulModal);
 
-    // Vuốt nhẹ thanh tiêu đề xuống để đóng nhanh Bottom-Sheet trên Điện thoại
     var headEl = modal.querySelector('#soulModalHead');
     var touchStartY = 0;
     headEl.addEventListener('touchstart', function (ev) {
@@ -4286,13 +4266,10 @@
       });
     });
 
-    // Tự cuộn mượt tab đang chọn ra giữa thanh ngang trên màn hình điện thoại
     setTimeout(function () {
       var activeBtn = modal.querySelector('.soul-tab.active');
       if (activeBtn && typeof activeBtn.scrollIntoView === 'function' && isMobileViewport()) {
-        try {
-          activeBtn.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
-        } catch (_) {}
+        try { activeBtn.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' }); } catch (_) {}
       }
     }, 20);
 
@@ -4302,27 +4279,19 @@
     else if (activeTab === 'tea') renderTeaTab(body);
     else if (activeTab === 'tabloid') renderTabloidTab(body);
     else if (activeTab === 'receipt') renderReceiptTab(body);
-    else if (activeTab === 'postcard') renderPostcardTab(body);
     else if (activeTab === 'notes') renderNotesTab(body);
-    else if (activeTab === 'stars') renderStarsTab(body);
     else if (activeTab === 'origami') renderOrigamiTab(body);
-    else if (activeTab === 'passport') renderPassportTab(body);
 
     updateDockBadge();
   }
 
-  /* --- TAB 1: HỘI NÓI XẤU LINH VẬT (AVATAR VẼ TAY + CHAT TỰ DO + THU HỒI) --- */
-  function renderChatTab(body) {
-    clearChatTimers();
-    ensureDailyChat();
-    var hadUnread = soul.chatUnread > 0;
-    if (hadUnread) {
-      soul.chatUnread = 0;
-      saveSoulData();
-      updateDockBadge();
-    }
+  /* --- TAB 1: HỘI NÓI XẤU (KHÔNG RỚT FOCUS BÀN PHÍM + AUTO-SCROLL CHUẨN) --- */
+  function renderChatMessages(body, scrollToBottom) {
+    var listEl = body ? body.querySelector('#soulChatList') : document.getElementById('soulChatList');
+    var boxEl = body ? body.querySelector('#soulChatBox') : document.getElementById('soulChatBox');
+    if (!listEl) return;
 
-    var msgsHtml = soul.chatLog.map(function (m) {
+    listEl.innerHTML = soul.chatLog.map(function (m) {
       var isMe = m.who === 'me';
       var bubbleText = m.recalled && !m.peeked
         ? '<i>[Tin nhắn vừa bị thu hồi vội]</i> <button type="button" class="soul-btn" data-peek="' + escHtml(m.id) + '" style="padding:2px 8px;min-height:24px;font-size:10.5px;margin-left:4px;">👁️ Đọc lén</button>'
@@ -4331,59 +4300,17 @@
         '<div class="soul-msg ' + (isMe ? 'me' : '') + '">' +
           '<span class="soul-ava" title="' + escHtml(m.name || '') + '">' + getMascotSvgSticker(isMe ? 'me' : m.who) + '</span>' +
           '<div class="soul-bubble ' + (m.recalled && !m.peeked ? 'recalled' : '') + '">' +
-            (!isMe ? '<div class="soul-sender">' + escHtml(m.name) + '</div>' : '') +
+            '<div class="soul-sender-row">' +
+              '<span class="soul-sender">' + escHtml(isMe ? 'Chị đẹp' : (m.name || MASCOT_NAMES[m.who] || 'Linh vật')) + '</span>' +
+              '<span class="soul-msg-time">' + formatTimeHm(m.ts) + '</span>' +
+            '</div>' +
             '<div>' + bubbleText + '</div>' +
           '</div>' +
         '</div>'
       );
     }).join('');
 
-    body.innerHTML =
-      '<div class="soul-hint">Nhóm chat mật <b>"Hội Gánh Deadline"</b> của Thỏ Mochi, Hải Cẩu Pudding &amp; Thiên Nga Quý Tộc. Bạn có thể bấm câu trả lời nhanh hoặc tự gõ tâm sự trực tiếp!</div>' +
-      '<div class="soul-chat-box" id="soulChatBox">' + msgsHtml + '<div class="soul-typing" id="soulTyping"></div></div>' +
-      '<form class="soul-chat-compose" id="soulChatForm">' +
-        '<input type="text" class="soul-input" id="soulChatInput" maxlength="160" autocomplete="off" placeholder="Nhắn gì đó với 3 bé linh vật (Enter để gửi)..." />' +
-        '<button type="submit" class="soul-btn primary" style="flex-shrink:0;">Gửi 💬</button>' +
-      '</form>' +
-      '<div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px;">' +
-        CHAT_REPLIES.map(function (r, idx) {
-          return '<button type="button" class="soul-btn accent" data-creply="' + idx + '">' + escHtml(r.label) + '</button>';
-        }).join('') +
-      '</div>' +
-      '<div style="display:flex;gap:6px;flex-wrap:wrap;">' +
-        '<button type="button" class="soul-btn" id="soulNewGossip">🔄 Nghe lén chủ đề mới hôm nay</button>' +
-      '</div>';
-
-    var box = body.querySelector('#soulChatBox');
-    if (box) box.scrollTop = box.scrollHeight;
-
-    // Hiệu ứng BỊ BẮT QUẢ TANG (quản lý timer sạch sẽ, không trùng lặp)
-    if (hadUnread) {
-      var juicyMsg = soul.chatLog.find(function (m) { return m.juicy && !m.recalled; });
-      var typingEl = body.querySelector('#soulTyping');
-      if (juicyMsg && typingEl) {
-        typingEl.textContent = '✎ Bé Thỏ Mochi đang cuống cuồng gõ...';
-        chatPanicTimer = setTimeout(function () {
-          chatPanicTimer = null;
-          var modal = document.getElementById('inkSoulModal');
-          if (!modal || !modal.classList.contains('open') || activeTab !== 'chat') return;
-          soul.chatLog.push({
-            id: 'cm-panic-' + Date.now(),
-            who: 'bunny',
-            name: 'Bé Thỏ Mochi',
-            text: 'Á Á TOANG RỒI CHỦ SỔ MỞ CỬA VÔ KÌA!! THU HỒI TIN NHẮN LẸ MẤY BÀ ƠI!!',
-            recalled: false
-          });
-          juicyMsg.recalled = true;
-          if (soul.chatLog.length > 42) soul.chatLog = soul.chatLog.slice(-42);
-          saveSoulData();
-          playSoulSfx('chat');
-          renderChatTab(body);
-        }, 1150);
-      }
-    }
-
-    body.querySelectorAll('[data-peek]').forEach(function (btn) {
+    listEl.querySelectorAll('[data-peek]').forEach(function (btn) {
       btn.addEventListener('click', function () {
         var id = btn.getAttribute('data-peek');
         var item = soul.chatLog.find(function (m) { return m.id === id; });
@@ -4391,52 +4318,118 @@
           item.peeked = true;
           saveSoulData();
           playSoulSfx('chat');
-          renderChatTab(body);
+          renderChatMessages(body, false);
         }
       });
     });
 
-    function pushUserAndMascotReplies(userMsg, replies) {
+    updateChatCountdownUi();
+    if (scrollToBottom !== false && boxEl) {
+      boxEl.scrollTop = boxEl.scrollHeight;
+    }
+  }
+
+  function renderChatTab(body) {
+    clearChatTimers();
+    checkAndRunAutoChat(false);
+    var hadUnread = soul.chatUnread > 0;
+    if (hadUnread) {
+      soul.chatUnread = 0;
+      saveSoulData();
+      updateDockBadge();
+    }
+
+    body.innerHTML =
+      '<div class="soul-chat-status">' +
+        '<span>🔥 Hội Gánh Deadline • Lưu ' + soul.chatLog.length + '/' + MAX_CHAT_LOG + ' tin</span>' +
+        '<span id="soulChatCountdown">' + escHtml(getNextAutoChatLabel()) + '</span>' +
+      '</div>' +
+      '<div class="soul-chat-box" id="soulChatBox">' +
+        '<div id="soulChatList" style="display:flex;flex-direction:column;gap:9px;"></div>' +
+        '<div class="soul-typing" id="soulTyping"></div>' +
+      '</div>' +
+      '<form class="soul-chat-compose" id="soulChatForm">' +
+        '<input type="text" class="soul-input" id="soulChatInput" maxlength="180" autocomplete="off" placeholder="Nhắn gì đó cà khịa lại 3 bé linh vật (Enter để gửi)..." />' +
+        '<button type="submit" class="soul-btn primary" style="flex-shrink:0;">Gửi 💬</button>' +
+      '</form>' +
+      '<div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px;">' +
+        CHAT_QUICK_REPLIES.map(function (r, idx) {
+          return '<button type="button" class="soul-btn accent" data-creply="' + idx + '">' + escHtml(r.label) + '</button>';
+        }).join('') +
+      '</div>' +
+      '<div style="display:flex;gap:6px;flex-wrap:wrap;">' +
+        '<button type="button" class="soul-btn" id="soulTriggerGossipNow">⚡ Nghe tụi nó tám ngay</button>' +
+        '<button type="button" class="soul-btn" id="soulTrimChatBtn">🧹 Giữ lại 15 tin mới nhất</button>' +
+      '</div>';
+
+    renderChatMessages(body, true);
+
+    function setTypingText(txt) {
+      var typingEl = body.querySelector('#soulTyping');
+      var boxEl = body.querySelector('#soulChatBox');
+      if (typingEl) typingEl.textContent = txt || '';
+      if (txt && boxEl) boxEl.scrollTop = boxEl.scrollHeight;
+    }
+
+    // Hiệu ứng bị bắt quả tang khi có tin mới chưa đọc
+    if (hadUnread) {
+      var juicyMsg = null;
+      for (var ji = soul.chatLog.length - 1; ji >= Math.max(0, soul.chatLog.length - 6); ji--) {
+        if (soul.chatLog[ji].juicy && !soul.chatLog[ji].recalled) {
+          juicyMsg = soul.chatLog[ji];
+          break;
+        }
+      }
+      if (juicyMsg) {
+        setTypingText('✎ Bé Thỏ Mochi đang cuống cuồng gõ...');
+        chatPanicTimer = setTimeout(function () {
+          chatPanicTimer = null;
+          if (!isModalOpen || activeTab !== 'chat') return;
+          pushChatEntries([{
+            who: 'bunny',
+            text: 'Á Á TOANG RỒI CHỦ SỔ ĐANG NHÌN MÀN HÌNH KÌA!! THU HỒI TIN LẸ MẤY BÀ ƠI!!'
+          }], Date.now());
+          juicyMsg.recalled = true;
+          saveSoulData();
+          setTypingText('');
+          playSoulSfx('chat');
+          renderChatMessages(body, true);
+        }, 1050);
+      }
+    }
+
+    function sendUserMessage(userMsg, replies) {
       clearChatTimers();
-      soul.chatLog.push({ id: 'cm-me-' + Date.now(), who: 'me', name: 'Chủ sổ', text: userMsg });
-      if (soul.chatLog.length > 42) soul.chatLog = soul.chatLog.slice(-42);
+      pushChatEntries([{ who: 'me', name: 'Chị đẹp', text: userMsg }], Date.now());
       saveSoulData();
       playSoulSfx('tap');
-      renderChatTab(body);
+      renderChatMessages(body, true);
 
-      var typingNode = body.querySelector('#soulTyping');
-      if (typingNode && replies.length) {
-        typingNode.textContent = '✎ ' + replies[0].name + ' đang trả lời...';
-        if (box) box.scrollTop = box.scrollHeight;
+      if (replies && replies.length) {
+        var firstName = replies[0].name || MASCOT_NAMES[replies[0].who] || 'Bé Thỏ Mochi';
+        setTypingText('✎ ' + firstName + ' đang gõ trả lời...');
+        chatReplyTimer = setTimeout(function () {
+          chatReplyTimer = null;
+          pushChatEntries(replies, Date.now());
+          saveSoulData();
+          if (isModalOpen && activeTab === 'chat') {
+            setTypingText('');
+            playSoulSfx('chat');
+            renderChatMessages(body, true);
+          } else {
+            soul.chatUnread = (soul.chatUnread || 0) + 1;
+            saveSoulData();
+            updateDockBadge();
+          }
+        }, 620);
       }
-
-      chatReplyTimer = setTimeout(function () {
-        chatReplyTimer = null;
-        var modal = document.getElementById('inkSoulModal');
-        if (!modal || !modal.classList.contains('open') || activeTab !== 'chat') return;
-        replies.forEach(function (rep, idx) {
-          soul.chatLog.push({
-            id: 'cm-re-' + Date.now() + '-' + idx,
-            who: rep.who,
-            name: rep.name,
-            text: rep.text
-          });
-        });
-        if (soul.chatLog.length > 42) soul.chatLog = soul.chatLog.slice(-42);
-        saveSoulData();
-        playSoulSfx('chat');
-        renderChatTab(body);
-      }, 650);
     }
 
     body.querySelectorAll('[data-creply]').forEach(function (btn) {
       btn.addEventListener('click', function () {
-        var r = CHAT_REPLIES[parseInt(btn.getAttribute('data-creply'), 10)];
+        var r = CHAT_QUICK_REPLIES[parseInt(btn.getAttribute('data-creply'), 10)];
         if (!r) return;
-        var nameMap = { bunny: 'Bé Thỏ Mochi', seal: 'Hải Cẩu Pudding', swan: 'Thiên Nga Quý Tộc' };
-        pushUserAndMascotReplies(r.label, [
-          { who: r.replyBy, name: nameMap[r.replyBy] || 'Bé Thỏ Mochi', text: r.text }
-        ]);
+        sendUserMessage(r.label, r.replies);
       });
     });
 
@@ -4447,32 +4440,31 @@
       var txt = (inp.value || '').trim();
       if (!txt) return;
       inp.value = '';
-      var smartReplies = generateSmartMascotReply(txt);
-      pushUserAndMascotReplies(txt, smartReplies);
+      sendUserMessage(txt, generateSmartMascotReply(txt));
+      inp.focus();
     });
 
-    body.querySelector('#soulNewGossip').addEventListener('click', function () {
-      clearChatTimers();
-      var fresh = buildTodayGossipThread();
-      soul.chatLog = fresh.map(function (m, idx) {
-        return {
-          id: 'cm-' + Date.now() + '-' + idx,
-          who: m.who,
-          name: m.name,
-          text: m.text,
-          juicy: Boolean(m.juicy),
-          recalled: false,
-          peeked: false
-        };
-      });
-      soul.chatUnread = 1;
+    body.querySelector('#soulTriggerGossipNow').addEventListener('click', function () {
+      checkAndRunAutoChat(true);
+      var statusSpan = body.querySelector('.soul-chat-status span');
+      if (statusSpan) statusSpan.textContent = '🔥 Hội Gánh Deadline • Lưu ' + soul.chatLog.length + '/' + MAX_CHAT_LOG + ' tin';
+    });
+
+    body.querySelector('#soulTrimChatBtn').addEventListener('click', function () {
+      if (soul.chatLog.length <= 15) {
+        safeToast('Lịch sử chat đang gọn gàng rồi nha!');
+        return;
+      }
+      soul.chatLog = soul.chatLog.slice(-15);
       saveSoulData();
-      playSoulSfx('chat');
-      renderChatTab(body);
+      renderChatMessages(body, true);
+      var statusSpan = body.querySelector('.soul-chat-status span');
+      if (statusSpan) statusSpan.textContent = '🔥 Hội Gánh Deadline • Lưu ' + soul.chatLog.length + '/' + MAX_CHAT_LOG + ' tin';
+      safeToast('🧹 Đã dọn gọn, giữ lại 15 tin nhắn gần nhất!');
     });
   }
 
-  /* --- TAB 9 (VỊ TRÍ 2): HỘP THƯ THỜI GIAN ĐÓNG DẤU SÁP & LỌ ĐIỀU NHỎ BÉ --- */
+  /* --- TAB 2: HỘP THƯ THỜI GIAN & LỌ ĐIỀU NHỎ BÉ (ĐÃ VÁ MẤT CHỮ KHI ĐỔI MÀU SÁP) --- */
   function renderCapsuleTab(body) {
     var today = formatDateKeySafe(new Date());
     var capsules = Array.isArray(soul.timeCapsules) ? soul.timeCapsules : [];
@@ -4525,34 +4517,22 @@
       );
     }).join('');
 
-    var joys = (soul.littleJoys || []).slice(0, 8);
-    var joysHtml = joys.length > 0
-      ? joys.map(function (j) {
-          return '<div class="soul-joy-chip">' +
-            '<div><span style="color:#EC2B7A;font-weight:900;">✿ ' + formatVnDate(j.date) + ':</span> ' + escHtml(j.text) + '</div>' +
-            '<button type="button" data-joydel="' + escHtml(j.id) + '" style="border:none;background:transparent;cursor:pointer;font-weight:800;opacity:0.5;">✕</button>' +
-          '</div>';
-        }).join('')
-      : '<div class="soul-hint" style="margin:4px 0 0;">Chưa có mảnh ký ức nào — hãy ghi lại 1 điều nhỏ bé dễ thương đầu tiên hôm nay nhé!</div>';
-
     body.innerHTML =
       letterViewHtml +
-      /* Lọ Điều Nhỏ Bé Biết Ơn Hôm Nay */
       '<div class="soul-card">' +
-        '<div class="soul-sec-head"><span>🌷 Lọ Điều Nhỏ Bé Dễ Thương Hôm Nay</span><span style="font-size:11.5px;color:var(--accent-1);">+1 Sao Hồng vào Hũ Sao</span></div>' +
-        '<div class="soul-hint">Mỗi điều biết ơn nhỏ bạn ghi lại (một đám mây đẹp, một bữa cơm ngon, một việc tự cố gắng...) sẽ tự động kết thành <b>1 Ngôi Sao Hồng</b> thả vào Hũ Sao Giấy!</div>' +
+        '<div class="soul-sec-head"><span>🌷 Lọ Điều Nhỏ Bé Dễ Thương Hôm Nay</span><span style="font-size:11.5px;color:var(--accent-1);" id="soulJoyCountLbl">' + (soul.littleJoys || []).length + ' mảnh ký ức</span></div>' +
+        '<div class="soul-hint">Ghi lại một điều nhỏ xíu làm bạn thấy ấm lòng hôm nay (đám mây đẹp, ly matcha ngon, một lần tự kiên nhẫn...) để lưu giữ và cộng điểm ấm cho Hóa Đơn cuối ngày!</div>' +
         '<form id="soulJoyForm" style="display:flex;gap:7px;margin-bottom:9px;">' +
           '<input type="text" class="soul-input" id="soulJoyInput" maxlength="140" placeholder="Hôm nay có điều gì nhỏ xíu làm bạn thấy ấm lòng?..." />' +
           '<button type="submit" class="soul-btn primary" style="flex-shrink:0;">+ Góp nhặt</button>' +
         '</form>' +
-        joysHtml +
+        '<div id="soulJoysList"></div>' +
       '</div>' +
 
-      /* Phong bì Thư Thời Gian Đóng Dấu Sáp */
       '<div class="soul-card">' +
         '<div class="soul-sec-head"><span>🕯️ Hộp Thư Thời Gian Đóng Dấu Sáp (' + capsules.length + ')</span></div>' +
         '<div class="soul-envelope-grid" style="margin-bottom:12px;">' + envelopesHtml + '</div>' +
-        '<div style="border-top:1.8px dashed rgba(34,26,38,0.18);padding-top:10px;">' +
+        '<div style="border-top:1.8px dashed rgba(53,35,51,0.18);padding-top:10px;">' +
           '<div style="font-family:var(--font-hand);font-weight:900;font-size:13.5px;margin-bottom:7px;">✍️ Viết thư mới gửi cho chính mình ở tương lai</div>' +
           '<input type="text" class="soul-input" id="soulTcTitle" maxlength="70" placeholder="Tiêu đề lá thư (VD: Gửi tôi của 30 ngày sau...)" style="margin-bottom:7px;" />' +
           '<textarea class="soul-input" id="soulTcBody" rows="3" maxlength="600" placeholder="Nhắn gửi ước mơ, lời động viên hoặc điều bạn muốn nhớ mãi..." style="resize:vertical;margin-bottom:8px;"></textarea>' +
@@ -4581,6 +4561,33 @@
         '</div>' +
       '</div>';
 
+    function renderJoysListOnly() {
+      var listBox = body.querySelector('#soulJoysList');
+      var cntLbl = body.querySelector('#soulJoyCountLbl');
+      if (cntLbl) cntLbl.textContent = (soul.littleJoys || []).length + ' mảnh ký ức';
+      if (!listBox) return;
+      var joys = (soul.littleJoys || []).slice(0, 8);
+      if (!joys.length) {
+        listBox.innerHTML = '<div class="soul-hint" style="margin:4px 0 0;">Chưa có mảnh ký ức nào — hãy ghi lại 1 điều nhỏ bé dễ thương đầu tiên hôm nay nhé!</div>';
+        return;
+      }
+      listBox.innerHTML = joys.map(function (j) {
+        return '<div class="soul-joy-chip">' +
+          '<div><span style="color:#EC2B7A;font-weight:900;">✿ ' + formatVnDate(j.date) + ':</span> ' + escHtml(j.text) + '</div>' +
+          '<button type="button" data-joydel="' + escHtml(j.id) + '" style="border:none;background:transparent;cursor:pointer;font-weight:800;opacity:0.5;">✕</button>' +
+        '</div>';
+      }).join('');
+      listBox.querySelectorAll('[data-joydel]').forEach(function (b) {
+        b.addEventListener('click', function () {
+          var id = b.getAttribute('data-joydel');
+          soul.littleJoys = (soul.littleJoys || []).filter(function (x) { return x.id !== id; });
+          saveSoulData();
+          renderJoysListOnly();
+        });
+      });
+    }
+    renderJoysListOnly();
+
     if (activeLetter) {
       var closeL = body.querySelector('#soulCloseLetterBtn');
       if (closeL) closeL.addEventListener('click', function () {
@@ -4594,40 +4601,29 @@
       });
     }
 
-    // Thêm Điều Nhỏ Bé + Tự động gấp Ngôi Sao Hồng vào Hũ Sao!
     body.querySelector('#soulJoyForm').addEventListener('submit', function (e) {
       e.preventDefault();
       var inp = body.querySelector('#soulJoyInput');
       var txt = (inp.value || '').trim();
       if (!txt) { safeToast('Hãy viết vài chữ về điều làm bạn vui hôm nay nha!'); return; }
       if (!Array.isArray(soul.littleJoys)) soul.littleJoys = [];
-      soul.littleJoys.unshift({
-        id: 'joy-' + Date.now(),
-        text: txt,
-        date: today
-      });
-      if (soul.littleJoys.length > 60) soul.littleJoys.pop();
-      addCustomOrigamiStar('🌷 Biết ơn: ' + txt, 'gratitude');
+      soul.littleJoys.unshift({ id: 'joy-' + Date.now(), text: txt, date: today });
+      if (soul.littleJoys.length > MAX_LITTLE_JOYS) soul.littleJoys.pop();
       saveSoulData();
-      safeToast('🌷 Đã cất vào Lọ Ký Ức & kết thành 1 Ngôi Sao Hồng trong Hũ Sao!');
-      renderCapsuleTab(body);
+      inp.value = '';
+      playSoulSfx('fold');
+      safeToast('🌷 Đã cất mảnh ký ức dễ thương vào Lọ Biết Ơn!');
+      renderJoysListOnly();
     });
 
-    body.querySelectorAll('[data-joydel]').forEach(function (b) {
-      b.addEventListener('click', function () {
-        var id = b.getAttribute('data-joydel');
-        soul.littleJoys = (soul.littleJoys || []).filter(function (x) { return x.id !== id; });
-        saveSoulData();
-        renderCapsuleTab(body);
-      });
-    });
-
+    // VÁ LỖI MẤT CHỮ: chỉ cập nhật .active trên nút chọn màu sáp, KHÔNG re-render cả tab!
     body.querySelectorAll('[data-waxc]').forEach(function (b) {
       b.addEventListener('click', function () {
         waxChoiceColor = b.getAttribute('data-waxc');
-        waxChoiceCrest = body.querySelector('#soulTcCrest').value;
+        body.querySelectorAll('[data-waxc]').forEach(function (btn) {
+          btn.classList.toggle('active', btn === b);
+        });
         safePlaySound('tap');
-        renderCapsuleTab(body);
       });
     });
 
@@ -4653,6 +4649,7 @@
         opened: false,
         emergencyOk: true
       });
+      if (soul.timeCapsules.length > MAX_CAPSULES) soul.timeCapsules.pop();
       saveSoulData();
       playSoulSfx('wax');
       safeVibrate([18, 25]);
@@ -4685,14 +4682,10 @@
     }
 
     body.querySelectorAll('[data-tcopen]').forEach(function (el) {
-      el.addEventListener('click', function () {
-        tryOpenCapsule(el.getAttribute('data-tcopen'), false);
-      });
+      el.addEventListener('click', function () { tryOpenCapsule(el.getAttribute('data-tcopen'), false); });
     });
     body.querySelectorAll('[data-tcforce]').forEach(function (el) {
-      el.addEventListener('click', function () {
-        tryOpenCapsule(el.getAttribute('data-tcforce'), true);
-      });
+      el.addEventListener('click', function () { tryOpenCapsule(el.getAttribute('data-tcforce'), true); });
     });
     body.querySelectorAll('[data-tcdel]').forEach(function (el) {
       el.addEventListener('click', function () {
@@ -4706,7 +4699,7 @@
     });
   }
 
-  /* --- TAB 10 (VỊ TRÍ 3): TRẠM TRÀ TĨNH TÂM & NHỊP THỞ 4-4-4 --- */
+  /* --- TAB 3: TRẠM TRÀ TĨNH TÂM --- */
   function renderTeaTab(body) {
     if (!soul.teaStats) soul.teaStats = { totalCups: 0, breathSessions: 0, lastTeaId: 'matcha', lastQuote: '' };
     var curTea = getSelectedTeaObj();
@@ -4714,7 +4707,7 @@
 
     body.innerHTML =
       '<div class="soul-hint" style="text-align:center;">Góc trú ẩn dịu dàng sau những giờ chạy deadline. Khung cửa sổ tự đổi sắc nắng sớm, hoàng hôn hay trăng sao theo giờ thực trên máy bạn!</div>' +
-      '<canvas id="soulTeaCanvas" class="soul-interactive-canvas" style="width:100%;max-width:410px;height:auto;cursor:pointer;"></canvas>' +
+      '<canvas id="soulTeaCanvas" class="soul-interactive-canvas" style="cursor:pointer;"></canvas>' +
       '<div style="display:flex;gap:6px;justify-content:center;flex-wrap:wrap;margin-bottom:10px;">' +
         TEA_MENU.map(function (t) {
           return '<button type="button" class="soul-btn ' + (curTea.id === t.id ? 'accent' : '') + '" data-teaid="' + t.id + '" style="font-size:12px;">🍵 ' + escHtml(t.name) + '</button>';
@@ -4732,9 +4725,11 @@
 
     var cv = body.querySelector('#soulTeaCanvas');
     teaSim.canvas = cv;
+    teaSim.lastFrameTs = 0;
 
     cv.addEventListener('click', function () {
-      body.querySelector('#soulBreathToggleBtn').click();
+      var b = body.querySelector('#soulBreathToggleBtn');
+      if (b) b.click();
     });
 
     body.querySelectorAll('[data-teaid]').forEach(function (b) {
@@ -4780,7 +4775,7 @@
     teaSim.raf = window.requestAnimationFrame(stepTeaSanctuaryLoop);
   }
 
-  /* --- TAB 2: NHẬT BÁO INKDAY WEEKLY --- */
+  /* --- TAB 4: NHẬT BÁO TUẦN --- */
   function renderTabloidTab(body) {
     var canShare = body.getAttribute('data-share') === '1';
     body.innerHTML =
@@ -4810,7 +4805,7 @@
     }
   }
 
-  /* --- TAB 3: MÁY IN HÓA ĐƠN CUỐI NGÀY --- */
+  /* --- TAB 5: MÁY IN HÓA ĐƠN NGÀY --- */
   function renderReceiptTab(body) {
     if (!currentReceipt) currentReceipt = buildTodayReceiptData();
     var rc = currentReceipt;
@@ -4825,7 +4820,7 @@
           '<div class="soul-sec-head"><span>🗂️ Kho Hóa Đơn Đã Xé Lưu (' + soul.receipts.length + ')</span><span style="font-size:11px;opacity:0.7;">Chạm để xem lại</span></div>' +
           soul.receipts.slice(0, 8).map(function (r) {
             var isCur = r.id === rc.id;
-            return '<div data-rcpick="' + escHtml(r.id) + '" style="display:flex;justify-content:space-between;align-items:center;font-size:12.5px;padding:6px 8px;border-radius:9px;cursor:pointer;background:' + (isCur ? 'var(--accent-3,#FEF08A)' : 'transparent') + ';border-bottom:1px dashed rgba(34,26,38,0.14);">' +
+            return '<div data-rcpick="' + escHtml(r.id) + '" style="display:flex;justify-content:space-between;align-items:center;font-size:12.5px;padding:6px 8px;border-radius:9px;cursor:pointer;background:' + (isCur ? 'var(--accent-3,#FEF08A)' : 'transparent') + ';border-bottom:1px dashed rgba(53,35,51,0.14);">' +
               '<span>🧾 Ngày ' + formatVnDate(r.date) + ' (' + r.doneCount + ' việc)</span><b>+' + r.totalXu + ' xu</b>' +
             '</div>';
           }).join('') +
@@ -4846,9 +4841,9 @@
           '<div style="display:flex;justify-content:center;margin-bottom:4px;"><span class="soul-ava" style="width:42px;height:42px;">' + getMascotSvgSticker('seal') + '</span></div>' +
           '<div style="text-align:center;font-weight:900;font-size:14px;">★ INKDAY SOUL MART ★</div>' +
           '<div style="text-align:center;font-size:10.5px;margin-bottom:6px;">BIÊN LAI NHÂN PHẨM • ' + formatVnDate(rc.date) + '</div>' +
-          '<div style="border-top:1.5px dashed #221A26;margin:6px 0;"></div>' +
+          '<div style="border-top:1.5px dashed #352333;margin:6px 0;"></div>' +
           rowsHtml +
-          '<div style="border-top:1.5px dashed #221A26;margin:6px 0;"></div>' +
+          '<div style="border-top:1.5px dashed #352333;margin:6px 0;"></div>' +
           '<div class="soul-rc-row" style="font-size:13px;"><b>TỔNG THU HOẠCH</b><b style="color:#EC2B7A;">+' + rc.totalXu + ' XU</b></div>' +
           '<div style="margin-top:8px;font-size:11.5px;font-family:var(--font-hand,sans-serif);">' + escHtml(rc.cashierNote) + '</div>' +
           '<div style="text-align:center;letter-spacing:2px;margin-top:8px;font-weight:900;">||| || ||| | |||| ||| ||</div>' +
@@ -4876,11 +4871,11 @@
       var exists = soul.receipts.some(function (x) { return x.id === currentReceipt.id; });
       if (!exists) {
         soul.receipts.unshift(currentReceipt);
-        if (soul.receipts.length > 20) soul.receipts.pop();
+        if (soul.receipts.length > MAX_RECEIPTS) soul.receipts.pop();
         saveSoulData();
       }
       safeToast('✂️ Xé rẹt! Đã cất Biên Lai Nhân Phẩm vào kho!');
-      setTimeout(function () { if (activeTab === 'receipt') renderReceiptTab(body); }, 460);
+      setTimeout(function () { if (isModalOpen && activeTab === 'receipt') renderReceiptTab(body); }, 460);
     });
 
     body.querySelector('#soulRcPngBtn').addEventListener('click', function () {
@@ -4907,99 +4902,11 @@
     });
   }
 
-  /* --- TAB 4: BƯU THIẾP LINH VẬT ĐI BỤI (10 ĐỊA DANH VẼ TAY + GHI TÁI BÚT) --- */
-  function renderPostcardTab(body) {
-    if (soul.unreadPostcards > 0) {
-      soul.unreadPostcards = 0;
-      saveSoulData();
-      updateDockBadge();
-    }
-    if (soul.postcards.length === 0) {
-      triggerMascotTrip(true);
-    }
-    var cur = soul.postcards.find(function (p) { return p.id === selectedPostcardId; }) || soul.postcards[0];
-    selectedPostcardId = cur.id;
-    var canShare = body.getAttribute('data-share') === '1';
-
-    var uniquePlaces = {};
-    soul.postcards.forEach(function (p) { uniquePlaces[p.placeId] = true; });
-    var collectedCnt = Object.keys(uniquePlaces).length;
-
-    body.innerHTML =
-      '<div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:center;margin-bottom:9px;">' +
-        '<button type="button" class="soul-btn primary" id="soulSendTrip">🎒 Cho bé đi phượt chuyến mới</button>' +
-        '<button type="button" class="soul-btn accent" id="soulPcPng">📸 Lưu Bưu Thiếp PNG</button>' +
-        (canShare ? '<button type="button" class="soul-btn mint" id="soulPcShare">📤 Chia sẻ</button>' : '') +
-      '</div>' +
-      '<canvas id="soulPcCanvas" class="soul-canvas-preview"></canvas>' +
-      '<div class="soul-card">' +
-        '<form id="soulPcNoteForm" style="display:flex;gap:6px;margin-bottom:10px;">' +
-          '<input type="text" class="soul-input" id="soulPcNoteInput" maxlength="72" value="' + escHtml(cur.customNote || '') + '" placeholder="✍️ Viết thêm dòng tái bút kỷ niệm của bạn lên bưu thiếp..." />' +
-          '<button type="submit" class="soul-btn accent" style="flex-shrink:0;">Ghi lên thiệp</button>' +
-        '</form>' +
-        '<div class="soul-sec-head"><span>🗺️ Bộ Sưu Tập Chuyến Đi (' + collectedCnt + '/' + POSTCARD_PLACES.length + ' vùng đất vẽ tay)</span></div>' +
-        '<div class="soul-pc-grid">' +
-          soul.postcards.slice(0, 12).map(function (p) {
-            var pl = POSTCARD_PLACES.find(function (x) { return x.id === p.placeId; }) || POSTCARD_PLACES[0];
-            var activeStyle = p.id === cur.id ? 'border-color:var(--accent-1,#EC2B7A);background:var(--accent-3,#FEF08A);' : '';
-            return '<div class="soul-pc-thumb" data-pcid="' + escHtml(p.id) + '" style="' + activeStyle + '">' +
-              '<div>📮 ' + escHtml(pl.name) + '</div>' +
-              '<div style="font-size:10.5px;opacity:0.75;margin-top:2px;">' + formatVnDate(p.date) + '</div>' +
-            '</div>';
-          }).join('') +
-        '</div>' +
-      '</div>';
-
-    var cv = body.querySelector('#soulPcCanvas');
-    drawPostcardCanvas(cv, cur);
-
-    body.querySelector('#soulPcNoteForm').addEventListener('submit', function (e) {
-      e.preventDefault();
-      cur.customNote = (body.querySelector('#soulPcNoteInput').value || '').trim();
-      saveSoulData();
-      drawPostcardCanvas(cv, cur);
-      playSoulSfx('fold');
-      safeToast('✍️ Đã khắc dòng tái bút kỷ niệm lên mặt sau Bưu Thiếp!');
-    });
-
-    body.querySelector('#soulSendTrip').addEventListener('click', function () {
-      var newPc = triggerMascotTrip(true);
-      selectedPostcardId = newPc.id;
-      playSoulSfx('reveal');
-      safeToast('📮 Bé linh vật vừa đi phượt về cùng bức vẽ vùng đất mới!');
-      renderPostcardTab(body);
-    });
-    body.querySelector('#soulPcPng').addEventListener('click', function () {
-      downloadCanvasPng(cv, 'buu-thiep-inkday-' + cur.placeId + '.png', false);
-    });
-    var shareBtn = body.querySelector('#soulPcShare');
-    if (shareBtn) {
-      shareBtn.addEventListener('click', function () {
-        downloadCanvasPng(cv, 'buu-thiep-inkday-' + cur.placeId + '.png', true);
-      });
-    }
-    body.querySelectorAll('[data-pcid]').forEach(function (el) {
-      el.addEventListener('click', function () {
-        selectedPostcardId = el.getAttribute('data-pcid');
-        safePlaySound('tap');
-        renderPostcardTab(body);
-      });
-    });
-  }
-
-  /* --- TAB 5: BÚT DẠ QUANG QUẸT LỊCH & STICKY NOTE LẬT GÓC + ĐÈN UV --- */
-  var noteColorChoice = 'yellow';
-  var noteSecretChoice = false;
-
+  /* --- TAB 6: DẠ QUANG & NOTE (ĐÃ VÁ MẤT CHỮ KHI ĐỔI MÀU / BẬT MỰC UV) --- */
   function renderNotesTab(body) {
-    var hlCount = Object.keys(soul.highlights).length;
-    var sortedNotes = (soul.stickyNotes || []).slice().sort(function (a, b) {
-      return (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0);
-    });
-
     body.innerHTML =
       '<div class="soul-card">' +
-        '<div class="soul-sec-head"><span>🖍️ Bút Dạ Quang Mildliner tô Lịch tháng (' + hlCount + ' ngày)</span></div>' +
+        '<div class="soul-sec-head"><span id="soulHlCountLbl">🖍️ Bút Dạ Quang Mildliner tô Lịch tháng (' + Object.keys(soul.highlights).length + ' ngày)</span></div>' +
         '<div class="soul-hint">Hỗ trợ cả <b>nhấn giữ kéo chuột</b> trên máy tính lẫn <b>quẹt ngón tay</b> trên điện thoại để tô màu một dải nhiều ngày liên tiếp!</div>' +
         '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:9px;">' +
           HL_COLORS.map(function (c) {
@@ -5024,25 +4931,78 @@
           '</div>' +
           '<button type="button" class="soul-btn accent" id="soulAddNoteBtn">+ Dán Note</button>' +
         '</div>' +
-        '<div class="soul-notes-grid">' +
-          sortedNotes.map(function (n) {
-            return (
-              '<div class="soul-sticky soul-sticky-' + escHtml(n.color || 'yellow') + (n.pinned ? ' pinned' : '') + '" data-nid="' + escHtml(n.id) + '">' +
-                '<button type="button" data-npin="' + escHtml(n.id) + '" style="position:absolute;top:4px;left:5px;border:none;background:transparent;cursor:pointer;font-size:12px;opacity:' + (n.pinned ? '1' : '0.45') + ';" title="Ghim lên đầu">📌</button>' +
-                '<button type="button" data-ndel="' + escHtml(n.id) + '" style="position:absolute;top:4px;right:5px;border:none;background:transparent;font-weight:900;cursor:pointer;font-size:12px;color:#221A26;" title="Gỡ note">✕</button>' +
-                '<div class="' + (n.secret ? 'soul-sticky-secret-text' : '') + '" style="margin-top:4px;">' + escHtml(n.text) + '</div>' +
-                (n.secret ? '<div style="font-size:10px;margin-top:7px;opacity:0.78;color:#6B21A8;">🔦 Chạm / Rê đèn UV để đọc</div>' : '') +
-              '</div>'
-            );
-          }).join('') +
-        '</div>' +
+        '<div class="soul-notes-grid" id="soulNotesGrid"></div>' +
       '</div>';
 
+    function renderNotesGridOnly() {
+      var grid = body.querySelector('#soulNotesGrid');
+      if (!grid) return;
+      var sortedNotes = (soul.stickyNotes || []).slice().sort(function (a, b) {
+        return (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0);
+      });
+      grid.innerHTML = sortedNotes.map(function (n) {
+        return (
+          '<div class="soul-sticky soul-sticky-' + escHtml(n.color || 'yellow') + (n.pinned ? ' pinned' : '') + '" data-nid="' + escHtml(n.id) + '">' +
+            '<button type="button" data-npin="' + escHtml(n.id) + '" style="position:absolute;top:4px;left:5px;border:none;background:transparent;cursor:pointer;font-size:12px;opacity:' + (n.pinned ? '1' : '0.45') + ';" title="Ghim lên đầu">📌</button>' +
+            '<button type="button" data-ndel="' + escHtml(n.id) + '" style="position:absolute;top:4px;right:5px;border:none;background:transparent;font-weight:900;cursor:pointer;font-size:12px;color:#2C1D2E;" title="Gỡ note">✕</button>' +
+            '<div class="' + (n.secret ? 'soul-sticky-secret-text' : '') + '" style="margin-top:4px;">' + escHtml(n.text) + '</div>' +
+            (n.secret ? '<div style="font-size:10px;margin-top:7px;opacity:0.78;color:#6B21A8;">🔦 Chạm / Rê đèn UV để đọc</div>' : '') +
+          '</div>'
+        );
+      }).join('');
+
+      grid.querySelectorAll('[data-npin]').forEach(function (b) {
+        b.addEventListener('click', function (e) {
+          e.stopPropagation();
+          var id = b.getAttribute('data-npin');
+          var target = soul.stickyNotes.find(function (x) { return x.id === id; });
+          if (target) {
+            target.pinned = !target.pinned;
+            saveSoulData();
+            safePlaySound('tap');
+            renderNotesGridOnly();
+          }
+        });
+      });
+
+      grid.querySelectorAll('[data-ndel]').forEach(function (b) {
+        b.addEventListener('click', function (e) {
+          e.stopPropagation();
+          var id = b.getAttribute('data-ndel');
+          soul.stickyNotes = soul.stickyNotes.filter(function (x) { return x.id !== id; });
+          saveSoulData();
+          playSoulSfx('tear');
+          renderNotesGridOnly();
+        });
+      });
+
+      grid.querySelectorAll('.soul-sticky').forEach(function (card) {
+        card.addEventListener('pointermove', function (ev) {
+          var rect = card.getBoundingClientRect();
+          var px = Math.round(((ev.clientX - rect.left) / Math.max(1, rect.width)) * 100);
+          var py = Math.round(((ev.clientY - rect.top) / Math.max(1, rect.height)) * 100);
+          card.style.setProperty('--uv-x', px + '%');
+          card.style.setProperty('--uv-y', py + '%');
+        });
+        card.addEventListener('click', function () {
+          if (card.querySelector('.soul-sticky-secret-text')) {
+            card.classList.toggle('uv-revealed');
+            playSoulSfx('tap');
+          }
+        });
+      });
+    }
+
+    renderNotesGridOnly();
+
+    // VÁ LỖI MẤT CHỮ: đổi màu / bật UV chỉ cập nhật trạng thái nút, không đụng vào #soulNoteInput
     body.querySelectorAll('[data-hlc]').forEach(function (b) {
       b.addEventListener('click', function () {
         activeHlColor = b.getAttribute('data-hlc');
+        body.querySelectorAll('[data-hlc]').forEach(function (btn) {
+          btn.classList.toggle('active', btn === b);
+        });
         safePlaySound('tap');
-        renderNotesTab(body);
       });
     });
 
@@ -5057,26 +5017,32 @@
       soul.highlights = {};
       saveSoulData();
       applyCalendarHighlights();
+      var lbl = body.querySelector('#soulHlCountLbl');
+      if (lbl) lbl.textContent = '🖍️ Bút Dạ Quang Mildliner tô Lịch tháng (0 ngày)';
       safeToast('🧹 Đã tẩy sạch nét dạ quang trên lịch.');
-      renderNotesTab(body);
     });
 
     body.querySelectorAll('[data-ncol]').forEach(function (b) {
       b.addEventListener('click', function () {
         noteColorChoice = b.getAttribute('data-ncol');
+        body.querySelectorAll('[data-ncol]').forEach(function (btn) {
+          btn.classList.toggle('active', btn === b);
+        });
         safePlaySound('tap');
-        renderNotesTab(body);
       });
     });
 
-    body.querySelector('#soulSecretToggle').addEventListener('click', function () {
+    var secBtn = body.querySelector('#soulSecretToggle');
+    secBtn.addEventListener('click', function () {
       noteSecretChoice = !noteSecretChoice;
+      secBtn.classList.toggle('primary', noteSecretChoice);
+      secBtn.textContent = '🔦 Mực UV: ' + (noteSecretChoice ? 'BẬT' : 'TẮT');
       safePlaySound('tap');
-      renderNotesTab(body);
     });
 
     body.querySelector('#soulAddNoteBtn').addEventListener('click', function () {
-      var txt = (body.querySelector('#soulNoteInput').value || '').trim();
+      var inp = body.querySelector('#soulNoteInput');
+      var txt = (inp.value || '').trim();
       if (!txt) { safeToast('Gõ vài chữ lên tờ giấy note trước nha!'); return; }
       soul.stickyNotes.unshift({
         id: 'sn-' + Date.now(),
@@ -5086,201 +5052,23 @@
         pinned: false,
         createdAt: formatDateKeySafe(new Date())
       });
-      if (soul.stickyNotes.length > 22) soul.stickyNotes.pop();
+      if (soul.stickyNotes.length > MAX_STICKY_NOTES) soul.stickyNotes.pop();
       saveSoulData();
-      playSoulSfx('fold');
-      renderNotesTab(body);
-    });
-
-    body.querySelectorAll('[data-npin]').forEach(function (b) {
-      b.addEventListener('click', function (e) {
-        e.stopPropagation();
-        var id = b.getAttribute('data-npin');
-        var target = soul.stickyNotes.find(function (x) { return x.id === id; });
-        if (target) {
-          target.pinned = !target.pinned;
-          saveSoulData();
-          safePlaySound('tap');
-          renderNotesTab(body);
-        }
-      });
-    });
-
-    body.querySelectorAll('[data-ndel]').forEach(function (b) {
-      b.addEventListener('click', function (e) {
-        e.stopPropagation();
-        var id = b.getAttribute('data-ndel');
-        soul.stickyNotes = soul.stickyNotes.filter(function (x) { return x.id !== id; });
-        saveSoulData();
-        playSoulSfx('tear');
-        renderNotesTab(body);
-      });
-    });
-
-    body.querySelectorAll('.soul-sticky').forEach(function (card) {
-      card.addEventListener('pointermove', function (ev) {
-        var rect = card.getBoundingClientRect();
-        var px = Math.round(((ev.clientX - rect.left) / Math.max(1, rect.width)) * 100);
-        var py = Math.round(((ev.clientY - rect.top) / Math.max(1, rect.height)) * 100);
-        card.style.setProperty('--uv-x', px + '%');
-        card.style.setProperty('--uv-y', py + '%');
-      });
-      card.addEventListener('click', function () {
-        if (card.querySelector('.soul-sticky-secret-text')) {
-          card.classList.toggle('uv-revealed');
-          playSoulSfx('tap');
-        }
-      });
-    });
-  }
-
-  /* --- TAB 6: HŨ SAO GIẤY GẤP TAY 2D (KÉO NÉM CHUỘT + NGHIÊNG LẮC + TỰ GẤP SAO ƯỚC) --- */
-  function renderStarsTab(body) {
-    initStarJarBodies();
-    starSim.selectedStar = null;
-    starSim.dragStar = null;
-
-    body.innerHTML =
-      '<div class="soul-hint" style="text-align:center;">Mỗi việc hoàn thành &amp; mỗi điều biết ơn kết thành 1 ngôi sao phồng có khuôn mặt cười kawaii. <b>Chạm hoặc nắm kéo ném</b> ngôi sao bằng chuột / ngón tay!</div>' +
-      '<canvas id="soulStarCanvas" class="soul-interactive-canvas" style="width:340px;height:290px;"></canvas>' +
-      '<div id="soulStarReadout" class="soul-card" style="text-align:center;font-family:var(--font-hand);font-size:13.5px;font-weight:800;">⭐ Trong hũ đang giữ ' + starSim.stars.length + ' ngôi sao kỷ niệm — Chạm vào 1 ngôi sao để mở dải giấy!</div>' +
-      '<form id="soulFoldWishForm" style="display:flex;gap:6px;margin-bottom:9px;">' +
-        '<input type="text" class="soul-input" id="soulWishInput" maxlength="110" placeholder="✨ Tự gấp 1 ngôi sao Điều Ước / Biết Ơn thả vào hũ..." />' +
-        '<button type="submit" class="soul-btn accent" style="flex-shrink:0;">Gấp sao ⭐</button>' +
-      '</form>' +
-      '<div style="display:flex;gap:8px;justify-content:center;align-items:center;flex-wrap:wrap;">' +
-        '<button type="button" class="soul-btn primary" id="soulShakeJarBtn">✨ Lắc hũ sao</button>' +
-        (isTouchPrimary()
-          ? '<button type="button" class="soul-btn accent" id="soulGyroBtn">📱 ' + (starSim.gyroEnabled ? 'Đang nghiêng theo máy' : 'Bật nghiêng & lắc máy') + '</button>'
-          : '<label style="font-family:var(--font-hand);font-size:12px;font-weight:800;display:inline-flex;align-items:center;gap:6px;background:var(--surface,#FFF);padding:5px 10px;border-radius:11px;border:2px solid var(--ink,#221A26);">🖱️ Nghiêng hũ: <input type="range" id="soulPcTiltRange" min="-360" max="360" value="0" style="width:95px;cursor:pointer;" /></label>'
-        ) +
-      '</div>';
-
-    var cv = body.querySelector('#soulStarCanvas');
-    starSim.canvas = cv;
-    starSim.gx = 0;
-    starSim.gy = 430;
-
-    function getLogicalCoords(e) {
-      var r = cv.getBoundingClientRect();
-      return {
-        x: (e.clientX - r.left) * (starSim.logicalW / Math.max(1, r.width)),
-        y: (e.clientY - r.top) * (starSim.logicalH / Math.max(1, r.height))
-      };
-    }
-
-    function showStarDetail(hit) {
-      var readout = body.querySelector('#soulStarReadout');
-      if (!readout || !hit) return;
-      var badgeLabel = hit.kind === 'boss' ? '👑 Sao Boss Hoàng Kim' : (hit.kind === 'gratitude' ? '🌷 Sao Hồng Biết Ơn' : (hit.kind === 'wish' ? '💜 Sao Tím Điều Ước' : '⭐ Sao Việc Hoàn Thành'));
-      readout.innerHTML =
-        '<div style="font-size:11px;color:var(--accent-1,#EC2B7A);">' + badgeLabel + ' • Ngày ' + formatVnDate(hit.date) + '</div>' +
-        '<div style="font-size:14.5px;margin-top:3px;">“' + escHtml(hit.title) + '”</div>';
-    }
-
-    cv.addEventListener('pointerdown', function (e) {
-      var pt = getLogicalCoords(e);
-      var hit = null;
-      for (var i = starSim.stars.length - 1; i >= 0; i--) {
-        var s = starSim.stars[i];
-        if (Math.hypot(pt.x - s.x, pt.y - s.y) <= s.r + 8) {
-          hit = s;
-          break;
-        }
-      }
-      if (hit) {
-        starSim.selectedStar = hit;
-        starSim.dragStar = hit;
-        starSim.dragLastX = pt.x;
-        starSim.dragLastY = pt.y;
-        hit.vx = 0;
-        hit.vy = 0;
-        if (cv.setPointerCapture) {
-          try { cv.setPointerCapture(e.pointerId); } catch (_) {}
-        }
-        playSoulSfx('clink');
-        safeVibrate(10);
-        showStarDetail(hit);
-      } else {
-        shakeStarJar();
-      }
-    });
-
-    cv.addEventListener('pointermove', function (e) {
-      var pt = getLogicalCoords(e);
-      if (!starSim.dragStar) return;
-      var ds = starSim.dragStar;
-      var halfW = getJarHalfWidthAtY(pt.y, starSim.logicalW, starSim.logicalH) - ds.r;
-      var cx = starSim.logicalW * 0.5;
-      var nx = clampNum(pt.x, cx - halfW, cx + halfW);
-      var ny = clampNum(pt.y, 48 + ds.r, starSim.logicalH - 22 - ds.r);
-      ds.vx = (nx - starSim.dragLastX) * 28;
-      ds.vy = (ny - starSim.dragLastY) * 28;
-      ds.x = nx;
-      ds.y = ny;
-      starSim.dragLastX = nx;
-      starSim.dragLastY = ny;
-    });
-
-    var releaseDrag = function () {
-      if (starSim.dragStar) {
-        starSim.dragStar.vrot = (Math.random() - 0.5) * 6;
-        starSim.dragStar = null;
-      }
-    };
-    cv.addEventListener('pointerup', releaseDrag);
-    cv.addEventListener('pointercancel', releaseDrag);
-
-    body.querySelector('#soulFoldWishForm').addEventListener('submit', function (e) {
-      e.preventDefault();
-      var inp = body.querySelector('#soulWishInput');
-      var txt = (inp.value || '').trim();
-      if (!txt) { safeToast('Viết điều ước hoặc niềm vui nhỏ lên dải giấy trước khi gấp sao nha!'); return; }
       inp.value = '';
-      addCustomOrigamiStar(txt, 'wish');
-      showStarDetail(starSim.selectedStar);
-      safeToast('⭐ Đã gấp 1 ngôi sao mới thả leng keng vào hũ!');
+      playSoulSfx('fold');
+      renderNotesGridOnly();
     });
-
-    body.querySelector('#soulShakeJarBtn').addEventListener('click', shakeStarJar);
-
-    var tiltSlider = body.querySelector('#soulPcTiltRange');
-    if (tiltSlider) {
-      tiltSlider.addEventListener('input', function () {
-        starSim.gx = Number(tiltSlider.value) || 0;
-      });
-    }
-
-    var gyroBtn = body.querySelector('#soulGyroBtn');
-    if (gyroBtn) {
-      gyroBtn.addEventListener('click', function () {
-        if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
-          DeviceOrientationEvent.requestPermission().then(function (res) {
-            if (res === 'granted') {
-              starSim.gyroEnabled = true;
-              safeToast('📱 Đã bật cảm biến! Nghiêng hoặc lắc nhẹ điện thoại đi nè!');
-              renderStarsTab(body);
-            }
-          }).catch(function () {
-            safeToast('Trình duyệt chưa cấp quyền cảm biến — bạn kéo ném sao trực tiếp vẫn siêu vui nha!');
-          });
-        } else {
-          starSim.gyroEnabled = !starSim.gyroEnabled;
-          if (!starSim.gyroEnabled) { starSim.gx = 0; starSim.gy = 430; }
-          safeToast(starSim.gyroEnabled ? '📱 Đã bật nghiêng & lắc theo điện thoại!' : 'Đã khóa trọng lực đứng yên.');
-          renderStarsTab(body);
-        }
-      });
-    }
-
-    if (starSim.raf) window.cancelAnimationFrame(starSim.raf);
-    starSim.raf = window.requestAnimationFrame(stepStarJarLoop);
   }
 
-  /* --- TAB 7: GẤP GIẤY ĐÔNG - TÂY - NAM - BẮC (CHẠM CÁNH GIẤY + 3 CHẾ ĐỘ) --- */
+  /* --- TAB 7: GẤP GIẤY ĐÔNG - TÂY - NAM - BẮC --- */
   function renderOrigamiTab(body) {
-    clearOrigamiTimers();
+    clearOrigamiAnim();
     origamiState.phase = 'idle';
+
+    var runningBanner = origamiState.focusEndTs > Date.now()
+      ? '<div id="soul5MinDisplay" style="font-size:13px;font-weight:900;margin-top:6px;color:#059669;"></div>' +
+        '<div style="margin-top:6px;"><button type="button" class="soul-btn" id="soulStop5MinBtn">⏹️ Dừng đồng hồ 5 phút</button></div>'
+      : '';
 
     body.innerHTML =
       '<div style="display:flex;gap:6px;justify-content:center;margin-bottom:9px;flex-wrap:wrap;">' +
@@ -5289,18 +5077,34 @@
         '<button type="button" class="soul-btn ' + (origamiState.mode === 'heal' ? 'primary' : '') + '" data-omode="heal">💝 Bốc lời nhắn chữa lành</button>' +
       '</div>' +
       '<div class="soul-hint" style="text-align:center;margin-bottom:6px;">Chạm trực tiếp vào 4 cánh giấy <b>ĐÔNG • TÂY • NAM • BẮC</b> hoặc chọn một con số may mắn!</div>' +
-      '<canvas id="soulOrigamiCanvas" class="soul-interactive-canvas" style="width:290px;height:240px;cursor:pointer;"></canvas>' +
+      '<canvas id="soulOrigamiCanvas" class="soul-interactive-canvas" style="cursor:pointer;"></canvas>' +
       '<div style="display:flex;gap:6px;justify-content:center;flex-wrap:wrap;margin-bottom:10px;">' +
         [3, 4, 5, 6, 7, 8].map(function (num) {
           return '<button type="button" class="soul-btn accent" data-ostep="' + num + '">Số ' + num + '</button>';
         }).join('') +
       '</div>' +
-      '<div id="soulOrigamiResult" class="soul-card" style="text-align:center;font-family:var(--font-hand);font-size:13.5px;font-weight:800;">🔺 Chạm vào cánh giấy hoặc chọn số để mở quẻ!</div>';
+      '<div id="soulOrigamiResult" class="soul-card" style="text-align:center;font-family:var(--font-hand);font-size:13.5px;font-weight:800;">' +
+        '<div>🔺 Chạm vào cánh giấy hoặc chọn số để mở quẻ!</div>' +
+        runningBanner +
+      '</div>';
 
     var cv = body.querySelector('#soulOrigamiCanvas');
     drawOrigamiCanvas(cv);
 
-    // Chạm trực tiếp vào 4 góc cánh giấy Đông / Tây / Nam / Bắc trên cả PC & Mobile
+    if (origamiState.focusEndTs > Date.now()) {
+      syncFocusTimerDisplay();
+      var stopBtn = body.querySelector('#soulStop5MinBtn');
+      if (stopBtn) {
+        stopBtn.addEventListener('click', function () {
+          clearFocusStarterTimer();
+          var d = document.getElementById('soul5MinDisplay');
+          if (d) d.textContent = '⏸️ Đã dừng đồng hồ khởi động.';
+          stopBtn.style.display = 'none';
+          safePlaySound('tap');
+        });
+      }
+    }
+
     cv.addEventListener('click', function (e) {
       var r = cv.getBoundingClientRect();
       var lx = e.clientX - r.left - r.width * 0.5;
@@ -5324,95 +5128,39 @@
     });
   }
 
-  /* --- TAB 8: HỘ CHIẾU THỜI GIAN & 12 CON DẤU CAO SU SVG VẼ TAY --- */
-  function renderPassportTab(body) {
-    var visas = getPassportVisas();
-    var stampedCnt = visas.filter(function (v) { return soul.stampedVisas.indexOf(v.id) !== -1; }).length;
-
-    body.innerHTML =
-      '<div class="soul-passport-cover">' +
-        '<div>' +
-          '<div style="font-size:10px;letter-spacing:1.5px;opacity:0.88;">INKDAY REPUBLIC • TIME PASSPORT</div>' +
-          '<div style="font-family:var(--font-hand);font-size:18px;font-weight:900;">🛂 Hộ Chiếu Thời Gian &amp; Ký Ức</div>' +
-          '<div style="font-size:11.5px;opacity:0.9;margin-top:2px;">Đã đóng ' + stampedCnt + '/' + visas.length + ' con dấu cao su vẽ tay</div>' +
-        '</div>' +
-        '<button type="button" class="soul-btn accent" id="soulExportPassportBtn">📸 Xuất Hộ Chiếu PNG</button>' +
-      '</div>' +
-      '<div class="soul-visa-grid">' +
-        visas.map(function (v) {
-          var isStamped = soul.stampedVisas.indexOf(v.id) !== -1;
-          var slamCls = (lastJustStampedId === v.id) ? ' slam' : '';
-          if (isStamped) {
-            return (
-              '<div class="soul-visa-slot">' +
-                '<div class="soul-visa-stamp' + slamCls + '" data-stamped-id="' + escHtml(v.id) + '" style="transform:rotate(' + v.rot + 'deg);--rot:' + v.rot + 'deg;">' +
-                  getVisaStampSvg(v) +
-                '</div>' +
-                '<div style="font-size:10.5px;font-weight:800;opacity:0.78;">' + escHtml(v.req) + '</div>' +
-              '</div>'
-            );
-          }
-          if (v.unlocked) {
-            return (
-              '<div class="soul-visa-slot" style="background:#FFFBEB;border-color:#D97706;">' +
-                '<div style="font-family:var(--font-hand);font-weight:900;font-size:12.5px;color:#B45309;">✨ Đủ điều kiện!</div>' +
-                '<div style="font-size:11.5px;font-weight:800;margin-bottom:4px;">' + escHtml(v.title + ' • ' + v.sub) + '</div>' +
-                '<button type="button" class="soul-btn primary" data-stamp="' + escHtml(v.id) + '" style="padding:5px 10px;min-height:32px;font-size:11.5px;">Đóng mộc CỘP!</button>' +
-              '</div>'
-            );
-          }
-          return (
-            '<div class="soul-visa-slot" style="opacity:0.58;">' +
-              '<div style="font-size:20px;">🔒</div>' +
-              '<div style="font-family:var(--font-hand);font-weight:900;font-size:12px;">' + escHtml(v.title + ' • ' + v.sub) + '</div>' +
-              '<div style="font-size:10.5px;">' + escHtml(v.req) + '</div>' +
-            '</div>'
-          );
-        }).join('') +
-      '</div>';
-
-    lastJustStampedId = '';
-
-    body.querySelector('#soulExportPassportBtn').addEventListener('click', function () {
-      var cv = renderPassportToPngCanvas();
-      downloadCanvasPng(cv, 'ho-chieu-inkday-' + formatDateKeySafe(new Date()) + '.png', false);
-    });
-
-    body.querySelectorAll('[data-stamp]').forEach(function (b) {
-      b.addEventListener('click', function () {
-        var vid = b.getAttribute('data-stamp');
-        if (soul.stampedVisas.indexOf(vid) === -1) {
-          soul.stampedVisas.push(vid);
-          saveSoulData();
-        }
-        lastJustStampedId = vid;
-        playSoulSfx('stamp');
-        safeVibrate([18, 22]);
-        renderPassportTab(body);
-        safeToast('🛂 CỘP! Đã đóng dấu cao su mới vào Hộ Chiếu Thời Gian!');
-      });
-    });
-  }
-
   function openSoulModal(tab) {
-    if (tab) activeTab = tab;
+    if (tab && VALID_TABS.indexOf(tab) !== -1) activeTab = tab;
     if (isDirectPaintMode) setDirectPaintMode(false);
+    isModalOpen = true;
     renderSoulModal();
     var m = document.getElementById('inkSoulModal');
     if (m) m.classList.add('open');
   }
 
   function closeSoulModal() {
+    isModalOpen = false;
     var m = document.getElementById('inkSoulModal');
     if (m) m.classList.remove('open');
     stopActiveTabLoops();
   }
 
   /* --------------------------------------------------------------------------
-     9. GẮN NÚT VÀO KHAY TIỆN ÍCH (#tidyItems), FALLBACK ĐỘC LẬP & PHÍM TẮT PC
+     15. GẮN KHAY TIỆN ÍCH, OBSERVER AN TOÀN, ĐỒNG BỘ PIXEL LIVE & PHÍM TẮT
      -------------------------------------------------------------------------- */
+  var isSyncingTray = false;
+
+  function refreshButtonDoodleIcons() {
+    var svg = getMascotSvgSticker('book');
+    ['soulDockBtn', 'soulStandaloneFab'].forEach(function (id) {
+      var btn = document.getElementById(id);
+      if (!btn) return;
+      var iconWrap = btn.querySelector('.soul-btn-doodle');
+      if (iconWrap) iconWrap.innerHTML = svg;
+    });
+  }
+
   function updateDockBadge() {
-    var total = (soul.chatUnread || 0) + (soul.unreadPostcards || 0) + countReadyTimeCapsules();
+    var total = (soul.chatUnread || 0) + countReadyTimeCapsules();
     ['soulDockBadge', 'soulFabBadge'].forEach(function (bid) {
       var badge = document.getElementById(bid);
       if (!badge) return;
@@ -5424,7 +5172,7 @@
         badge.classList.remove('show');
       }
     });
-    // Đồng bộ chấm đỏ ngay trên thanh Tab của Modal đang mở
+
     var tabsBar = document.getElementById('soulTabsBar');
     if (tabsBar) {
       var defs = getTabDefinitions();
@@ -5442,43 +5190,42 @@
         }
       });
     }
-    if (window.InkDayTidy && typeof window.InkDayTidy.refresh === 'function') {
+
+    if (!isSyncingTray && window.InkDayTidy && typeof window.InkDayTidy.refresh === 'function') {
+      isSyncingTray = true;
       try { window.InkDayTidy.refresh(); } catch (_) {}
+      setTimeout(function () { isSyncingTray = false; }, 0);
     }
   }
 
   function mountSoulButtonInUtilityTray() {
     var tidyItems = document.getElementById('tidyItems');
-    if (tidyItems) {
-      // Gỡ nút dự phòng độc lập nếu khay tiện ích #tidyItems đã sẵn sàng
-      var oldFab = document.getElementById('soulStandaloneFab');
-      if (oldFab && oldFab.parentNode) oldFab.parentNode.removeChild(oldFab);
+    if (!tidyItems) return false;
 
-      var btn = document.getElementById('soulDockBtn');
-      if (!btn) {
-        btn = document.createElement('button');
-        btn.type = 'button';
-        btn.id = 'soulDockBtn';
-        btn.className = 'tidy-adopted-btn tidy-order-1';
-        btn.innerHTML = '<span class="soul-btn-doodle">' + getMascotSvgSticker('book') + '</span>Sổ Có Hồn<span class="badge" id="soulDockBadge"></span>';
-        btn.addEventListener('click', function () {
-          safePlaySound('tap');
-          openSoulModal();
-        });
-      }
-      if (btn.parentNode !== tidyItems) {
-        tidyItems.appendChild(btn);
-      }
+    var oldFab = document.getElementById('soulStandaloneFab');
+    if (oldFab && oldFab.parentNode) oldFab.parentNode.removeChild(oldFab);
 
-      var tray = document.getElementById('inkdayUtilityTray');
-      if (tray) tray.classList.remove('tidy-empty');
-      var dockBtn = document.getElementById('tidyDockBtn');
-      if (dockBtn) dockBtn.classList.remove('tidy-empty-btn');
-
-      updateDockBadge();
-      return true;
+    var btn = document.getElementById('soulDockBtn');
+    if (!btn) {
+      btn = document.createElement('button');
+      btn.type = 'button';
+      btn.id = 'soulDockBtn';
+      btn.className = 'tidy-adopted-btn tidy-order-1';
+      btn.innerHTML = '<span class="soul-btn-doodle">' + getMascotSvgSticker('book') + '</span>Sổ Có Hồn<span class="badge" id="soulDockBadge"></span>';
+      btn.addEventListener('click', function () {
+        safePlaySound('tap');
+        openSoulModal();
+      });
     }
-    return false;
+    if (btn.parentNode !== tidyItems) tidyItems.appendChild(btn);
+
+    var tray = document.getElementById('inkdayUtilityTray');
+    if (tray) tray.classList.remove('tidy-empty');
+    var dockBtn = document.getElementById('tidyDockBtn');
+    if (dockBtn) dockBtn.classList.remove('tidy-empty-btn');
+
+    updateDockBadge();
+    return true;
   }
 
   function ensureStandaloneFallbackFab() {
@@ -5496,7 +5243,7 @@
     updateDockBadge();
   }
 
-  // Theo dõi số lần vào Tủ Đồ trong ngày để Group Chat nói xấu đúng thực tế!
+  // Theo dõi số lần vào Tủ Đồ trong ngày để Hội Nói Xấu bóc phốt đúng sự thật
   document.addEventListener('click', function (e) {
     var t = closestSafe(e.target, '.bottom-dock button, #btnShop, #btnOpenShop');
     if (t && /tủ\s*(đồ|thỏ)/i.test(t.textContent || '')) {
@@ -5509,9 +5256,8 @@
     }
   }, { passive: true });
 
-  // Bọc window.renderAll an toàn (chống bọc lặp & bắt được cả khi host khởi tạo sau)
   function ensureRenderAllHook() {
-    if (typeof window.renderAll === 'function' && !window.renderAll.__soulWrappedV2) {
+    if (typeof window.renderAll === 'function' && !window.renderAll.__soulWrappedV21) {
       var prevRenderAll = window.renderAll;
       var wrapped = function () {
         var res = prevRenderAll.apply(this, arguments);
@@ -5519,53 +5265,81 @@
         mountSoulButtonInUtilityTray();
         return res;
       };
-      wrapped.__soulWrappedV2 = true;
+      wrapped.__soulWrappedV21 = true;
       window.renderAll = wrapped;
     }
   }
 
-  // Quan sát lưới lịch đổi tháng / vẽ lại DOM để tự khôi phục bút dạ quang không lệch 1 nhịp
-  var calObsScheduled = false;
-  function attachCalendarObserver() {
+  // VÁ OBSERVER: bỏ qua mutation bên trong modal/paintBar, chống vòng lặp đệ quy
+  var syncRafScheduled = false;
+  var pendingNeedCal = false;
+  var pendingNeedTray = false;
+
+  function attachCalendarAndModeObservers() {
     if (typeof MutationObserver === 'undefined' || !document.body) return;
-    var obs = new MutationObserver(function (mutations) {
-      var needSync = false;
+
+    var domObs = new MutationObserver(function (mutations) {
+      if (isSyncingTray) return;
       for (var i = 0; i < mutations.length; i++) {
         var tgt = mutations[i].target;
         if (!tgt || tgt.nodeType !== 1) continue;
+        if (closestSafe(tgt, '#inkSoulModal, #soulPaintBar, #soulFallbackToast')) continue;
+
         if (tgt.id === 'tidyItems' || tgt.id === 'inkdayUtilityTray') {
-          mountSoulButtonInUtilityTray();
+          pendingNeedTray = true;
         }
-        if (tgt.classList && (tgt.classList.contains('cal-grid') || tgt.classList.contains('calendar-grid')) || tgt.id === 'calGrid' || tgt.id === 'calendarGrid') {
-          needSync = true;
+        if (
+          (tgt.classList && (tgt.classList.contains('cal-grid') || tgt.classList.contains('calendar-grid'))) ||
+          tgt.id === 'calGrid' || tgt.id === 'calendarGrid'
+        ) {
+          pendingNeedCal = true;
         }
       }
-      if (needSync && !calObsScheduled) {
-        calObsScheduled = true;
+      if ((pendingNeedCal || pendingNeedTray) && !syncRafScheduled) {
+        syncRafScheduled = true;
         window.requestAnimationFrame(function () {
-          calObsScheduled = false;
-          applyCalendarHighlights();
+          syncRafScheduled = false;
+          if (pendingNeedTray) {
+            pendingNeedTray = false;
+            isSyncingTray = true;
+            try { mountSoulButtonInUtilityTray(); } catch (_) {}
+            isSyncingTray = false;
+          }
+          if (pendingNeedCal) {
+            pendingNeedCal = false;
+            applyCalendarHighlights();
+          }
         });
       }
     });
-    obs.observe(document.body, { childList: true, subtree: true });
+    domObs.observe(document.body, { childList: true, subtree: true });
+
+    // Theo dõi chuyển đổi chế độ Vẽ tay <-> Pixel 8-bit trực tiếp (html.px-mode)
+    var lastPxState = isPixelMode();
+    var modeObs = new MutationObserver(function () {
+      var curPx = isPixelMode();
+      if (curPx === lastPxState) return;
+      lastPxState = curPx;
+      refreshButtonDoodleIcons();
+      if (isModalOpen) renderSoulModal();
+    });
+    modeObs.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
   }
 
-  // Phím tắt tiện lợi trên Máy tính (Alt+S mở/đóng Sổ Có Hồn, 1-6 đổi màu bút dạ quang, Esc đóng)
+  // Phím tắt PC (ĐÃ VÁ: không cướp phím 1-6 khi đang gõ text!)
   document.addEventListener('keydown', function (e) {
     if (e.key === 'Escape') {
-      closeSoulModal();
+      if (isModalOpen) closeSoulModal();
       if (isDirectPaintMode) setDirectPaintMode(false);
       return;
     }
     if (e.altKey && (e.key === 's' || e.key === 'S')) {
       e.preventDefault();
-      var m = document.getElementById('inkSoulModal');
-      if (m && m.classList.contains('open')) closeSoulModal();
+      if (isModalOpen) closeSoulModal();
       else openSoulModal();
       return;
     }
-    if (isDirectPaintMode && !e.ctrlKey && !e.metaKey && !e.altKey) {
+    if (isDirectPaintMode && !isTypingElement(e.target) && !e.ctrlKey && !e.metaKey && !e.altKey) {
       var idx = parseInt(e.key, 10);
       if (idx >= 1 && idx <= HL_COLORS.length) {
         activeHlColor = HL_COLORS[idx - 1].id;
@@ -5575,27 +5349,38 @@
     }
   });
 
+  // Cập nhật chuẩn lastVisitTs khi rời tab & kiểm tra Auto-Chat khi quay lại
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden) {
+      persistLastVisit();
+    } else {
+      checkAndRunAutoChat(false);
+      updateChatCountdownUi();
+    }
+  });
+  window.addEventListener('pagehide', persistLastVisit);
+
   /* --------------------------------------------------------------------------
-     10. KHỞI CHẠY & PUBLIC API (window.InkDaySoul v2.0)
+     16. KHỞI CHẠY & PUBLIC API (window.InkDaySoul v2.1)
      -------------------------------------------------------------------------- */
   function bootSoulAddon() {
     injectSoulStyles();
     ensureDailyChat();
+    checkAndRunAutoChat(false);
+    persistLastVisit();
 
-    // Nếu người dùng rời app quá 2 tiếng -> Linh vật tự trốn nhà đi bụi gửi về 1 Bưu thiếp mới!
-    var awayHours = (Date.now() - (soul.lastVisitTs || Date.now())) / 3600000;
-    if (awayHours >= 2) {
-      triggerMascotTrip(false);
-    }
-    soul.lastVisitTs = Date.now();
-    saveSoulData();
+    // Chu kỳ kiểm tra tự động mỗi 30 giây để kích hoạt đợt 8 chuyện đúng mốc 20 phút
+    if (autoChatTickTimer) clearInterval(autoChatTickTimer);
+    autoChatTickTimer = setInterval(function () {
+      checkAndRunAutoChat(false);
+      if (isModalOpen && activeTab === 'chat') updateChatCountdownUi();
+    }, 30000);
 
     ensureRenderAllHook();
     mountSoulButtonInUtilityTray();
     applyCalendarHighlights();
-    attachCalendarObserver();
+    attachCalendarAndModeObservers();
 
-    // Thử gắn lại các nhịp sau phòng trường hợp ui-tidy-addon.js nạp trễ, nếu không có thì hiện nút nổi gọn gàng
     setTimeout(function () {
       ensureRenderAllHook();
       mountSoulButtonInUtilityTray();
@@ -5614,11 +5399,10 @@
   }
 
   window.InkDaySoul = {
-    version: '2.0',
+    version: '2.1',
     open: openSoulModal,
     close: closeSoulModal,
-    triggerTrip: function () { return triggerMascotTrip(true); },
-    addGratitudeStar: function (text) { return addCustomOrigamiStar(text, 'gratitude'); },
+    triggerAutoGossip: function () { return checkAndRunAutoChat(true); },
     refreshHighlights: applyCalendarHighlights
   };
 
