@@ -1,18 +1,16 @@
 /* ============================================================================
-   INKDAY PIXEL ENGINE v2.0 (pixel.js — Đồ Họa 16-Bit Cozy "Food Truck Pup" Style)
-   Bản nâng cấp & vá lỗi hoàn chỉnh (giữ nguyên tên file pixel.js & phiên bản v2.0):
-     - Viền nâu cà phê ấm (#3D2621) + viền sticker trắng cắt khối pixel (#FFFFFF)
-     - Họa tiết ca-rô bạc hà (Mint Gingham), ô quả trám vàng mật ong (Honey Diamond),
-       thanh đáy cam quýt chấm sao (Tangerine Polka Dock) & nút cỏ xanh nổi khối 3D
-     - 3 Bối cảnh sân khấu Cozy 16-Bit ngay sau linh vật:
+   INKDAY PIXEL ENGINE v2.1 (pixel.js — Đồ Họa 16-Bit Đồng Bộ Theme Chính)
+   Bản sạch & tối ưu:
+     - Giữ 100% bảng màu theme từ index.html (chỉ chuyển hình khối, viền, bóng,
+       font, hiệu ứng bấm & linh vật sang phong cách 16-bit Pixel)
+     - 3 Bối cảnh sân khấu Cozy 16-Bit ngay trong khung linh vật (#bunnyStage):
          🍳 Tiệm Bánh Crepe (kèm phiên bản Đèn Lồng Đêm cho theme tối)
          🌼 Đồng Cỏ Hoa Nắng
          🏝️ Đảo Nghỉ Dưỡng Biển Ngọc
      - Bộ Sprite 24×24 căn trục đối xứng chuẩn từng pixel (Thỏ, Hải Cẩu, Thiên Nga +
        Cún Shiba Đầu Bếp), 11 phụ kiện khớp 3 vùng Đầu/Mắt/Cổ & 12 bình hoa 16-bit
-     - Vá sạch 100%: chống lặp MutationObserver gây lag, sửa tương phản chữ theme tối,
-       tự nghỉ vòng lặp khi ẩn tab/bật SEKAI (tiết kiệm pin iPhone), giữ nguyên vị trí
-       cuộn khi bấm nút trong Studio, khóa chống nạp trùng & tối ưu cache Hướng 1
+     - Tối ưu chống lặp MutationObserver, tự nghỉ vòng lặp khi ẩn tab, giữ nguyên
+       vị trí cuộn trong Studio, khóa chống nạp trùng & tối ưu cache Hướng 1
    ============================================================================ */
 (function () {
   'use strict';
@@ -67,12 +65,8 @@
     return cfg.mode === 'auto' || cfg.mode === 'tamagotchi';
   }
 
-  function isSekaiActive() {
-    return document.documentElement.classList.contains('sekai-active');
-  }
-
   /* ==========================================================================
-     PHẦN 2: NẠP FONT PIXEL TIẾNG VIỆT & CSS ĐỒ HỌA 16-BIT COZY FOOD TRUCK PUP
+     PHẦN 2: NẠP FONT PIXEL TIẾNG VIỆT & CSS ĐỒ HỌA 16-BIT ĐỒNG BỘ THEME CHÍNH
      ========================================================================== */
   function injectPixelFonts() {
     if (document.getElementById('px-google-fonts')) return;
@@ -83,47 +77,12 @@
     document.head.appendChild(link);
   }
 
-  /* Các SVG Pattern pixel sắc nét (khớp từng ô màu 4 ảnh Food Truck Pup!) */
-  const SVG_MEADOW_DAY =
-    "url(\"data:image/svg+xml;utf8," +
-    "<svg xmlns='http://www.w3.org/2000/svg' width='64' height='64' shape-rendering='crispEdges'>" +
-      "<rect width='64' height='64' fill='%23F3D86B'/>" +
-      "<rect x='12' y='12' width='4' height='4' fill='%23E7C552'/>" +
-      "<rect x='8' y='16' width='4' height='4' fill='%23E7C552'/>" +
-      "<rect x='16' y='16' width='4' height='4' fill='%23E7C552'/>" +
-      "<rect x='12' y='20' width='4' height='4' fill='%23E7C552'/>" +
-      "<rect x='44' y='40' width='4' height='4' fill='%23E7C552'/>" +
-      "<rect x='40' y='44' width='4' height='4' fill='%23E7C552'/>" +
-      "<rect x='48' y='44' width='4' height='4' fill='%23E7C552'/>" +
-      "<rect x='44' y='48' width='4' height='4' fill='%23E7C552'/>" +
-    "</svg>\")";
-
-  const SVG_MEADOW_NIGHT =
-    "url(\"data:image/svg+xml;utf8," +
-    "<svg xmlns='http://www.w3.org/2000/svg' width='64' height='64' shape-rendering='crispEdges'>" +
-      "<rect width='64' height='64' fill='%234A462B'/>" +
-      "<rect x='12' y='12' width='4' height='4' fill='%233E3B23'/>" +
-      "<rect x='8' y='16' width='4' height='4' fill='%233E3B23'/>" +
-      "<rect x='16' y='16' width='4' height='4' fill='%233E3B23'/>" +
-      "<rect x='12' y='20' width='4' height='4' fill='%233E3B23'/>" +
-      "<rect x='44' y='40' width='4' height='4' fill='%23595536'/>" +
-      "<rect x='40' y='44' width='4' height='4' fill='%23595536'/>" +
-      "<rect x='48' y='44' width='4' height='4' fill='%23595536'/>" +
-      "<rect x='44' y='48' width='4' height='4' fill='%23595536'/>" +
-    "</svg>\")";
-
+  /* Pattern chỉ dùng riêng cho Modal Pixel Studio */
   const SVG_HONEY_DIAMOND =
     "url(\"data:image/svg+xml;utf8," +
     "<svg xmlns='http://www.w3.org/2000/svg' width='24' height='24' shape-rendering='crispEdges'>" +
       "<rect width='24' height='24' fill='%23FFE47A'/>" +
       "<polygon points='12,2 22,12 12,22 2,12' fill='%23FFD44F'/>" +
-    "</svg>\")";
-
-  const SVG_MINT_DIAMOND =
-    "url(\"data:image/svg+xml;utf8," +
-    "<svg xmlns='http://www.w3.org/2000/svg' width='20' height='20' shape-rendering='crispEdges'>" +
-      "<rect width='20' height='20' fill='%238CE6CB'/>" +
-      "<polygon points='10,1 19,10 10,19 1,10' fill='%2363D1B0'/>" +
     "</svg>\")";
 
   const SVG_TANGERINE_DOCK =
@@ -136,14 +95,7 @@
       "<rect x='3' y='11' width='2' height='2' fill='%23FFE0AD'/>" +
     "</svg>\")";
 
-  const SVG_SKY_DIAMOND =
-    "url(\"data:image/svg+xml;utf8," +
-    "<svg xmlns='http://www.w3.org/2000/svg' width='20' height='20' shape-rendering='crispEdges'>" +
-      "<rect width='20' height='20' fill='%2386D3EC'/>" +
-      "<polygon points='10,1 19,10 10,19 1,10' fill='%236EC2E0'/>" +
-    "</svg>\")";
-
-  /* 3 Bối cảnh sân khấu 16-bit sau linh vật (ảnh 1: Tiệm Crepe, ảnh 2: Đêm Đèn Lồng, ảnh 3: Đảo Biển) */
+  /* 3 Bối cảnh sân khấu 16-bit trong ô #bunnyStage */
   const SVG_STAGE_CREPE_SHOP =
     "url(\"data:image/svg+xml;utf8," +
     "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64' shape-rendering='crispEdges'>" +
@@ -247,7 +199,7 @@
     const style = document.createElement('style');
     style.id = 'px-engine-styles';
     style.textContent = `
-      /* === 1. NÚT CHUYỂN CHẾ ĐỘ TRÊN TOP BAR (PHONG CÁCH HUY HIỆU COZY PIXEL) === */
+      /* === 1. NÚT CHUYỂN CHẾ ĐỘ TRÊN TOP BAR (GIỮ MÀU THEME CHÍNH) === */
       #pxModeBtn {
         display: inline-flex;
         align-items: center;
@@ -271,14 +223,10 @@
       #pxModeBtn:hover { transform: translateY(-1px); }
       #pxModeBtn:active { transform: translate(1.5px, 1.5px); box-shadow: none; }
 
-      html.px-mode:not(.sekai-active) #pxModeBtn {
-        border-radius: 6px !important;
-        border: 2.5px solid #3D2621 !important;
-        background-image: ${SVG_MINT_DIAMOND} !important;
-        background-color: #67D5B5 !important;
-        color: #FFFFFF !important;
-        text-shadow: 1.5px 1.5px 0 #3D2621, -1px -1px 0 #3D2621, 1px -1px 0 #3D2621, -1px 1px 0 #3D2621 !important;
-        box-shadow: 0 0 0 2px #FFFFFF, 0 3px 0 2px #3D2621 !important;
+      html.px-mode #pxModeBtn {
+        border-radius: 4px !important;
+        border: 2.5px solid var(--ink, #221A26) !important;
+        box-shadow: 2.5px 2.5px 0px var(--shadow-color, var(--ink, #221A26)) !important;
         font-family: 'VT323', monospace !important;
         font-size: 19px !important;
         letter-spacing: 0.5px;
@@ -297,9 +245,9 @@
         z-index: 4;
         overflow: hidden;
       }
-      html.px-mode:not(.sekai-active) #pxMascotLayer { display: flex; }
-      html.px-mode:not(.sekai-active) #bunnySvgHost { opacity: 0 !important; }
-      html.px-mode:not(.sekai-active) #bunnySvgHost.px-fallback-visible { opacity: 1 !important; }
+      html.px-mode #pxMascotLayer { display: flex; }
+      html.px-mode #bunnySvgHost { opacity: 0 !important; }
+      html.px-mode #bunnySvgHost.px-fallback-visible { opacity: 1 !important; }
 
       #pxAutoCanvas {
         width: 96%;
@@ -313,28 +261,27 @@
         100% { transform: translateY(-3px); }
       }
 
-      /* 3 Bối cảnh sân khấu Cozy 16-Bit cho #bunnyStage */
-      html.px-mode:not(.sekai-active) #bunnyStage {
-        border-radius: 8px !important;
-        border: 3px solid #3D2621 !important;
+      /* 3 Bối cảnh sân khấu Cozy 16-Bit riêng cho ô #bunnyStage */
+      html.px-mode #bunnyStage {
+        border-radius: 6px !important;
+        border: 3px solid var(--ink, #3D2621) !important;
         background-image: ${SVG_STAGE_CREPE_SHOP} !important;
         background-size: cover !important;
         background-position: center !important;
         image-rendering: pixelated !important;
-        box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.55), 0 0 0 2.5px #FFFFFF, 0 4px 0 2.5px #3D2621 !important;
+        box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.45), 3px 3px 0px var(--shadow-color, var(--ink, #3D2621)) !important;
       }
-      html.px-mode:not(.sekai-active)[data-px-scene="meadow"] #bunnyStage {
+      html.px-mode[data-px-scene="meadow"] #bunnyStage {
         background-image: ${SVG_STAGE_MEADOW} !important;
       }
-      html.px-mode:not(.sekai-active)[data-px-scene="island"] #bunnyStage {
+      html.px-mode[data-px-scene="island"] #bunnyStage {
         background-image: ${SVG_STAGE_ISLAND} !important;
       }
-      html.px-mode:not(.sekai-active)[data-theme="electric-tundra"] #bunnyStage,
-      html.px-mode:not(.sekai-active) [data-theme="electric-tundra"] #bunnyStage,
-      html.px-mode:not(.sekai-active)[data-theme="ink-cream"] #bunnyStage,
-      html.px-mode:not(.sekai-active) [data-theme="ink-cream"] #bunnyStage {
+      html.px-mode[data-theme="electric-tundra"] #bunnyStage,
+      html.px-mode [data-theme="electric-tundra"] #bunnyStage,
+      html.px-mode[data-theme="ink-cream"] #bunnyStage,
+      html.px-mode [data-theme="ink-cream"] #bunnyStage {
         background-image: ${SVG_STAGE_NIGHT_LAMP} !important;
-        box-shadow: inset 0 0 0 2px rgba(255, 212, 71, 0.35), 0 0 0 2.5px #FFE47A, 0 4px 0 2.5px #1E130F !important;
       }
 
       .px-tama-svg {
@@ -367,11 +314,11 @@
         100% { transform: translateY(-2px); }
       }
 
-      html.px-mode:not(.sekai-active) #ghMascotVase {
+      html.px-mode #ghMascotVase {
         filter: drop-shadow(0 0 1.5px #FFFFFF) drop-shadow(0 2px 0 #3D2621) !important;
       }
-      html.px-mode:not(.sekai-active) #ghMascotVase canvas,
-      html.px-mode:not(.sekai-active) #ghMascotVase .px-flower-svg {
+      html.px-mode #ghMascotVase canvas,
+      html.px-mode #ghMascotVase .px-flower-svg {
         width: 100%;
         height: 100%;
         image-rendering: pixelated;
@@ -379,306 +326,187 @@
       }
 
       /* ==============================================================
-         3. BẢNG MÀU & ĐỒ HỌA 16-BIT COZY "FOOD TRUCK PUP" TOÀN APP
+         3. ĐỒ HỌA PIXEL 16-BIT — GIỮ 100% MÀU THEME CHÍNH TỪ INDEX
          ============================================================== */
-      html.px-mode:not(.sekai-active) {
+      html.px-mode {
         --font-hand: 'VT323', 'Chakra Petch', monospace;
         --font-body: 'Chakra Petch', 'VT323', monospace;
-        --px-ink: #3D2621;
-        --px-cream: #FFF7E0;
-        --px-panel: #FFE47A;
-        --px-mint: #67D5B5;
-        --px-grass: #86C64E;
-        --px-grass-hi: #B2E26C;
-        --px-grass-sh: #5E9A32;
-        --px-orange: #FF9E44;
-        --px-coral: #F25C54;
-        --ink: #3D2621 !important;
-        --ink-muted: #755342 !important;
-        --shadow-color: #3D2621 !important;
       }
-      html.px-mode:not(.sekai-active).px-full-retro {
+      html.px-mode.px-full-retro {
         --font-body: 'VT323', monospace;
       }
 
-      /* Nền Đồng Cỏ Hoa Vàng Nắng ấm */
-      html.px-mode:not(.sekai-active) body {
+      html.px-mode body {
         font-family: var(--font-body) !important;
-        background-color: #F3D86B !important;
-        background-image: ${SVG_MEADOW_DAY} !important;
-        background-size: 64px 64px !important;
         image-rendering: pixelated;
-        color: #3D2621 !important;
       }
 
-      /* Theme tối -> Đêm Đèn Lồng Đồng Cỏ + vá tương phản chữ sáng dễ đọc! */
-      html.px-mode:not(.sekai-active)[data-theme="electric-tundra"] body,
-      html.px-mode:not(.sekai-active) body[data-theme="electric-tundra"],
-      html.px-mode:not(.sekai-active)[data-theme="ink-cream"] body,
-      html.px-mode:not(.sekai-active) body[data-theme="ink-cream"] {
-        background-color: #4A462B !important;
-        background-image: ${SVG_MEADOW_NIGHT} !important;
-        background-size: 64px 64px !important;
-        color: #FFF6E5 !important;
-      }
-      html.px-mode:not(.sekai-active)[data-theme="electric-tundra"] .top-bar .brand-title,
-      html.px-mode:not(.sekai-active) [data-theme="electric-tundra"] .top-bar .brand-title,
-      html.px-mode:not(.sekai-active)[data-theme="ink-cream"] .top-bar .brand-title,
-      html.px-mode:not(.sekai-active) [data-theme="ink-cream"] .top-bar .brand-title {
-        color: #FFF3A1 !important;
-        text-shadow: 2px 2px 0 #241612 !important;
-      }
-
-      /* Khung thẻ chính: Kem bơ ấm + viền nâu + viền sticker trắng */
-      html.px-mode:not(.sekai-active) .sketch-card,
-      html.px-mode:not(.sekai-active) .mascot-card,
-      html.px-mode:not(.sekai-active) .calendar-card,
-      html.px-mode:not(.sekai-active) .task-card,
-      html.px-mode:not(.sekai-active) .control-strip,
-      html.px-mode:not(.sekai-active) #inkdayCountdownBox,
-      html.px-mode:not(.sekai-active) #inkdayUtilityTray,
-      html.px-mode:not(.sekai-active) .pz-modal,
-      html.px-mode:not(.sekai-active) .modal-sheet {
-        border-radius: 10px !important;
-        border: 3px solid #3D2621 !important;
-        background-color: #FFF7E0 !important;
-        background-image: none !important;
-        color: #3D2621 !important;
+      /* Khung thẻ chính: giữ màu của index, chỉ đổi sang góc vuông & bóng cứng pixel */
+      html.px-mode .sketch-card,
+      html.px-mode .mascot-card,
+      html.px-mode .calendar-card,
+      html.px-mode .task-card,
+      html.px-mode .control-strip,
+      html.px-mode #inkdayCountdownBox,
+      html.px-mode #inkdayUtilityTray,
+      html.px-mode .pz-modal,
+      html.px-mode .modal-sheet {
+        border-radius: 4px !important;
+        border-width: 3px !important;
+        border-style: solid !important;
         box-shadow:
-          inset 0 3px 0 #FFFFFF,
-          inset 0 -3px 0 #EEDBB3,
-          0 0 0 2.5px #FFFFFF,
-          0 5px 0 2.5px rgba(61, 38, 33, 0.88) !important;
+          inset 0 2px 0 rgba(255, 255, 255, 0.22),
+          inset 0 -2px 0 rgba(0, 0, 0, 0.12),
+          4px 4px 0px var(--shadow-color, var(--ink, #221A26)) !important;
       }
 
-      /* Khung điều khiển & Thẻ Linh Vật: Nền Quả Trám Vàng Mật Ong */
-      html.px-mode:not(.sekai-active) .mascot-card,
-      html.px-mode:not(.sekai-active) .control-strip {
-        background-color: #FFE47A !important;
-        background-image: ${SVG_HONEY_DIAMOND} !important;
-        background-size: 24px 24px !important;
+      /* Tiêu đề modal & bong bóng thoại linh vật */
+      html.px-mode .pz-header,
+      html.px-mode .modal-header,
+      html.px-mode .mascot-speech,
+      html.px-mode .speech-bubble {
+        border-radius: 4px !important;
+        border-width: 2.5px !important;
+        box-shadow: 3px 3px 0px var(--shadow-color, var(--ink, #221A26)) !important;
+      }
+
+      /* Thanh đáy Bottom Dock */
+      html.px-mode .bottom-dock {
+        border-radius: 6px !important;
+        border-width: 3px !important;
         box-shadow:
-          inset 0 3px 0 #FFF6BF,
-          inset 0 -3px 0 #E2AE36,
-          0 0 0 2.5px #FFFFFF,
-          0 5px 0 2.5px rgba(61, 38, 33, 0.88) !important;
+          inset 0 2px 0 rgba(255, 255, 255, 0.22),
+          4px 4px 0px var(--shadow-color, var(--ink, #221A26)) !important;
       }
 
-      /* Tiêu đề modal/phố xu: Nền Biển Ngọc Ca-rô (ảnh 3) khi ở chế độ Pixel */
-      html.px-mode:not(.sekai-active) .pz-header,
-      html.px-mode:not(.sekai-active) .modal-header {
-        border-radius: 8px !important;
-        background-color: #86D3EC !important;
-        background-image: ${SVG_SKY_DIAMOND} !important;
-        background-size: 20px 20px !important;
-        border-bottom: 2.5px solid #3D2621 !important;
-      }
-
-      /* Bong bóng thoại Linh Vật -> Hộp thoại Bạc Hà Mint viền trắng (ảnh 3) */
-      html.px-mode:not(.sekai-active) .mascot-speech,
-      html.px-mode:not(.sekai-active) .speech-bubble {
-        border-radius: 8px !important;
-        border: 2.5px solid #3D2621 !important;
-        background: #67D5B5 !important;
-        color: #1B4236 !important;
-        font-weight: 700 !important;
+      /* Nút bấm: giữ nguyên màu của theme (kể cả .primary), chỉ nổi khối 3D pixel */
+      html.px-mode .sketch-btn,
+      html.px-mode .pz-btn,
+      html.px-mode .tidy-adopted-btn,
+      html.px-mode .tidy-toggle-btn,
+      html.px-mode .cd-mini-btn {
+        border-radius: 4px !important;
+        border-width: 2.5px !important;
         box-shadow:
-          inset 0 3px 0 #A2F0D8,
-          inset 0 -3px 0 #46B594,
-          0 0 0 2px #FFFFFF !important;
-      }
-
-      /* Thanh Đáy Bottom Dock -> Thanh Cam Quýt Chấm Sao (ảnh 2, 3, 4) */
-      html.px-mode:not(.sekai-active) .bottom-dock {
-        border-radius: 14px !important;
-        border: 3px solid #3D2621 !important;
-        background-color: #FF9E44 !important;
-        background-image: ${SVG_TANGERINE_DOCK} !important;
-        background-size: 16px 16px !important;
-        box-shadow:
-          inset 0 3px 0 #FFC98A,
-          inset 0 -3px 0 #D97724,
-          0 0 0 3px #FFFFFF,
-          0 5px 0 3px rgba(61, 38, 33, 0.9) !important;
-      }
-
-      /* Các nút chính -> Nút Cỏ Xanh nổi khối 16-bit */
-      html.px-mode:not(.sekai-active) .sketch-btn,
-      html.px-mode:not(.sekai-active) .pz-btn,
-      html.px-mode:not(.sekai-active) .tidy-adopted-btn,
-      html.px-mode:not(.sekai-active) .tidy-toggle-btn,
-      html.px-mode:not(.sekai-active) .cd-mini-btn {
-        border-radius: 8px !important;
-        border: 2.5px solid #3D2621 !important;
-        background: #86C64E !important;
-        color: #FFFFFF !important;
-        text-shadow: 1.5px 1.5px 0 #3D2621, -1px -1px 0 #3D2621, 1px -1px 0 #3D2621, -1px 1px 0 #3D2621 !important;
-        box-shadow:
-          inset 0 3px 0 #B5E673,
-          inset 0 -3px 0 #5E9A32,
-          0 0 0 2px #FFFFFF,
-          0 3px 0 2px #3D2621 !important;
+          inset 0 2px 0 rgba(255, 255, 255, 0.28),
+          inset 0 -2px 0 rgba(0, 0, 0, 0.18),
+          3px 3px 0px var(--shadow-color, var(--ink, #221A26)) !important;
         font-family: 'VT323', 'Chakra Petch', monospace !important;
         font-size: 17.5px !important;
         letter-spacing: 0.4px !important;
         transition: transform 0.06s steps(2, end), box-shadow 0.06s steps(2, end) !important;
       }
 
-      /* Nút Primary (Thêm Lịch / Xác nhận) -> Đỏ Dâu nổi bật */
-      html.px-mode:not(.sekai-active) .sketch-btn.primary,
-      html.px-mode:not(.sekai-active) .pz-btn.primary {
-        background: #F25C54 !important;
-        box-shadow:
-          inset 0 3px 0 #FF948C,
-          inset 0 -3px 0 #C43730,
-          0 0 0 2px #FFFFFF,
-          0 3px 0 2px #3D2621 !important;
+      html.px-mode .sketch-btn:active,
+      html.px-mode .pz-btn:active,
+      html.px-mode .tidy-adopted-btn:active {
+        transform: translate(2px, 2px) !important;
+        box-shadow: inset 0 2px 0 rgba(0, 0, 0, 0.16) !important;
       }
 
-      html.px-mode:not(.sekai-active) .sketch-btn:active,
-      html.px-mode:not(.sekai-active) .pz-btn:active,
-      html.px-mode:not(.sekai-active) .tidy-adopted-btn:active {
-        transform: translateY(3px) !important;
-        box-shadow:
-          inset 0 2px 0 rgba(0, 0, 0, 0.12),
-          0 0 0 2px #FFFFFF !important;
-      }
-
-      /* Huy hiệu Xu & Level trên Top Bar */
-      html.px-mode:not(.sekai-active) .stat-pill,
-      html.px-mode:not(.sekai-active) .pz-coin-pill,
-      html.px-mode:not(.sekai-active) .badge,
-      html.px-mode:not(.sekai-active) .cd-badge {
-        border-radius: 10px !important;
-        border: 2.5px solid #3D2621 !important;
-        background-image: ${SVG_HONEY_DIAMOND} !important;
-        background-size: 20px 20px !important;
-        color: #3D2621 !important;
+      /* Huy hiệu Xu & Level */
+      html.px-mode .stat-pill,
+      html.px-mode .pz-coin-pill,
+      html.px-mode .badge,
+      html.px-mode .cd-badge {
+        border-radius: 4px !important;
+        border-width: 2.5px !important;
         font-family: 'VT323', monospace !important;
         font-size: 19px !important;
         font-weight: 700 !important;
-        box-shadow: 0 0 0 2px #FFFFFF, 0 3px 0 2px #3D2621 !important;
-      }
-      html.px-mode:not(.sekai-active) .stat-pill:first-child {
-        background-image: ${SVG_MINT_DIAMOND} !important;
+        box-shadow: 2px 2px 0px var(--shadow-color, var(--ink, #221A26)) !important;
       }
 
-      /* Các ô ngày trên Lịch & thẻ công việc */
-      html.px-mode:not(.sekai-active) .cal-day,
-      html.px-mode:not(.sekai-active) .day-cell,
-      html.px-mode:not(.sekai-active) .cal-cell {
-        border-radius: 6px !important;
-        border: 2px solid #CBB282 !important;
-        background: #FFFDF5 !important;
-        color: #3D2621 !important;
-        box-shadow: inset 0 -2px 0 #EFE0BD !important;
-      }
-      html.px-mode:not(.sekai-active) .cal-day.today,
-      html.px-mode:not(.sekai-active) .day-cell.today,
-      html.px-mode:not(.sekai-active) .cal-cell.today {
-        border: 2.5px solid #3D2621 !important;
-        background: #86C64E !important;
-        color: #FFFFFF !important;
-        box-shadow: inset 0 2px 0 #B5E673, inset 0 -2px 0 #5E9A32 !important;
-      }
-      html.px-mode:not(.sekai-active) .cal-day.selected,
-      html.px-mode:not(.sekai-active) .day-cell.selected,
-      html.px-mode:not(.sekai-active) .cal-cell.selected {
-        border: 2.5px solid #3D2621 !important;
-        background: #FFE47A !important;
-        color: #3D2621 !important;
-        box-shadow: inset 0 2px 0 #FFF6BF, 0 0 0 2px #FF9E44 !important;
+      /* Ô ngày trên Lịch: KHÔNG đè background để giữ màu theme + bút dạ quang */
+      html.px-mode .cal-day,
+      html.px-mode .day-cell,
+      html.px-mode .cal-cell {
+        border-radius: 3px !important;
       }
 
-      html.px-mode:not(.sekai-active) .task-item,
-      html.px-mode:not(.sekai-active) .shop-item,
-      html.px-mode:not(.sekai-active) .pz-card,
-      html.px-mode:not(.sekai-active) .cd-card,
-      html.px-mode:not(.sekai-active) .sketch-input {
-        border-radius: 8px !important;
-        border: 2.2px solid #3D2621 !important;
-        background: #FFFDF6 !important;
-        color: #3D2621 !important;
-        box-shadow: inset 0 -2px 0 #EEDDB8, 0 2px 0 rgba(61, 38, 33, 0.22) !important;
+      /* Thẻ công việc, shop & ô nhập liệu */
+      html.px-mode .task-item,
+      html.px-mode .shop-item,
+      html.px-mode .pz-card,
+      html.px-mode .cd-card,
+      html.px-mode .sketch-input {
+        border-radius: 4px !important;
+        border-width: 2.5px !important;
+        box-shadow: 2px 2px 0px var(--shadow-color, var(--ink, #221A26)) !important;
       }
 
-      html.px-mode:not(.sekai-active) .task-check {
-        border-radius: 5px !important;
-        border: 2.5px solid #3D2621 !important;
+      html.px-mode .task-check {
+        border-radius: 2px !important;
+        border-width: 2.5px !important;
       }
 
-      /* Thanh XP / Năng Lượng kiểu thanh đỏ-cam bóng 16-bit */
-      html.px-mode:not(.sekai-active) .xp-track,
-      html.px-mode:not(.sekai-active) .pz-bar-track,
-      html.px-mode:not(.sekai-active) .energy-track {
-        border-radius: 5px !important;
-        border: 2.5px solid #3D2621 !important;
-        background: #5B3D32 !important;
-        box-shadow: 0 0 0 1.5px #FFFFFF !important;
+      /* Thanh XP / Năng lượng: giữ màu theme, phủ thêm ánh bóng 16-bit */
+      html.px-mode .xp-track,
+      html.px-mode .pz-bar-track,
+      html.px-mode .energy-track {
+        border-radius: 3px !important;
+        border-width: 2.5px !important;
       }
-      html.px-mode:not(.sekai-active) .xp-bar-fill,
-      html.px-mode:not(.sekai-active) .pz-bar-fill,
-      html.px-mode:not(.sekai-active) .energy-fill {
-        background: #F25C54 !important;
-        background-image: linear-gradient(180deg, #FF9990 0%, #FF9990 32%, #F25C54 32%, #F25C54 78%, #C73A32 78%) !important;
+      html.px-mode .xp-bar-fill,
+      html.px-mode .pz-bar-fill,
+      html.px-mode .energy-fill {
+        border-radius: 0 !important;
+        background-image: linear-gradient(
+          180deg,
+          rgba(255, 255, 255, 0.32) 0%,
+          rgba(255, 255, 255, 0.32) 32%,
+          transparent 32%,
+          transparent 78%,
+          rgba(0, 0, 0, 0.2) 78%
+        ) !important;
       }
 
-      html.px-mode:not(.sekai-active) .theme-dot {
-        border-radius: 5px !important;
-        border: 2px solid #3D2621 !important;
-        box-shadow: 0 0 0 1.5px #FFFFFF !important;
+      html.px-mode .theme-dot {
+        border-radius: 3px !important;
+        border-width: 2px !important;
       }
 
-      /* Tiêu đề & chữ Pixel ấm áp đầy đủ dấu tiếng Việt */
-      html.px-mode:not(.sekai-active) h1,
-      html.px-mode:not(.sekai-active) h2,
-      html.px-mode:not(.sekai-active) h3,
-      html.px-mode:not(.sekai-active) .brand-title,
-      html.px-mode:not(.sekai-active) .modal-title,
-      html.px-mode:not(.sekai-active) .pz-title,
-      html.px-mode:not(.sekai-active) .cal-month-title,
-      html.px-mode:not(.sekai-active) .section-title {
+      /* Tiêu đề: giữ nguyên màu chữ của theme sáng lẫn tối */
+      html.px-mode h1,
+      html.px-mode h2,
+      html.px-mode h3,
+      html.px-mode .brand-title,
+      html.px-mode .modal-title,
+      html.px-mode .pz-title,
+      html.px-mode .cal-month-title,
+      html.px-mode .section-title {
         font-family: 'VT323', monospace !important;
         letter-spacing: 0.6px !important;
         font-size: 1.38em;
         line-height: 1.15;
-        color: #3D2621 !important;
       }
 
-      html.px-mode:not(.sekai-active) .pz-tab,
-      html.px-mode:not(.sekai-active) .shop-tab-btn {
-        border-radius: 7px !important;
-        border: 2px solid #3D2621 !important;
-        background: #FFF3C4 !important;
-        color: #3D2621 !important;
+      html.px-mode .pz-tab,
+      html.px-mode .shop-tab-btn {
+        border-radius: 4px !important;
+        border-width: 2px !important;
         font-family: 'VT323', 'Chakra Petch', monospace !important;
         font-size: 16px !important;
       }
-      html.px-mode:not(.sekai-active) .pz-tab.active,
-      html.px-mode:not(.sekai-active) .shop-tab-btn.active {
-        background: #86C64E !important;
-        color: #FFFFFF !important;
-        text-shadow: 1px 1px 0 #3D2621 !important;
-      }
 
-      html.px-mode:not(.sekai-active).px-full-retro body,
-      html.px-mode:not(.sekai-active).px-full-retro p,
-      html.px-mode:not(.sekai-active).px-full-retro span,
-      html.px-mode:not(.sekai-active).px-full-retro div,
-      html.px-mode:not(.sekai-active).px-full-retro input,
-      html.px-mode:not(.sekai-active).px-full-retro textarea {
+      html.px-mode.px-full-retro body,
+      html.px-mode.px-full-retro p,
+      html.px-mode.px-full-retro span,
+      html.px-mode.px-full-retro div,
+      html.px-mode.px-full-retro input,
+      html.px-mode.px-full-retro textarea {
         font-family: 'VT323', monospace !important;
         letter-spacing: 0.35px;
       }
-      html.px-mode:not(.sekai-active).px-full-retro .task-title,
-      html.px-mode:not(.sekai-active).px-full-retro .speech-bubble,
-      html.px-mode:not(.sekai-active).px-full-retro .mascot-speech {
+      html.px-mode.px-full-retro .task-title,
+      html.px-mode.px-full-retro .speech-bubble,
+      html.px-mode.px-full-retro .mascot-speech {
         font-size: 18px !important;
         line-height: 1.25 !important;
       }
 
-      html.px-mode:not(.sekai-active) .pz-wheel-rotator,
-      html.px-mode:not(.sekai-active) .pz-wheel-center {
+      html.px-mode .pz-wheel-rotator,
+      html.px-mode .pz-wheel-center {
         border-radius: 50% !important;
       }
 
@@ -697,7 +525,7 @@
           transparent 3px
         );
       }
-      html.px-mode:not(.sekai-active).px-crt-on #px-overlay-crt { display: block; }
+      html.px-mode.px-crt-on #px-overlay-crt { display: block; }
 
       /* Bụi ô vuông 16-bit & nhãn phản ứng GOOD!/AWES! khi chạm */
       .px-spark-bit {
@@ -939,7 +767,7 @@
       }
 
       /* ==============================================================
-         5. FIX CHUẨN LỊCH TRÊN ĐIỆN THOẠI (KHỚP THẲNG CỘT THỨ & NGÀY Ở MỌI CHẾ ĐỘ)
+         5. FIX CHUẨN LỊCH TRÊN ĐIỆN THOẠI (KHỚP THẲNG CỘT THỨ & NGÀY)
          ============================================================== */
       .calendar-card {
         overflow-x: hidden !important;
@@ -1024,30 +852,30 @@
           padding: 3px 7px !important;
           font-size: 11px !important;
         }
-        html.px-mode:not(.sekai-active) .px-cal-weekdays-fixed > *,
-        html.px-mode:not(.sekai-active) .px-cal-days-fixed > * {
+        html.px-mode .px-cal-weekdays-fixed > *,
+        html.px-mode .px-cal-days-fixed > * {
           font-size: 14px !important;
         }
-        html.px-mode:not(.sekai-active) .pz-tabs { gap: 4px !important; }
-        html.px-mode:not(.sekai-active) .pz-tab {
+        html.px-mode .pz-tabs { gap: 4px !important; }
+        html.px-mode .pz-tab {
           font-size: 12.5px !important;
           padding: 5px 2px !important;
           line-height: 1.08 !important;
           letter-spacing: 0 !important;
         }
-        html.px-mode:not(.sekai-active) .pz-btn {
+        html.px-mode .pz-btn {
           font-size: 14px !important;
           padding: 6px 7px !important;
         }
-        html.px-mode:not(.sekai-active) .bottom-dock .sketch-btn {
+        html.px-mode .bottom-dock .sketch-btn {
           font-size: 14.5px !important;
           padding: 7px 6px !important;
           white-space: nowrap !important;
         }
-        html.px-mode:not(.sekai-active) #inkdayUtilityTray.collapsed {
+        html.px-mode #inkdayUtilityTray.collapsed {
           bottom: calc(84px + env(safe-area-inset-bottom)) !important;
         }
-        html.px-mode:not(.sekai-active) #inkdayCountdownBox .cd-title {
+        html.px-mode #inkdayCountdownBox .cd-title {
           font-size: 15px !important;
         }
       }
@@ -1109,7 +937,7 @@
     if (typeof window.playSound !== 'function' || window.playSound._pxWrapped) return;
     const origPlaySound = window.playSound;
     window.playSound = function (type) {
-      if (isPixelActive() && cfg.sfx8bit && !isSekaiActive()) {
+      if (isPixelActive() && cfg.sfx8bit) {
         play8BitSfx(type || 'tap');
         return;
       }
@@ -1227,7 +1055,6 @@
   }
 
   function renderAutoPixelMascot() {
-    if (isSekaiActive()) return;
     const host = document.getElementById('bunnySvgHost');
     const layer = ensureMascotLayer();
     if (!host || !layer) return;
@@ -1284,758 +1111,758 @@
     "V": "#B084F5",
     "v": "#6F47B8",
     "N": "#243154"
-};
+  };
 
   const MASCOT_SPRITES = {
     "bunny": [
-        [
-            "........................",
-            "......KK........KK......",
-            ".....KWWK......KWWK.....",
-            ".....KWPWK....KWPWK.....",
-            ".....KWPWK....KWPWK.....",
-            ".....KWPWK....KWPWK.....",
-            ".....KWPWK....KWPWK.....",
-            ".....KWWCKKKKKKCWWK.....",
-            "....KWWWWWWWWWWWWWWK....",
-            "...KWWWWWWWWWWWWWWWCK...",
-            "...KWWWWWWWWWWWWWWWCK...",
-            "...KWWWKWWWWWWWWKWWCK...",
-            "...KWWpWWWWWWWWWWpWCK...",
-            "...KWWWWWWWkkWWWWWSCK...",
-            "....KWWWWWWpWWWWWSSK....",
-            "....KKWWWWWWWWWWWWKK....",
-            "...KWWKWWCCCCCCWWKWWK...",
-            "...KWWKWWWWWWWWWWKWWK...",
-            "...KSSKWWWWWWWWWWKSSK...",
-            "....KKKCCWWWWWWCCKKK....",
-            ".....KKCCSKKKKSCCKK.....",
-            "......KKKK....KKKK......",
-            ".....ZZZZZZZZZZZZZZ.....",
-            "........................"
-        ],
-        [
-            ".....KK..........KK.....",
-            "....KWWK........KWWK....",
-            "....KWPWK......KWPWK....",
-            ".....KWPWK....KWPWK.....",
-            ".....KWPWK....KWPWK.....",
-            ".....KWPWK....KWPWK.....",
-            ".....KWWCKKKKKKCWWK.....",
-            "....KWWWWWWWWWWWWWWK....",
-            "...KWWWWWWWWWWWWWWWCK...",
-            "...KWWWWWWWWWWWWWWWCK...",
-            "...KWWWKWWWWWWWWKWWCK...",
-            "...KWWpWWWWWWWWWWpWCK...",
-            "...KWWWWWWWkkWWWWWSCK...",
-            "....KWWWWWWpWWWWWSSK....",
-            "...KKKWWWWWWWWWWWWKKK...",
-            "..KWWWKWWCCCCCCWWKWWWK..",
-            "..KSSWKWWWWWWWWWWKWSSK..",
-            "...KK.KWWWWWWWWWWK.KK...",
-            "......KCCWWWWWWCCK......",
-            ".....KKCCSKKKKSCCKK.....",
-            "......KKKK....KKKK......",
-            "........................",
-            "......ZZZZZZZZZZZZ......",
-            "........................"
-        ]
+      [
+        "........................",
+        "......KK........KK......",
+        ".....KWWK......KWWK.....",
+        ".....KWPWK....KWPWK.....",
+        ".....KWPWK....KWPWK.....",
+        ".....KWPWK....KWPWK.....",
+        ".....KWPWK....KWPWK.....",
+        ".....KWWCKKKKKKCWWK.....",
+        "....KWWWWWWWWWWWWWWK....",
+        "...KWWWWWWWWWWWWWWWCK...",
+        "...KWWWWWWWWWWWWWWWCK...",
+        "...KWWWKWWWWWWWWKWWCK...",
+        "...KWWpWWWWWWWWWWpWCK...",
+        "...KWWWWWWWkkWWWWWSCK...",
+        "....KWWWWWWpWWWWWSSK....",
+        "....KKWWWWWWWWWWWWKK....",
+        "...KWWKWWCCCCCCWWKWWK...",
+        "...KWWKWWWWWWWWWWKWWK...",
+        "...KSSKWWWWWWWWWWKSSK...",
+        "....KKKCCWWWWWWCCKKK....",
+        ".....KKCCSKKKKSCCKK.....",
+        "......KKKK....KKKK......",
+        ".....ZZZZZZZZZZZZZZ.....",
+        "........................"
+      ],
+      [
+        ".....KK..........KK.....",
+        "....KWWK........KWWK....",
+        "....KWPWK......KWPWK....",
+        ".....KWPWK....KWPWK.....",
+        ".....KWPWK....KWPWK.....",
+        ".....KWPWK....KWPWK.....",
+        ".....KWWCKKKKKKCWWK.....",
+        "....KWWWWWWWWWWWWWWK....",
+        "...KWWWWWWWWWWWWWWWCK...",
+        "...KWWWWWWWWWWWWWWWCK...",
+        "...KWWWKWWWWWWWWKWWCK...",
+        "...KWWpWWWWWWWWWWpWCK...",
+        "...KWWWWWWWkkWWWWWSCK...",
+        "....KWWWWWWpWWWWWSSK....",
+        "...KKKWWWWWWWWWWWWKKK...",
+        "..KWWWKWWCCCCCCWWKWWWK..",
+        "..KSSWKWWWWWWWWWWKWSSK..",
+        "...KK.KWWWWWWWWWWK.KK...",
+        "......KCCWWWWWWCCK......",
+        ".....KKCCSKKKKSCCKK.....",
+        "......KKKK....KKKK......",
+        "........................",
+        "......ZZZZZZZZZZZZ......",
+        "........................"
+      ]
     ],
     "shiba": [
-        [
-            "........................",
-            "........................",
-            "........................",
-            "......KK........KK......",
-            ".....KooK......KooK.....",
-            "....KOOoK......KoOOK....",
-            "....KOoOKKKKKKKKoOOK....",
-            "....KOOOOOOOOOOOOOoK....",
-            "...KOOOOOOOOOOOOOOOoK...",
-            "...KOOOOOOOOOOOOOOOoK...",
-            "...KOOOKOOOOOOOOKOOoK...",
-            "...KOCCWOOOKKOOOWCCoK...",
-            "...KCCWWWWWKKWWWWCCSK...",
-            "....KWWWWWWWRWWWWWCSK...",
-            "....KKWWWWWWWWWWWWKK....",
-            "...KooKWWCCCCCCWWKooK...",
-            "...KOOKWWWWWWWWWWKOOK...",
-            "...KOOKWWWWWWWWWWKOOK...",
-            "...KCCKWWWWWWWWWWKCCK...",
-            "....KKKCCWWWWWWCCKKK....",
-            ".....KKCCSKKKKSCCKK.....",
-            "......KKKK....KKKK......",
-            ".....ZZZZZZZZZZZZZZ.....",
-            "........................"
-        ],
-        [
-            "........................",
-            "........................",
-            ".....KK..........KK.....",
-            "....KooK........KooK....",
-            "...KOOoK........KoOOK...",
-            "....KOoOKKKKKKKKoOOK....",
-            "....KOOOOOOOOOOOOOoK....",
-            "...KOOOOOOOOOOOOOOOoK...",
-            "...KOOOOOOOOOOOOOOOoK...",
-            "...KOOOKOOOOOOOOKOOoK...",
-            "...KOCCWOOOKKOOOWCCoK...",
-            "...KCCWWWWWKKWWWWCCSK...",
-            "....KWWWWWWWRWWWWWCSK...",
-            "....KKWWWWWWWWWWWWKK....",
-            "..KoooKWWCCCCCCWWKoooK..",
-            "..KOOOKWWWWWWWWWWKOOOK..",
-            "..KCCOKWWWWWWWWWWKOCCK..",
-            "...KK.KWWWWWWWWWWK.KK...",
-            "......KCCWWWWWWCCK......",
-            ".....KKCCSKKKKSCCKK.....",
-            "......KKKK....KKKK......",
-            "........................",
-            "......ZZZZZZZZZZZZ......",
-            "........................"
-        ]
+      [
+        "........................",
+        "........................",
+        "........................",
+        "......KK........KK......",
+        ".....KooK......KooK.....",
+        "....KOOoK......KoOOK....",
+        "....KOoOKKKKKKKKoOOK....",
+        "....KOOOOOOOOOOOOOoK....",
+        "...KOOOOOOOOOOOOOOOoK...",
+        "...KOOOOOOOOOOOOOOOoK...",
+        "...KOOOKOOOOOOOOKOOoK...",
+        "...KOCCWOOOKKOOOWCCoK...",
+        "...KCCWWWWWKKWWWWCCSK...",
+        "....KWWWWWWWRWWWWWCSK...",
+        "....KKWWWWWWWWWWWWKK....",
+        "...KooKWWCCCCCCWWKooK...",
+        "...KOOKWWWWWWWWWWKOOK...",
+        "...KOOKWWWWWWWWWWKOOK...",
+        "...KCCKWWWWWWWWWWKCCK...",
+        "....KKKCCWWWWWWCCKKK....",
+        ".....KKCCSKKKKSCCKK.....",
+        "......KKKK....KKKK......",
+        ".....ZZZZZZZZZZZZZZ.....",
+        "........................"
+      ],
+      [
+        "........................",
+        "........................",
+        ".....KK..........KK.....",
+        "....KooK........KooK....",
+        "...KOOoK........KoOOK...",
+        "....KOoOKKKKKKKKoOOK....",
+        "....KOOOOOOOOOOOOOoK....",
+        "...KOOOOOOOOOOOOOOOoK...",
+        "...KOOOOOOOOOOOOOOOoK...",
+        "...KOOOKOOOOOOOOKOOoK...",
+        "...KOCCWOOOKKOOOWCCoK...",
+        "...KCCWWWWWKKWWWWCCSK...",
+        "....KWWWWWWWRWWWWWCSK...",
+        "....KKWWWWWWWWWWWWKK....",
+        "..KoooKWWCCCCCCWWKoooK..",
+        "..KOOOKWWWWWWWWWWKOOOK..",
+        "..KCCOKWWWWWWWWWWKOCCK..",
+        "...KK.KWWWWWWWWWWK.KK...",
+        "......KCCWWWWWWCCK......",
+        ".....KKCCSKKKKSCCKK.....",
+        "......KKKK....KKKK......",
+        "........................",
+        "......ZZZZZZZZZZZZ......",
+        "........................"
+      ]
     ],
     "seal": [
-        [
-            "........................",
-            "........................",
-            "........................",
-            "........................",
-            "........................",
-            ".......KKKKKKKKKK.......",
-            ".....KKAAABBBBBBBKK.....",
-            "....KAABBBBBBBBBBBbK....",
-            "...KAAABBBBBBBBBBBbbK...",
-            "...KABBBBBBBBBBBBBbbK...",
-            "...KBBBKBBBBBBBBKbbbK...",
-            "...KBBpBBWWKKWWBBpbbK...",
-            "...KBBBBWWKWWKWWBBBBK...",
-            "..KKBBBBWWWWWWWWBBBBKK..",
-            ".KbbKBBWWWWWWWWWWBBKbbK.",
-            ".KbdKBBWWWWWWWWWWBBKdbK.",
-            "..KKKBBBWWWWWWWWBBBKKK..",
-            "...KBBBBCCWWWWCCBBBBK...",
-            "...KbbBBBCCCCCCBBBbbK...",
-            "....KbbbBBBBBBBBbbbK....",
-            ".....KKddbbbbbbddKK.....",
-            ".......KKKKKKKKKK.......",
-            ".....ZZZZZZZZZZZZZZ.....",
-            "........................"
-        ],
-        [
-            "........................",
-            "........................",
-            "........................",
-            "........................",
-            ".......KKKKKKKKKK.......",
-            ".....KKAAABBBBBBBKK.....",
-            "....KAABBBBBBBBBBBbK....",
-            "...KAAABBBBBBBBBBBbbK...",
-            "...KABBBBBBBBBBBBBbbK...",
-            "...KBBBKBBBBBBBBKbbbK...",
-            "...KBBpBBWWKKWWBBpbbK...",
-            "..KKBBBBWWKWWKWWBBBBKK..",
-            ".KbbKBBBWWWWWWWWBBBKbbK.",
-            ".KbdKBBWWWWWWWWWWBBKdbK.",
-            "..KKKBBWWWWWWWWWWBBKKK..",
-            "...KBBBBWWWWWWWWBBBBK...",
-            "...KBBBBCCWWWWCCBBBBK...",
-            "....KbbBBCCCCCCBBbbK....",
-            ".....KKddbbbbbbddKK.....",
-            ".......KKKKKKKKKK.......",
-            "...................A....",
-            "..................ABA...",
-            "......ZZZZZZZZZZZZ......",
-            "........................"
-        ]
+      [
+        "........................",
+        "........................",
+        "........................",
+        "........................",
+        "........................",
+        ".......KKKKKKKKKK.......",
+        ".....KKAAABBBBBBBKK.....",
+        "....KAABBBBBBBBBBBbK....",
+        "...KAAABBBBBBBBBBBbbK...",
+        "...KABBBBBBBBBBBBBbbK...",
+        "...KBBBKBBBBBBBBKbbbK...",
+        "...KBBpBBWWKKWWBBpbbK...",
+        "...KBBBBWWKWWKWWBBBBK...",
+        "..KKBBBBWWWWWWWWBBBBKK..",
+        ".KbbKBBWWWWWWWWWWBBKbbK.",
+        ".KbdKBBWWWWWWWWWWBBKdbK.",
+        "..KKKBBBWWWWWWWWBBBKKK..",
+        "...KBBBBCCWWWWCCBBBBK...",
+        "...KbbBBBCCCCCCBBBbbK...",
+        "....KbbbBBBBBBBBbbbK....",
+        ".....KKddbbbbbbddKK.....",
+        ".......KKKKKKKKKK.......",
+        ".....ZZZZZZZZZZZZZZ.....",
+        "........................"
+      ],
+      [
+        "........................",
+        "........................",
+        "........................",
+        "........................",
+        ".......KKKKKKKKKK.......",
+        ".....KKAAABBBBBBBKK.....",
+        "....KAABBBBBBBBBBBbK....",
+        "...KAAABBBBBBBBBBBbbK...",
+        "...KABBBBBBBBBBBBBbbK...",
+        "...KBBBKBBBBBBBBKbbbK...",
+        "...KBBpBBWWKKWWBBpbbK...",
+        "..KKBBBBWWKWWKWWBBBBKK..",
+        ".KbbKBBBWWWWWWWWBBBKbbK.",
+        ".KbdKBBWWWWWWWWWWBBKdbK.",
+        "..KKKBBWWWWWWWWWWBBKKK..",
+        "...KBBBBWWWWWWWWBBBBK...",
+        "...KBBBBCCWWWWCCBBBBK...",
+        "....KbbBBCCCCCCBBbbK....",
+        ".....KKddbbbbbbddKK.....",
+        ".......KKKKKKKKKK.......",
+        "...................A....",
+        "..................ABA...",
+        "......ZZZZZZZZZZZZ......",
+        "........................"
+      ]
     ],
     "swan": [
-        [
-            "........................",
-            "........................",
-            "........KKKKKK..........",
-            ".......KWWWWWWK.........",
-            "......KWWWKWWWWK........",
-            ".....KOOWpWWWWCK........",
-            ".....KooK.KWWWCK........",
-            "......KK..KWWWCK.....K..",
-            "..........KWWWCK....KWK.",
-            ".........KWWWWCK...KWWWK",
-            ".........KWWWWCKKKKWWWWK",
-            "........KWWWWWWWWWWWWCCK",
-            ".......KWWWWWCWWWWWWWCCK",
-            "......KWWWWWWSSWWWWWSSCK",
-            "......KWWWWWWWWWWSSWWSSK",
-            ".......KWWWWWWSSSSWWSSK.",
-            "........KCCCCCCCCCCCCK..",
-            ".........KKKKKKKKKKKK...",
-            "....MMM..MMMMMM..MMM....",
-            "..MM..MMMM....MMMM..MM..",
-            ".....bb..bbbbbb..bb.....",
-            "........................",
-            "........................",
-            "........................"
-        ],
-        [
-            "........................",
-            "........KKKKKK..........",
-            ".......KWWWWWWK.........",
-            "......KWWWKWWWWK........",
-            ".....KOOWpWWWWCK....Y...",
-            ".....KooK.KWWWCK...K....",
-            "......KK..KWWWCK..KWK...",
-            "..........KWWWCK.KWWWK..",
-            ".........KWWWWCKKWWWWWK.",
-            ".........KWWWWWWWWWWWWCK",
-            "........KWWWWWCWWWWWWWCK",
-            ".......KWWWWWWSSWWWWWSCK",
-            "......KWWWWWWWWWWSSWWSSK",
-            ".......KWWWWWWSSSSWWSSK.",
-            "........KCCCCCCCCCCCCK..",
-            ".........KKKKKKKKKKKK...",
-            "........................",
-            "...MMMM..MMMMMM..MMMM...",
-            ".MM....MMMM..MMMM....MM.",
-            "....bbbb....bbbb........",
-            "........................",
-            "........................",
-            "........................",
-            "........................"
-        ]
+      [
+        "........................",
+        "........................",
+        "........KKKKKK..........",
+        ".......KWWWWWWK.........",
+        "......KWWWKWWWWK........",
+        ".....KOOWpWWWWCK........",
+        ".....KooK.KWWWCK........",
+        "......KK..KWWWCK.....K..",
+        "..........KWWWCK....KWK.",
+        ".........KWWWWCK...KWWWK",
+        ".........KWWWWCKKKKWWWWK",
+        "........KWWWWWWWWWWWWCCK",
+        ".......KWWWWWCWWWWWWWCCK",
+        "......KWWWWWWSSWWWWWSSCK",
+        "......KWWWWWWWWWWSSWWSSK",
+        ".......KWWWWWWSSSSWWSSK.",
+        "........KCCCCCCCCCCCCK..",
+        ".........KKKKKKKKKKKK...",
+        "....MMM..MMMMMM..MMM....",
+        "..MM..MMMM....MMMM..MM..",
+        ".....bb..bbbbbb..bb.....",
+        "........................",
+        "........................",
+        "........................"
+      ],
+      [
+        "........................",
+        "........KKKKKK..........",
+        ".......KWWWWWWK.........",
+        "......KWWWKWWWWK........",
+        ".....KOOWpWWWWCK....Y...",
+        ".....KooK.KWWWCK...K....",
+        "......KK..KWWWCK..KWK...",
+        "..........KWWWCK.KWWWK..",
+        ".........KWWWWCKKWWWWWK.",
+        ".........KWWWWWWWWWWWWCK",
+        "........KWWWWWCWWWWWWWCK",
+        ".......KWWWWWWSSWWWWWSCK",
+        "......KWWWWWWWWWWSSWWSSK",
+        ".......KWWWWWWSSSSWWSSK.",
+        "........KCCCCCCCCCCCCK..",
+        ".........KKKKKKKKKKKK...",
+        "........................",
+        "...MMMM..MMMMMM..MMMM...",
+        ".MM....MMMM..MMMM....MM.",
+        "....bbbb....bbbb........",
+        "........................",
+        "........................",
+        "........................",
+        "........................"
+      ]
     ]
-};
+  };
 
   const ACCESSORY_SPRITES = {
     "chef": [
-        ".........KKKKKK.........",
-        ".......KKWWWWWWKK.......",
-        "......KWWWWWWWWWWK......",
-        "......KWWCWWWWCWWK......",
-        ".......KCCCCCCCCK.......",
-        ".......KSSSSSSSSK.......",
-        "........KKKKKKKK........",
-        "........................",
-        "........................",
-        "........................",
-        "........................",
-        "........................",
-        "........................",
-        "........................",
-        ".......KRRKKKKRRK.......",
-        "......KRRpRRRRpRRK......",
-        ".......KKKKKKKKKK.......",
-        "........................",
-        "........................",
-        "........................",
-        "........................",
-        "........................",
-        "........................",
-        "........................"
+      ".........KKKKKK.........",
+      ".......KKWWWWWWKK.......",
+      "......KWWWWWWWWWWK......",
+      "......KWWCWWWWCWWK......",
+      ".......KCCCCCCCCK.......",
+      ".......KSSSSSSSSK.......",
+      "........KKKKKKKK........",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      ".......KRRKKKKRRK.......",
+      "......KRRpRRRRpRRK......",
+      ".......KKKKKKKKKK.......",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................"
     ],
     "crown": [
-        ".........K....K.........",
-        "........KGYGGYGK........",
-        ".......KGYRGGYRGK.......",
-        ".......KGGgGGgGGK.......",
-        "........KKKKKKKK........",
-        "........................",
-        "........................",
-        "........................",
-        "........................",
-        "........................",
-        "........................",
-        "........................",
-        "........................",
-        "........................",
-        "......KRRKKKKKKRRK......",
-        ".....KRRrRRRRRRrRRK.....",
-        "......KKKKKKKKKKKK......",
-        "........................",
-        "........................",
-        "........................",
-        "........................",
-        "........................",
-        "........................",
-        "........................"
+      ".........K....K.........",
+      "........KGYGGYGK........",
+      ".......KGYRGGYRGK.......",
+      ".......KGGgGGgGGK.......",
+      "........KKKKKKKK........",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "......KRRKKKKKKRRK......",
+      ".....KRRrRRRRRRrRRK.....",
+      "......KKKKKKKKKKKK......",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................"
     ],
     "tarot": [
-        "..........GGGG..........",
-        ".........GYY..Y.........",
-        ".........GG.............",
-        "..........GGGG..........",
-        "........................",
-        "........................",
-        ".GGGG..............GGGG.",
-        ".GNNG..............GNNG.",
-        ".GNYG..............GNGG.",
-        ".GNNG..............GNNG.",
-        ".GGGG..............GGGG.",
-        "........................",
-        "........................",
-        "........................",
-        ".....GNNNNNNNNNNNNG.....",
-        "....GNNNNNNGGNNNNNNG....",
-        ".....GGGGGGGGGGGGGG.....",
-        "........................",
-        "........................",
-        "........................",
-        "........................",
-        "........................",
-        "........................",
-        "........................"
+      "..........GGGG..........",
+      ".........GYY..Y.........",
+      ".........GG.............",
+      "..........GGGG..........",
+      "........................",
+      "........................",
+      ".GGGG..............GGGG.",
+      ".GNNG..............GNNG.",
+      ".GNYG..............GNGG.",
+      ".GNNG..............GNNG.",
+      ".GGGG..............GGGG.",
+      "........................",
+      "........................",
+      "........................",
+      ".....GNNNNNNNNNNNNG.....",
+      "....GNNNNNNGGNNNNNNG....",
+      ".....GGGGGGGGGGGGGG.....",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................"
     ],
     "witch": [
-        "...........KK...........",
-        "..........KllK..........",
-        ".........KlllFK.........",
-        "........KllllFFK........",
-        ".......KlRRGRRFFK.......",
-        ".....KKllllllllFFKK.....",
-        "......KKKKKKKKKKKK......",
-        "........................",
-        "........................",
-        "........................",
-        "........................",
-        "........................",
-        "........................",
-        "........................",
-        "......KllllllllllK......",
-        ".......KLLWWWWLLK.......",
-        "........KKKKKKKK........",
-        "........................",
-        "........................",
-        "........................",
-        "........................",
-        "........................",
-        "........................",
-        "........................"
+      "...........KK...........",
+      "..........KllK..........",
+      ".........KlllFK.........",
+      "........KllllFFK........",
+      ".......KlRRGRRFFK.......",
+      ".....KKllllllllFFKK.....",
+      "......KKKKKKKKKKKK......",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "......KllllllllllK......",
+      ".......KLLWWWWLLK.......",
+      "........KKKKKKKK........",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................"
     ],
     "celestial": [
-        "....Y......VV......Y....",
-        "........KVVMMVVK........",
-        ".......KVVVVVVvVK.......",
-        "........KKKKKKKK........",
-        "..G..................G..",
-        "........................",
-        "........................",
-        "........................",
-        "........................",
-        "........................",
-        "........................",
-        "........................",
-        "........................",
-        "........................",
-        "......UVVVVVVVVVVU......",
-        ".....UVVYVVVVMMVvVU.....",
-        "......UUUUUUUUUUUU......",
-        "........................",
-        "........................",
-        "........................",
-        "........................",
-        "........................",
-        "........................",
-        "........................"
+      "....Y......VV......Y....",
+      "........KVVMMVVK........",
+      ".......KVVVVVVvVK.......",
+      "........KKKKKKKK........",
+      "..G..................G..",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "......UVVVVVVVVVVU......",
+      ".....UVVYVVVVMMVvVU.....",
+      "......UUUUUUUUUUUU......",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................"
     ],
     "ribbon": [
-        "........................",
-        "........................",
-        "........................",
-        "......KKKK....KKKK......",
-        ".....KRRRRK..KRRRRK.....",
-        ".....KpRRRRKKRRRRpK.....",
-        "......KKRRRRRRRRKK......",
-        "........KKRrRRKK........",
-        "........................",
-        "........................",
-        "........................",
-        "........................",
-        "........................",
-        "........................",
-        ".......KPPKKKKPPK.......",
-        "......KpRRRRRRRRpK......",
-        ".......KKKKKKKKKK.......",
-        "........................",
-        "........................",
-        "........................",
-        "........................",
-        "........................",
-        "........................",
-        "........................"
+      "........................",
+      "........................",
+      "........................",
+      "......KKKK....KKKK......",
+      ".....KRRRRK..KRRRRK.....",
+      ".....KpRRRRKKRRRRpK.....",
+      "......KKRRRRRRRRKK......",
+      "........KKRrRRKK........",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      ".......KPPKKKKPPK.......",
+      "......KpRRRRRRRRpK......",
+      ".......KKKKKKKKKK.......",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................"
     ],
     "sakura": [
-        "........................",
-        "...............PP.......",
-        "..............PPYP......",
-        "...............PP.......",
-        "................p.......",
-        "........................",
-        ".P......................",
-        "........................",
-        ".....................P..",
-        "........................",
-        "........................",
-        "........................",
-        "........................",
-        "........................",
-        ".....KPPWWWWWWWWPPK.....",
-        "....KPPPPpRRRRpPPPPK....",
-        ".....KKKKKKKKKKKKKK.....",
-        "........................",
-        "........................",
-        "........................",
-        "........................",
-        "........................",
-        "........................",
-        "........................"
+      "........................",
+      "...............PP.......",
+      "..............PPYP......",
+      "...............PP.......",
+      "................p.......",
+      "........................",
+      ".P......................",
+      "........................",
+      ".....................P..",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      ".....KPPWWWWWWWWPPK.....",
+      "....KPPPPpRRRRpPPPPK....",
+      ".....KKKKKKKKKKKKKK.....",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................"
     ],
     "angel": [
-        ".......GGGGGGGGGG.......",
-        "......GYggggggggYG......",
-        ".......GGGGGGGGGG.......",
-        "........................",
-        "........................",
-        "........................",
-        "........................",
-        "........................",
-        "........................",
-        ".KK..................KK.",
-        "KWWK................KWWK",
-        "KWWCK..............KCWWK",
-        ".KSCK..............KCSK.",
-        "..KK..................KK",
-        ".......GGGGGGGGGG.......",
-        ".........GGYYGG.........",
-        "..........GGGG..........",
-        "........................",
-        "........................",
-        "........................",
-        "........................",
-        "........................",
-        "........................",
-        "........................"
+      ".......GGGGGGGGGG.......",
+      "......GYggggggggYG......",
+      ".......GGGGGGGGGG.......",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      ".KK..................KK.",
+      "KWWK................KWWK",
+      "KWWCK..............KCWWK",
+      ".KSCK..............KCSK.",
+      "..KK..................KK",
+      ".......GGGGGGGGGG.......",
+      ".........GGYYGG.........",
+      "..........GGGG..........",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................"
     ],
     "glasses": [
-        "........................",
-        "........................",
-        "........................",
-        "........................",
-        "........................",
-        "........................",
-        "........................",
-        "........................",
-        "........................",
-        "....KKKKKK....KKKKKK....",
-        "...KRRRRRRK..KMMMMMMK...",
-        "...KRWRRRRKKKKMWMMMMK...",
-        "....KKKKKK....KKKKKK....",
-        "........................",
-        "........................",
-        "........................",
-        "........................",
-        "........................",
-        "........................",
-        "........................",
-        "........................",
-        "........................",
-        "........................",
-        "........................"
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "....KKKKKK....KKKKKK....",
+      "...KRRRRRRK..KMMMMMMK...",
+      "...KRWRRRRKKKKMWMMMMK...",
+      "....KKKKKK....KKKKKK....",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................"
     ],
     "dragon": [
-        ".....KK..........KK.....",
-        "....KGGK........KGGK....",
-        ".....KGYK......KYGK.....",
-        "......KK........KK......",
-        "........................",
-        "........................",
-        "........................",
-        "........................",
-        "........................",
-        ".MM..................YY.",
-        ".Mm..................YG.",
-        "........................",
-        "........................",
-        "........................",
-        "........................",
-        "........................",
-        "........................",
-        "...MM..MM..MM..MM.......",
-        "..MMMM.MMM.MMM.MMMM.....",
-        "........................",
-        "........................",
-        "........................",
-        "........................",
-        "........................"
+      ".....KK..........KK.....",
+      "....KGGK........KGGK....",
+      ".....KGYK......KYGK.....",
+      "......KK........KK......",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      ".MM..................YY.",
+      ".Mm..................YG.",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "...MM..MM..MM..MM.......",
+      "..MMMM.MMM.MMM.MMMM.....",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................"
     ],
     "rose": [
-        "........................",
-        ".......KK..KK..KK.......",
-        "......KRRKGGGGKRRK......",
-        ".......KK..KK..KK.......",
-        "........................",
-        "........................",
-        "........................",
-        "........................",
-        "........................",
-        "........................",
-        "........................",
-        "........................",
-        "........................",
-        "........................",
-        ".....GRRRRRRRRRRRRG.....",
-        "....GRRRRGGGGGGGRRRG....",
-        ".....GGGGGGGGGGGGGG.....",
-        "........................",
-        "........................",
-        "........................",
-        "........................",
-        "........................",
-        "........................",
-        "........................"
+      "........................",
+      ".......KK..KK..KK.......",
+      "......KRRKGGGGKRRK......",
+      ".......KK..KK..KK.......",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      ".....GRRRRRRRRRRRRG.....",
+      "....GRRRRGGGGGGGRRRG....",
+      ".....GGGGGGGGGGGGGG.....",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................"
     ]
-};
+  };
 
   const FLOWER_SPRITES = {
     "clover": [
-        "................",
-        "......KKKK......",
-        ".....KLLLLK.....",
-        "...KKLllllLKK...",
-        "..KLLllYYllLLK..",
-        "...KKLFFFFLKK...",
-        ".....KllllK.....",
-        "......KFFK......",
-        ".......FF.......",
-        ".......FF.......",
-        "....KKKKKKKK....",
-        "....KCCCCCCK....",
-        "....KAAFFAAK....",
-        "...KAAAFFAAAK...",
-        "...KACAAAAAbK...",
-        "...KACbbbbAbK...",
-        "....KbbbbbbK....",
-        ".....KKKKKK....."
+      "................",
+      "......KKKK......",
+      ".....KLLLLK.....",
+      "...KKLllllLKK...",
+      "..KLLllYYllLLK..",
+      "...KKLFFFFLKK...",
+      ".....KllllK.....",
+      "......KFFK......",
+      ".......FF.......",
+      ".......FF.......",
+      "....KKKKKKKK....",
+      "....KCCCCCCK....",
+      "....KAAFFAAK....",
+      "...KAAAFFAAAK...",
+      "...KACAAAAAbK...",
+      "...KACbbbbAbK...",
+      "....KbbbbbbK....",
+      ".....KKKKKK....."
     ],
     "strawberry": [
-        "................",
-        ".......KK.......",
-        "......KWWK......",
-        ".....KWYYWK.....",
-        "....KKKWWKKK....",
-        "...KLLK..KLLK...",
-        "..KRRRK..KRRRK..",
-        "..KRYrK..KRYrK..",
-        "...KrrK..KrrK...",
-        "....KK.FF.KK....",
-        "....KKKKKKKK....",
-        "....KCCCCCCK....",
-        "....KAAFFAAK....",
-        "...KAAAFFAAAK...",
-        "...KACAAAAAbK...",
-        "...KACbbbbAbK...",
-        "....KbbbbbbK....",
-        ".....KKKKKK....."
+      "................",
+      ".......KK.......",
+      "......KWWK......",
+      ".....KWYYWK.....",
+      "....KKKWWKKK....",
+      "...KLLK..KLLK...",
+      "..KRRRK..KRRRK..",
+      "..KRYrK..KRYrK..",
+      "...KrrK..KrrK...",
+      "....KK.FF.KK....",
+      "....KKKKKKKK....",
+      "....KCCCCCCK....",
+      "....KAAFFAAK....",
+      "...KAAAFFAAAK...",
+      "...KACAAAAAbK...",
+      "...KACbbbbAbK...",
+      "....KbbbbbbK....",
+      ".....KKKKKK....."
     ],
     "hydrangea": [
-        "................",
-        ".....KKKKKK.....",
-        "...KKMMUUMMKK...",
-        "..KMMUUYYPPMMK..",
-        "..KUUMMPPMMPPK..",
-        "..KMMUUMMUUMMK..",
-        "...KKmmmmmmKK...",
-        "....KLLFFLLK....",
-        ".....KKFFKK.....",
-        ".......FF.......",
-        "....KKKKKKKK....",
-        "....KCCCCCCK....",
-        "....KAAFFAAK....",
-        "...KAAAFFAAAK...",
-        "...KACAAAAAbK...",
-        "...KACbbbbAbK...",
-        "....KbbbbbbK....",
-        ".....KKKKKK....."
+      "................",
+      ".....KKKKKK.....",
+      "...KKMMUUMMKK...",
+      "..KMMUUYYPPMMK..",
+      "..KUUMMPPMMPPK..",
+      "..KMMUUMMUUMMK..",
+      "...KKmmmmmmKK...",
+      "....KLLFFLLK....",
+      ".....KKFFKK.....",
+      ".......FF.......",
+      "....KKKKKKKK....",
+      "....KCCCCCCK....",
+      "....KAAFFAAK....",
+      "...KAAAFFAAAK...",
+      "...KACAAAAAbK...",
+      "...KACbbbbAbK...",
+      "....KbbbbbbK....",
+      ".....KKKKKK....."
     ],
     "sakura": [
-        "................",
-        "....KK....KK....",
-        "...KPPK..KPPK...",
-        "..KPpPPKKPpPPK..",
-        "...KPPKHHKPPK...",
-        "....KK.HH.KK....",
-        "......KHHK......",
-        ".......HH.......",
-        ".......HH.......",
-        ".......HH.......",
-        "....KKKKKKKK....",
-        "....KCCCCCCK....",
-        "....KAAHHAAK....",
-        "...KAAAHHAAAK...",
-        "...KACAAAAAbK...",
-        "...KACbbbbAbK...",
-        "....KbbbbbbK....",
-        ".....KKKKKK....."
+      "................",
+      "....KK....KK....",
+      "...KPPK..KPPK...",
+      "..KPpPPKKPpPPK..",
+      "...KPPKHHKPPK...",
+      "....KK.HH.KK....",
+      "......KHHK......",
+      ".......HH.......",
+      ".......HH.......",
+      ".......HH.......",
+      "....KKKKKKKK....",
+      "....KCCCCCCK....",
+      "....KAAHHAAK....",
+      "...KAAAHHAAAK...",
+      "...KACAAAAAbK...",
+      "...KACbbbbAbK...",
+      "....KbbbbbbK....",
+      ".....KKKKKK....."
     ],
     "mushroom": [
-        "................",
-        ".....KKKKKK.....",
-        "...KKRRRRRRKK...",
-        "..KRRWRRRRWRrK..",
-        "..KRRRRWWRRRrK..",
-        "..KRRRRRRRRrrK..",
-        "...KKKKKKKKKK...",
-        ".....KCCCCK.....",
-        ".....KCCSSK.....",
-        ".....KCCSSK.....",
-        "....KKKKKKKK....",
-        "....KCCCCCCK....",
-        "....KAACCAAK....",
-        "...KAAACCAAAK...",
-        "...KACAAAAAbK...",
-        "...KACbbbbAbK...",
-        "....KbbbbbbK....",
-        ".....KKKKKK....."
+      "................",
+      ".....KKKKKK.....",
+      "...KKRRRRRRKK...",
+      "..KRRWRRRRWRrK..",
+      "..KRRRRWWRRRrK..",
+      "..KRRRRRRRRrrK..",
+      "...KKKKKKKKKK...",
+      ".....KCCCCK.....",
+      ".....KCCSSK.....",
+      ".....KCCSSK.....",
+      "....KKKKKKKK....",
+      "....KCCCCCCK....",
+      "....KAACCAAK....",
+      "...KAAACCAAAK...",
+      "...KACAAAAAbK...",
+      "...KACbbbbAbK...",
+      "....KbbbbbbK....",
+      ".....KKKKKK....."
     ],
     "moonflower": [
-        "................",
-        "......GGGG......",
-        "....GGWWWWGG....",
-        "...GWWGGGGWWG...",
-        "..GWWGYYYYGWWG..",
-        "...GWWGGGGWWG...",
-        "....GGWWWWGG....",
-        ".....GTTTTG.....",
-        ".......TT.......",
-        ".......TT.......",
-        "....KKKKKKKK....",
-        "....KCCCCCCK....",
-        "....KAATTAAK....",
-        "...KAAATTAAAK...",
-        "...KACAAAAAbK...",
-        "...KACbbbbAbK...",
-        "....KbbbbbbK....",
-        ".....KKKKKK....."
+      "................",
+      "......GGGG......",
+      "....GGWWWWGG....",
+      "...GWWGGGGWWG...",
+      "..GWWGYYYYGWWG..",
+      "...GWWGGGGWWG...",
+      "....GGWWWWGG....",
+      ".....GTTTTG.....",
+      ".......TT.......",
+      ".......TT.......",
+      "....KKKKKKKK....",
+      "....KCCCCCCK....",
+      "....KAATTAAK....",
+      "...KAAATTAAAK...",
+      "...KACAAAAAbK...",
+      "...KACbbbbAbK...",
+      "....KbbbbbbK....",
+      ".....KKKKKK....."
     ],
     "sunflower": [
-        "................",
-        ".....GGGGGG.....",
-        "...GGOYYYYOGG...",
-        "..GOYKKKKKKYOG..",
-        "..GYKKHKKHKKYG..",
-        "..GOYKKKKKKYOG..",
-        "...GGOYYYYOGG...",
-        ".....GGFFGG.....",
-        "....KLLFFLLK....",
-        ".......FF.......",
-        "....KKKKKKKK....",
-        "....KCCCCCCK....",
-        "....KAAFFAAK....",
-        "...KAAAFFAAAK...",
-        "...KACAAAAAbK...",
-        "...KACbbbbAbK...",
-        "....KbbbbbbK....",
-        ".....KKKKKK....."
+      "................",
+      ".....GGGGGG.....",
+      "...GGOYYYYOGG...",
+      "..GOYKKKKKKYOG..",
+      "..GYKKHKKHKKYG..",
+      "..GOYKKKKKKYOG..",
+      "...GGOYYYYOGG...",
+      ".....GGFFGG.....",
+      "....KLLFFLLK....",
+      ".......FF.......",
+      "....KKKKKKKK....",
+      "....KCCCCCCK....",
+      "....KAAFFAAK....",
+      "...KAAAFFAAAK...",
+      "...KACAAAAAbK...",
+      "...KACbbbbAbK...",
+      "....KbbbbbbK....",
+      ".....KKKKKK....."
     ],
     "tulip": [
-        "................",
-        "....KK.KK.KK....",
-        "...KPPKPPKPPK...",
-        "...KPpRRRRpPK...",
-        "...KPPPppPPPK...",
-        "....KPPPPPPK....",
-        ".....KKFFKK.....",
-        "....KLLFFLLK....",
-        ".....KKFFKK.....",
-        ".......FF.......",
-        "....KKKKKKKK....",
-        "....KCCCCCCK....",
-        "....KAAFFAAK....",
-        "...KAAAFFAAAK...",
-        "...KACAAAAAbK...",
-        "...KACbbbbAbK...",
-        "....KbbbbbbK....",
-        ".....KKKKKK....."
+      "................",
+      "....KK.KK.KK....",
+      "...KPPKPPKPPK...",
+      "...KPpRRRRpPK...",
+      "...KPPPppPPPK...",
+      "....KPPPPPPK....",
+      ".....KKFFKK.....",
+      "....KLLFFLLK....",
+      ".....KKFFKK.....",
+      ".......FF.......",
+      "....KKKKKKKK....",
+      "....KCCCCCCK....",
+      "....KAAFFAAK....",
+      "...KAAAFFAAAK...",
+      "...KACAAAAAbK...",
+      "...KACbbbbAbK...",
+      "....KbbbbbbK....",
+      ".....KKKKKK....."
     ],
     "lavender": [
-        "................",
-        ".......VV.......",
-        "......UVVU......",
-        ".....UVVVVU.....",
-        "....KVVUUVVK....",
-        ".....UVVVVU.....",
-        "....KVVUUVVK....",
-        ".....KTTTTK.....",
-        "......KTTK......",
-        ".......TT.......",
-        "....KKKKKKKK....",
-        "....KCCCCCCK....",
-        "....KAATTAAK....",
-        "...KAAATTAAAK...",
-        "...KACAAAAAbK...",
-        "...KACbbbbAbK...",
-        "....KbbbbbbK....",
-        ".....KKKKKK....."
+      "................",
+      ".......VV.......",
+      "......UVVU......",
+      ".....UVVVVU.....",
+      "....KVVUUVVK....",
+      ".....UVVVVU.....",
+      "....KVVUUVVK....",
+      ".....KTTTTK.....",
+      "......KTTK......",
+      ".......TT.......",
+      "....KKKKKKKK....",
+      "....KCCCCCCK....",
+      "....KAATTAAK....",
+      "...KAAATTAAAK...",
+      "...KACAAAAAbK...",
+      "...KACbbbbAbK...",
+      "....KbbbbbbK....",
+      ".....KKKKKK....."
     ],
     "lotus": [
-        "................",
-        ".......KK.......",
-        "......KPPK......",
-        "...KKKPpRPKKK...",
-        "..KPPPRYYRPPPK..",
-        "..KWWPPPPPWWWK..",
-        "...KKPPPPPPKK...",
-        "..KKLLFFFFLLKK..",
-        "....KKKKKKKK....",
-        ".......FF.......",
-        "....KKKKKKKK....",
-        "....KCCCCCCK....",
-        "....KAAFFAAK....",
-        "...KAAAFFAAAK...",
-        "...KACAAAAAbK...",
-        "...KACbbbbAbK...",
-        "....KbbbbbbK....",
-        ".....KKKKKK....."
+      "................",
+      ".......KK.......",
+      "......KPPK......",
+      "...KKKPpRPKKK...",
+      "..KPPPRYYRPPPK..",
+      "..KWWPPPPPWWWK..",
+      "...KKPPPPPPKK...",
+      "..KKLLFFFFLLKK..",
+      "....KKKKKKKK....",
+      ".......FF.......",
+      "....KKKKKKKK....",
+      "....KCCCCCCK....",
+      "....KAAFFAAK....",
+      "...KAAAFFAAAK...",
+      "...KACAAAAAbK...",
+      "...KACbbbbAbK...",
+      "....KbbbbbbK....",
+      ".....KKKKKK....."
     ],
     "velvetrose": [
-        "................",
-        ".....KKKKKK.....",
-        "...KKRRRRRRKK...",
-        "..KRRrRRRRrRRK..",
-        "..KRRRRrrRRRRK..",
-        "...KKrrRRrrKK...",
-        "....GKKFFKKG....",
-        ".....KFFFFK.....",
-        "....Y..FF..Y....",
-        ".......FF.......",
-        "....KKKKKKKK....",
-        "....KCCCCCCK....",
-        "....KAAFFAAK....",
-        "...KAAAFFAAAK...",
-        "...KACAAAAAbK...",
-        "...KACbbbbAbK...",
-        "....KbbbbbbK....",
-        ".....KKKKKK....."
+      "................",
+      ".....KKKKKK.....",
+      "...KKRRRRRRKK...",
+      "..KRRrRRRRrRRK..",
+      "..KRRRRrrRRRRK..",
+      "...KKrrRRrrKK...",
+      "....GKKFFKKG....",
+      ".....KFFFFK.....",
+      "....Y..FF..Y....",
+      ".......FF.......",
+      "....KKKKKKKK....",
+      "....KCCCCCCK....",
+      "....KAAFFAAK....",
+      "...KAAAFFAAAK...",
+      "...KACAAAAAbK...",
+      "...KACbbbbAbK...",
+      "....KbbbbbbK....",
+      ".....KKKKKK....."
     ],
     "crystalspider": [
-        "....M......M....",
-        "..M..M.WW.M..M..",
-        "...MWMMWWMMWM...",
-        "..MMWWAAAAWWMM..",
-        "...MWWMMMMWWM...",
-        "....MMAAAAAM....",
-        ".....MMTTTM.....",
-        "....Y..TT..Y....",
-        ".......TT.......",
-        ".......TT.......",
-        "....KKKKKKKK....",
-        "....KCCCCCCK....",
-        "....KAATTAAK....",
-        "...KAAATTAAAK...",
-        "...KACAAAAAbK...",
-        "...KACbbbbAbK...",
-        "....KbbbbbbK....",
-        ".....KKKKKK....."
+      "....M......M....",
+      "..M..M.WW.M..M..",
+      "...MWMMWWMMWM...",
+      "..MMWWAAAAWWMM..",
+      "...MWWMMMMWWM...",
+      "....MMAAAAAM....",
+      ".....MMTTTM.....",
+      "....Y..TT..Y....",
+      ".......TT.......",
+      ".......TT.......",
+      "....KKKKKKKK....",
+      "....KCCCCCCK....",
+      "....KAATTAAK....",
+      "...KAAATTAAAK...",
+      "...KACAAAAAbK...",
+      "...KACbbbbAbK...",
+      "....KbbbbbbK....",
+      ".....KKKKKK....."
     ]
-};
+  };
 
   const ACCESSORY_NAMES = {
     chef: '👩‍🍳 Mũ Đầu Bếp Tiệm Bánh Crepe',
@@ -2052,7 +1879,7 @@
     none: '✨ Nguyên bản đáng yêu'
   };
 
-  /* Bảng neo phụ kiện 3 vùng (Đầu / Mắt / Cổ) chính xác từng pixel cho 4 bé! */
+  /* Bảng neo phụ kiện 3 vùng (Đầu / Mắt / Cổ) chính xác từng pixel cho 4 bé */
   const ACC_ANCHORS = {
     bunny: { headX: 0,  headY: 1,  midX: 0,  midY: 0,  neckX: 0,  neckY: 1  },
     shiba: { headX: 0,  headY: 0,  midX: 0,  midY: -1, neckX: 0,  neckY: 0  },
@@ -2119,7 +1946,6 @@
     const baseGrid = frames[frameIdx % frames.length];
     let rects = gridSliceToRects(baseGrid, 0, 24);
 
-    // Chớp mắt chính xác tới từng tọa độ pixel của cả 4 bé!
     if (isBlinking) {
       if (useKey === 'bunny') {
         const ey = frameIdx === 0 ? 11 : 10;
@@ -2136,7 +1962,6 @@
       }
     }
 
-    // Ghép phụ kiện theo 3 vùng neo (Đầu / Mắt-Cánh / Cổ) để luôn vừa vặn từng nhân vật!
     if (accKey && accKey !== 'none' && ACCESSORY_SPRITES[accKey]) {
       const grid = ACCESSORY_SPRITES[accKey];
       const anc = ACC_ANCHORS[useKey] || ACC_ANCHORS.bunny;
@@ -2161,7 +1986,6 @@
   }
 
   function renderTamagotchiMascot() {
-    if (isSekaiActive()) return;
     const host = document.getElementById('bunnySvgHost');
     const layer = ensureMascotLayer();
     if (!layer) return;
@@ -2181,7 +2005,7 @@
     if (cfg.mode !== 'tamagotchi') return;
     tamaTimerId = setInterval(function () {
       if (cfg.mode !== 'tamagotchi') { stopTamagotchiLoop(); return; }
-      if (document.hidden || isSekaiActive()) return;
+      if (document.hidden) return;
       const stModal = document.getElementById('pxStudioModal');
       if (stModal && stModal.classList.contains('open')) return;
 
@@ -2209,7 +2033,7 @@
     const origSvg = vase.querySelector('svg:not(.px-flower-svg)');
     const existingPx = vase.querySelector('.px-vase-overlay');
 
-    if (!isPixelActive() || isSekaiActive()) {
+    if (!isPixelActive()) {
       if (existingPx) existingPx.remove();
       if (origSvg) origSvg.style.display = '';
       return;
@@ -2295,7 +2119,7 @@
   }
 
   function spawnPixelSparks(x, y, count) {
-    if (!isPixelActive() || !cfg.sparks || isSekaiActive()) return;
+    if (!isPixelActive() || !cfg.sparks) return;
     const n = count || 6;
     const colors = ['#FFD447', '#86C64E', '#67D5B5', '#FF9E44', '#E84A5F', '#FFFFFF'];
     for (let i = 0; i < n; i++) {
@@ -2316,7 +2140,7 @@
   const POP_WORDS = ['GOOD!', 'AWES!', 'YAY! ★', 'NICE! ♥'];
   let popIdx = 0;
   function spawnPixelPopTag(x, y, text) {
-    if (!isPixelActive() || !cfg.sparks || isSekaiActive()) return;
+    if (!isPixelActive() || !cfg.sparks) return;
     const tag = document.createElement('span');
     tag.className = 'px-pop-tag';
     tag.textContent = text || POP_WORDS[popIdx++ % POP_WORDS.length];
@@ -2330,7 +2154,7 @@
     if (document.body.dataset.pxSparksBound) return;
     document.body.dataset.pxSparksBound = '1';
     document.addEventListener('pointerdown', function (e) {
-      if (!isPixelActive() || !cfg.sparks || isSekaiActive()) return;
+      if (!isPixelActive() || !cfg.sparks) return;
       if (e.target && e.target.closest && e.target.closest('button, .cal-day, .day-cell, .cal-cell, .task-item, #bunnyStage, .gh-jar, .px-mode-card')) {
         spawnPixelSparks(e.clientX, e.clientY, 6);
       }
@@ -2351,10 +2175,10 @@
       btn.title = 'Đang bật Pixel 100% Tủ Đồ (Bấm để đổi chế độ)';
     } else if (cfg.mode === 'tamagotchi') {
       btn.innerHTML = '🐾 Cozy 16-Bit';
-      btn.title = 'Đang bật Cozy Pixel 16-Bit kiểu Food Truck Pup (Bấm để đổi chế độ)';
+      btn.title = 'Đang bật Cozy Pixel 16-Bit (Bấm để đổi chế độ)';
     } else {
       btn.innerHTML = '🕹️ Pixel';
-      btn.title = 'Mở Pixel Studio — Chuyển qua lại Nét vẽ & Đồ họa 16-Bit Cozy';
+      btn.title = 'Mở Pixel Studio — Chuyển qua lại Nét vẽ & Đồ họa 16-Bit';
     }
   }
 
@@ -2415,7 +2239,7 @@
             '<div class="px-mode-thumb" style="background:#FFE47A;">👾</div>' +
             '<div style="flex:1;min-width:0;">' +
               '<div class="px-mode-card-title">2. Pixel 100% Tủ Đồ ' + (cfg.mode === 'auto' ? '<span class="px-pill-tag">Đang bật</span>' : '') + '</div>' +
-              '<div class="px-mode-card-desc"><b>Hướng 1:</b> Đồ họa Cozy 16-bit toàn app (nền đồng cỏ, ca-rô mật ong, dock cam quýt) &amp; giữ đủ 100% đồ tủ gốc viền sticker trắng.</div>' +
+              '<div class="px-mode-card-desc"><b>Hướng 1:</b> Giữ 100% màu theme của sổ chính, chuyển khung viền/font sang 16-bit &amp; ép pixel đủ mọi đồ tủ gốc.</div>' +
             '</div>' +
           '</button>' +
 
@@ -2423,7 +2247,7 @@
             '<div class="px-mode-thumb" style="background:#F3D86B;padding:3px;">' + tamaPreview + '</div>' +
             '<div style="flex:1;min-width:0;">' +
               '<div class="px-mode-card-title">3. Cozy Pixel 16-Bit ' + (cfg.mode === 'tamagotchi' ? '<span class="px-pill-tag">Đang bật</span>' : '') + '</div>' +
-              '<div class="px-mode-card-desc"><b>Hướng 2:</b> Chuẩn game <i>Food Truck Pup</i> — Sprite 24×24 viền nâu ấm, 3 bối cảnh sân khấu &amp; phụ kiện (' + accLabel + ').</div>' +
+              '<div class="px-mode-card-desc"><b>Hướng 2:</b> Sprite 24×24 viền nâu ấm, 3 bối cảnh sân khấu &amp; phụ kiện (' + accLabel + '), vẫn giữ màu theme chính.</div>' +
             '</div>' +
           '</button>' +
         '</div>' +
@@ -2485,7 +2309,7 @@
         '</div>' +
 
         '<div class="px-status-foot">' +
-          '💡 Chuyển qua lại bất cứ lúc nào — dữ liệu Lịch, Xu, Tarot &amp; Tủ Đồ luôn giữ nguyên 100%!' +
+          '💡 Đồng bộ trọn màu Theme gốc của InkDay — dữ liệu Lịch, Xu, Tarot &amp; Tủ Đồ luôn giữ nguyên 100%!' +
         '</div>' +
       '</div>'
     );
@@ -2594,7 +2418,7 @@
     refreshMascotVisual();
 
     if (typeof showToast === 'function') {
-      if (mode === 'auto') showToast('👾 Đã bật Cozy Pixel 100% Tủ Đồ!');
+      if (mode === 'auto') showToast('👾 Đã bật Pixel 100% Tủ Đồ!');
       else if (mode === 'tamagotchi') showToast('🐾 Đã bật Cozy Pixel 16-Bit!');
       else showToast('✏️ Đã trở về giao diện Nét Vẽ gốc!');
     }
@@ -2602,7 +2426,7 @@
 
   let debouncedRefresh = null;
   function scheduleMascotRefresh() {
-    if (!isPixelActive() || isSekaiActive()) return;
+    if (!isPixelActive()) return;
     clearTimeout(debouncedRefresh);
     debouncedRefresh = setTimeout(refreshMascotVisual, 70);
   }
@@ -2635,7 +2459,7 @@
     if (stage && !stage.dataset.pxPokeBound) {
       stage.dataset.pxPokeBound = '1';
       stage.addEventListener('click', function (e) {
-        if (!isPixelActive() || isSekaiActive()) return;
+        if (!isPixelActive()) return;
         if (cfg.sfx8bit) play8BitSfx('poke');
         spawnPixelSparks(e.clientX, e.clientY, 10);
         spawnPixelPopTag(e.clientX, e.clientY);
@@ -2653,7 +2477,7 @@
     if (stage && !stage.dataset.pxObserved) {
       stage.dataset.pxObserved = '1';
       const obs = new MutationObserver(function (muts) {
-        if (!isPixelActive() || isSyncingVase || isSekaiActive()) return;
+        if (!isPixelActive() || isSyncingVase) return;
         const touchedSource = muts.some(function (m) {
           const el = m.target && m.target.nodeType === 1 ? m.target : (m.target && m.target.parentElement);
           if (!el) return false;
@@ -2758,24 +2582,10 @@
     });
 
     document.addEventListener('visibilitychange', function () {
-      if (!document.hidden && isPixelActive() && !isSekaiActive()) {
+      if (!document.hidden && isPixelActive()) {
         refreshMascotVisual();
       }
     });
-
-    let prevSekai = isSekaiActive();
-    const htmlObs = new MutationObserver(function () {
-      const curSekai = isSekaiActive();
-      if (curSekai !== prevSekai) {
-        prevSekai = curSekai;
-        if (!curSekai && isPixelActive()) {
-          refreshMascotVisual();
-        } else if (curSekai) {
-          syncPixelFlowerVase();
-        }
-      }
-    });
-    htmlObs.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
   }
 
   function bootPixelEngine() {
@@ -2796,12 +2606,12 @@
       installMascotHooks();
       installCalendarFixHook();
       mountModeButton();
-      if (isPixelActive() && !isSekaiActive()) refreshMascotVisual();
+      if (isPixelActive()) refreshMascotVisual();
     }, 500);
   }
 
   window.InkDayPixel = {
-    version: '2.0-cozy-16bit',
+    version: '2.1-theme-sync',
     getMode: function () { return cfg.mode; },
     setMode: setPixelMode,
     openStudio: openPixelStudio,
