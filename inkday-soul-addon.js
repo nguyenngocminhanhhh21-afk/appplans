@@ -2701,7 +2701,33 @@
     swan: 'Thiên Nga Quý Tộc',
     me: 'Chị đẹp'
   };
+ // Kho xưng hô riêng theo tính cách từng bé (muốn thêm/bớt cứ sửa trong ngoặc vuông)
+  var USER_NICKNAMES = {
+    bunny: ['chị đẹp', 'chị bé', 'đại ca', 'chủ sổ', 'bà chủ'],
+    seal:  ['chị đẹp', 'sếp', 'sư phụ', 'chị cưng', 'đại ca'],
+    swan:  ['chị đẹp', 'cậu ấy', 'tiểu thư', 'chủ sổ', 'quý cô']
+  };
 
+  function applyFlexNickname(text, who) {
+    var raw = String(text || '');
+    if (!raw || who === 'me') return raw;
+    var pool = USER_NICKNAMES[who] || USER_NICKNAMES.bunny;
+    var nick = pickOne(pool);
+    if (!nick) return raw;
+
+    return raw.replace(/chủ sổ|noah/gi, function (match, offset, fullStr) {
+      // Nếu câu gốc đang gào VIẾT HOA HẾT (vd: "NOAH ƠI", "CHỦ SỔ")
+      if (match === match.toUpperCase() && match !== match.toLowerCase()) {
+        return nick.toUpperCase();
+      }
+      // Nếu nằm đầu câu hoặc sau dấu câu -> tự viết hoa chữ cái đầu
+      var isStart = offset === 0 || /[.!?:\n"“]\s*$/.test(fullStr.slice(0, offset));
+      if (isStart) {
+        return nick.charAt(0).toUpperCase() + nick.slice(1);
+      }
+      return nick;
+    });
+  }
   var CHAT_QUICK_REPLIES = [
     {
       label: 'Ê tụi bây nói xấu gì đó?!',
@@ -2738,7 +2764,7 @@
     if (chatReplyTimer) { clearTimeout(chatReplyTimer); chatReplyTimer = null; }
   }
 
-  function pushChatEntries(entries, baseTs) {
+          text: applyFlexNickname(m.text, m.who || 'bunny'),
     var startTs = Number(baseTs) || Date.now();
     entries.forEach(function (m, idx) {
       soul.chatLog.push({
