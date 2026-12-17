@@ -2764,19 +2764,20 @@
     if (chatReplyTimer) { clearTimeout(chatReplyTimer); chatReplyTimer = null; }
   }
 
-          text: applyFlexNickname(m.text, m.who || 'bunny'),
+        function pushChatEntries(entries, baseTs) {
     var startTs = Number(baseTs) || Date.now();
     entries.forEach(function (m, idx) {
       soul.chatLog.push({
         id: 'cm-' + startTs + '-' + idx + '-' + Math.floor(Math.random() * 999),
         who: m.who || 'bunny',
         name: m.name || MASCOT_NAMES[m.who] || 'Bé Thỏ Mochi',
-        text: String(m.text || ''),
+        text: applyFlexNickname(m.text, m.who || 'bunny'),
         juicy: Boolean(m.juicy),
         recalled: false,
         peeked: false,
         ts: startTs + idx * 1400
       });
+
     });
     if (soul.chatLog.length > MAX_CHAT_LOG) {
       soul.chatLog = soul.chatLog.slice(-MAX_CHAT_LOG);
