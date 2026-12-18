@@ -1,11 +1,13 @@
 /* ============================================================================
-   INKDAY FOUR SEASONS ADD-ON v2.0 (seasons-addon.js — WOW Edition: Pháo Hoa 2 Tầng, Chibi Sân Khấu Đáy & Đèn Lồng Tùy Biến)
+   INKDAY FOUR SEASONS ADD-ON v3.0 (seasons-addon.js — Bất Ngờ Edition: Sao Băng, Cầu Vồng, Cực Quang, Quà Mỗi Ngày & Giao Diện Đa Thiết Bị)
    Hệ thống 4 Mùa (Xuân - Hạ - Thu - Đông) đồng bộ Theme chính & chế độ Pixel
    - Kỹ thuật Pre-render (Offscreen Canvas Caching) + 1 vòng lặp rAF tối ưu pin
-   - Bảng tra Âm lịch Việt Nam cố định (UTC+7, 2026-2030)
+   - Bảng tra Âm lịch Việt Nam cố định (UTC+7, 2024-2036, đã đối chiếu thiên văn; sửa lệch 2028-2030 của bản cũ)
    - 1 đồng hồ duy nhất getNow() hỗ trợ Cỗ máy thời gian & URL ?date=...
    - 100% tự vẽ tay & Pixel Art đồng bộ, KHÔNG emoji, KHÔNG ảnh/font ngoài
    - Tương thích Safari (-webkit-backdrop-filter, chuẩn cú pháp ES2017)
+   - v3.0: Sự kiện bất ngờ theo mùa/giờ, Trăng theo pha Âm lịch, Ngày lễ đặc biệt, Sinh nhật, Quà bí ẩn + Chuỗi ngày,
+           Bùng nổ mùa (nhấn giữ vật phẩm góc), giao diện bottom-sheet trên điện thoại / 2 cột trên laptop, Tiết kiệm pin
    ============================================================================ */
 (function () {
   'use strict';
@@ -14,17 +16,25 @@
   window.__INKDAY_SEASONS_LOADED = true;
 
   var STORAGE_KEY = 'inkday_seasons_v1';
-  var DATA_VERSION = 1;
+  var DATA_VERSION = 2;
 
   /* ==========================================================================
      PHẦN 1: BẢNG TRA ÂM LỊCH VIỆT NAM CỐ ĐỊNH (UTC+7) & ĐỒNG HỒ getNow()
      ========================================================================== */
   var LUNAR_YEARS = [
-    { year: 2026, name: 'Bính Ngọ',  tet: [2026, 2, 17], leapMonth: 0, lengths: [30, 29, 30, 29, 29, 30, 29, 29, 30, 30, 30, 29] },
-    { year: 2027, name: 'Đinh Mùi',  tet: [2027, 2, 6],  leapMonth: 0, lengths: [30, 30, 29, 30, 29, 29, 30, 29, 29, 30, 30, 29] },
-    { year: 2028, name: 'Mậu Thân',  tet: [2028, 1, 26], leapMonth: 5, lengths: [30, 30, 29, 30, 29, 30, 29, 30, 29, 29, 30, 29, 30] },
-    { year: 2029, name: 'Kỷ Dậu',    tet: [2029, 2, 13], leapMonth: 0, lengths: [29, 30, 30, 29, 30, 29, 30, 30, 29, 30, 29, 30] },
-    { year: 2030, name: 'Canh Tuất', tet: [2030, 2, 3],  leapMonth: 0, lengths: [29, 30, 29, 30, 29, 30, 30, 29, 30, 29, 30, 29] }
+    { year: 2024, name: 'Giáp Thìn', tet: [2024, 2, 10], leapMonth: 0, lengths: [29, 30, 29, 29, 30, 29, 30, 30, 29, 30, 30, 29] },
+    { year: 2025, name: 'Ất Tỵ', tet: [2025, 1, 29], leapMonth: 6, lengths: [30, 29, 30, 29, 29, 30, 29, 30, 29, 30, 30, 30, 29] },
+    { year: 2026, name: 'Bính Ngọ', tet: [2026, 2, 17], leapMonth: 0, lengths: [30, 29, 30, 29, 29, 30, 29, 29, 30, 30, 30, 29] },
+    { year: 2027, name: 'Đinh Mùi', tet: [2027, 2, 6], leapMonth: 0, lengths: [30, 30, 29, 30, 29, 29, 30, 29, 29, 30, 30, 29] },
+    { year: 2028, name: 'Mậu Thân', tet: [2028, 1, 26], leapMonth: 5, lengths: [30, 30, 30, 29, 30, 29, 29, 30, 29, 29, 30, 30, 29] },
+    { year: 2029, name: 'Kỷ Dậu', tet: [2029, 2, 13], leapMonth: 0, lengths: [30, 30, 29, 30, 29, 30, 29, 30, 29, 29, 30, 29] },
+    { year: 2030, name: 'Canh Tuất', tet: [2030, 2, 2], leapMonth: 0, lengths: [30, 30, 29, 30, 30, 29, 30, 29, 30, 29, 30, 29] },
+    { year: 2031, name: 'Tân Hợi', tet: [2031, 1, 23], leapMonth: 3, lengths: [29, 30, 29, 30, 30, 29, 30, 30, 29, 30, 29, 30, 29] },
+    { year: 2032, name: 'Nhâm Tý', tet: [2032, 2, 11], leapMonth: 0, lengths: [29, 30, 29, 30, 29, 30, 30, 29, 30, 30, 29, 30] },
+    { year: 2033, name: 'Quý Sửu', tet: [2033, 1, 31], leapMonth: 11, lengths: [29, 30, 29, 29, 30, 29, 30, 29, 30, 30, 30, 29, 30] },
+    { year: 2034, name: 'Giáp Dần', tet: [2034, 2, 19], leapMonth: 0, lengths: [29, 30, 29, 29, 30, 29, 29, 30, 30, 30, 29, 30] },
+    { year: 2035, name: 'Ất Mão', tet: [2035, 2, 8], leapMonth: 0, lengths: [30, 29, 30, 29, 29, 30, 29, 29, 30, 30, 29, 30] },
+    { year: 2036, name: 'Bính Thìn', tet: [2036, 1, 28], leapMonth: 6, lengths: [30, 30, 29, 30, 29, 29, 30, 29, 29, 30, 29, 30, 30] }
   ];
 
   function toUtcDayIndex(y, m, d) {
@@ -141,6 +151,165 @@
     };
   }
 
+  /* --- v3.0: TIỆN ÍCH LỊCH ĐỘNG (không còn ngày/năm cứng, mọi mốc Tết tính từ bảng Âm lịch) --- */
+  var CAN_NAMES = ['Giáp', 'Ất', 'Bính', 'Đinh', 'Mậu', 'Kỷ', 'Canh', 'Tân', 'Nhâm', 'Quý'];
+  var CHI_NAMES = ['Tý', 'Sửu', 'Dần', 'Mão', 'Thìn', 'Tỵ', 'Ngọ', 'Mùi', 'Thân', 'Dậu', 'Tuất', 'Hợi'];
+
+  function getLunarYearName(y) {
+    return CAN_NAMES[(((y + 6) % 10) + 10) % 10] + ' ' + CHI_NAMES[(((y + 8) % 12) + 12) % 12];
+  }
+
+  function pad2(n) {
+    return n < 10 ? '0' + n : '' + n;
+  }
+
+  function isLeapYear(y) {
+    return (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0;
+  }
+
+  function daysInSolarMonth(m, y) {
+    return [31, isLeapYear(y) ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][m - 1];
+  }
+
+  function dayIndexFromKey(key) {
+    var p = String(key).split('-');
+    return toUtcDayIndex(parseInt(p[0], 10), parseInt(p[1], 10), parseInt(p[2], 10));
+  }
+
+  // Đổi ngày Âm lịch -> Dương lịch bằng chính bảng tra (trả null nếu ngoài phạm vi 2024-2036)
+  function lunarToSolarVN(lunarYear, month, day, wantLeap) {
+    for (var i = 0; i < LUNAR_YEARS.length; i++) {
+      var info = LUNAR_YEARS[i];
+      if (info.year !== lunarYear) continue;
+      var start = toUtcDayIndex(info.tet[0], info.tet[1], info.tet[2]);
+      var offset = 0;
+      var monthNum = 0;
+      for (var j = 0; j < info.lengths.length; j++) {
+        var isLeap = (info.leapMonth > 0 && j === info.leapMonth);
+        if (!isLeap) monthNum += 1;
+        if (monthNum === month && isLeap === Boolean(wantLeap)) {
+          var dt = new Date((start + offset + day - 1) * 86400000);
+          return { y: dt.getUTCFullYear(), m: dt.getUTCMonth() + 1, d: dt.getUTCDate(), len: info.lengths[j] };
+        }
+        offset += info.lengths[j];
+      }
+    }
+    return null;
+  }
+
+  function addDaysIso(y, m, d, delta, hh, mi, ss) {
+    var dt = new Date(Date.UTC(y, m - 1, d + delta));
+    return dt.getUTCFullYear() + '-' + pad2(dt.getUTCMonth() + 1) + '-' + pad2(dt.getUTCDate()) +
+      'T' + pad2(hh) + ':' + pad2(mi) + ':' + pad2(ss || 0);
+  }
+
+  function getRealVnToday() {
+    var v = new Date(Date.now() + 7 * 3600000);
+    return { y: v.getUTCFullYear(), m: v.getUTCMonth() + 1, d: v.getUTCDate() };
+  }
+
+  // Mốc Tết sắp tới (hoặc đang diễn ra tới hết Mùng 5) tính theo đồng hồ thật
+  function getUpcomingTetInfo() {
+    var t = getRealVnToday();
+    var todayIdx = toUtcDayIndex(t.y, t.m, t.d);
+    for (var i = 0; i < LUNAR_YEARS.length; i++) {
+      var info = LUNAR_YEARS[i];
+      var tetIdx = toUtcDayIndex(info.tet[0], info.tet[1], info.tet[2]);
+      if (tetIdx + 4 >= todayIdx) {
+        var chap = lunarToSolarVN(info.year - 1, 12, 23, false);
+        var eveDt = new Date((tetIdx - 1) * 86400000);
+        var eve = { y: eveDt.getUTCFullYear(), m: eveDt.getUTCMonth() + 1, d: eveDt.getUTCDate() };
+        if (!chap) {
+          var cDt = new Date((tetIdx - 7) * 86400000);
+          chap = { y: cDt.getUTCFullYear(), m: cDt.getUTCMonth() + 1, d: cDt.getUTCDate() };
+        }
+        return {
+          year: info.year,
+          name: info.name,
+          tet: { y: info.tet[0], m: info.tet[1], d: info.tet[2] },
+          eve: eve,
+          chap: chap,
+          chapLabel: chap.d + '/' + chap.m + '/' + chap.y
+        };
+      }
+    }
+    return null;
+  }
+
+  // Năm mới đang hướng tới / đang diễn ra (dùng cho lời chúc, câu đối, lì xì)
+  function getTetYearInfo(now) {
+    var lu = now.lunar;
+    var ly = lu.month === 12 ? lu.year + 1 : lu.year;
+    return { lunarYear: ly, name: getLunarYearName(ly), solarYear: ly };
+  }
+
+  var lastDynTextDate = '';
+  function refreshDynamicTexts(now) {
+    if (lastDynTextDate === now.dateKey) return;
+    lastDynTextDate = now.dateKey;
+    var info = getTetYearInfo(now);
+    TET_WISHES[1] = 'Năm ' + info.name + ' ' + info.solarYear + ' chúc bạn luôn vui vẻ, bình an và thật nhiều may mắn!';
+    COUPLETS[3].left = info.name + ' phát tài';
+  }
+
+  // Danh sách "Cỗ máy thời gian" luôn bám theo ngày thật: mọi mốc đều là lần diễn ra kế tiếp
+  function buildTimePresets() {
+    var t = getRealVnToday();
+    var tet = getUpcomingTetInfo();
+    var list = [{ label: 'Thời gian thực', date: '' }];
+    var nextYearFor = function (m, d) {
+      return (t.m > m || (t.m === m && t.d > d)) ? t.y + 1 : t.y;
+    };
+    var iso = function (y, m, d, hh, mi, ss) {
+      return y + '-' + pad2(m) + '-' + pad2(d) + 'T' + pad2(hh) + ':' + pad2(mi) + ':' + pad2(ss || 0);
+    };
+
+    list.push({ label: 'Tết Dương 1/1', date: iso(nextYearFor(1, 1), 1, 1, 10, 0, 0) });
+    if (tet) {
+      list.push({ label: '23 Chạp (Mở cây Tết)', date: iso(tet.chap.y, tet.chap.m, tet.chap.d, 9, 0, 0) });
+      list.push({ label: 'Giao thừa 08h (Sáng)', date: iso(tet.eve.y, tet.eve.m, tet.eve.d, 8, 30, 0) });
+      list.push({ label: 'Giao thừa 14h (Nắng vàng)', date: iso(tet.eve.y, tet.eve.m, tet.eve.d, 14, 30, 0) });
+      list.push({ label: 'Giao thừa 18h (Hoàng hôn)', date: iso(tet.eve.y, tet.eve.m, tet.eve.d, 18, 15, 0) });
+      list.push({ label: 'Giao thừa 22h (Đèn lồng)', date: iso(tet.eve.y, tet.eve.m, tet.eve.d, 22, 0, 0) });
+      list.push({ label: 'Đếm ngược 23:59:48', date: iso(tet.eve.y, tet.eve.m, tet.eve.d, 23, 59, 48) });
+      list.push({ label: '00:00 Mùng 1 ' + tet.name, date: iso(tet.tet.y, tet.tet.m, tet.tet.d, 0, 0, 5) });
+      var nt = lunarToSolarVN(tet.year, 1, 15, false);
+      if (nt) list.push({ label: 'Rằm Nguyên Tiêu (Đèn trời)', date: iso(nt.y, nt.m, nt.d, 20, 0, 0) });
+    }
+    var v = nextYearFor(2, 14);
+    list.push({ label: 'Valentine 14/2', date: iso(v, 2, 14, 10, 0, 0) });
+    list.push({ label: 'Phụ nữ 8/3', date: iso(nextYearFor(3, 8), 3, 8, 10, 0, 0) });
+    list.push({ label: 'Xuân Hoa Anh Đào', date: iso(nextYearFor(3, 15), 3, 15, 10, 0, 0) });
+    list.push({ label: '1/6 Thiếu nhi (Bong bóng)', date: iso(nextYearFor(6, 1), 6, 1, 14, 0, 0) });
+    list.push({ label: '21/6 Hạ chí (Nắng rực)', date: iso(nextYearFor(6, 21), 6, 21, 13, 0, 0) });
+    list.push({ label: 'Hạ Ban đêm (Đom đóm)', date: iso(nextYearFor(6, 15), 6, 15, 20, 30, 0) });
+    list.push({ label: 'Quốc khánh 2/9', date: iso(nextYearFor(9, 2), 9, 2, 10, 0, 0) });
+    if (tet) {
+      var tt = null;
+      for (var ty = tet.year; ty <= tet.year + 1 && !tt; ty++) {
+        var cand = lunarToSolarVN(ty, 8, 15, false);
+        if (cand && toUtcDayIndex(cand.y, cand.m, cand.d) >= toUtcDayIndex(t.y, t.m, t.d)) tt = cand;
+      }
+      if (tt) list.push({ label: 'Trung Thu 15/8 Âm', date: iso(tt.y, tt.m, tt.d, 20, 0, 0) });
+    }
+    list.push({ label: 'Phụ nữ VN 20/10', date: iso(nextYearFor(10, 20), 10, 20, 10, 0, 0) });
+    list.push({ label: 'Halloween 31/10', date: iso(nextYearFor(10, 31), 10, 31, 19, 30, 0) });
+    list.push({ label: 'Nhà giáo 20/11', date: iso(nextYearFor(11, 20), 11, 20, 10, 0, 0) });
+    list.push({ label: 'Đêm Đông (Sao & Cực quang)', date: iso(nextYearFor(12, 10), 12, 10, 21, 0, 0) });
+    list.push({ label: 'Giáng sinh 24/12', date: iso(nextYearFor(12, 24), 12, 24, 20, 0, 0) });
+    list.push({ label: 'Đêm 31/12 (23:59:48)', date: iso(nextYearFor(12, 31), 12, 31, 23, 59, 48) });
+    list.push({ label: 'Đông tháng 1 (Ấm áp)', date: iso(nextYearFor(1, 15), 1, 15, 15, 0, 0) });
+
+    var bd = store.settings.birthday;
+    if (bd && bd.month && bd.day) {
+      var bdDay = bd.day;
+      var by = nextYearFor(bd.month, bd.day);
+      if (bd.month === 2 && bdDay === 29 && !isLeapYear(by)) bdDay = 28;
+      list.push({ label: 'Sinh nhật của bạn', date: iso(by, bd.month, bdDay, 9, 0, 0) });
+    }
+    return list;
+  }
+
   /* ==========================================================================
      PHẦN 2: LƯU TRỮ DỮ LIỆU CÓ PHIÊN BẢN (TRY/CATCH, CHỈ LƯU JSON)
      ========================================================================== */
@@ -154,7 +323,10 @@
         artMode: 'auto',
         showBranch: true,
         showCornerWidget: true,
-        cornerCollapsed: false
+        cornerCollapsed: false,
+        surprises: true,
+        lowPower: prefersReducedMotion(),
+        birthday: { month: 0, day: 0, name: '' }
       },
       keepsakes: {
         spring: {
@@ -199,7 +371,12 @@
       },
       rarePity: 0,
       lastRareParadeIndex: -10,
-      lastLateNightDate: ''
+      lastLateNightDate: '',
+      extra: {
+        surprises: { meteor: 0, rainbow: 0, swallow: 0, kite: 0, aurora: 0, lantern: 0, special: 0, birthday: 0, combo: 0, daily: 0 },
+        streak: { count: 0, best: 0, lastDate: '', badges: [] },
+        once: { special: '', birthday: '', daily: '' }
+      }
     };
   }
 
@@ -225,6 +402,19 @@
         out.settings.showBranch = parsed.settings.showBranch !== false;
         out.settings.showCornerWidget = parsed.settings.showCornerWidget !== false;
         out.settings.cornerCollapsed = Boolean(parsed.settings.cornerCollapsed);
+        out.settings.surprises = parsed.settings.surprises !== false;
+        if (typeof parsed.settings.lowPower === 'boolean') out.settings.lowPower = parsed.settings.lowPower;
+        var pb = parsed.settings.birthday;
+        if (pb && typeof pb === 'object') {
+          var pbm = Math.floor(Number(pb.month));
+          var pbd = Math.floor(Number(pb.day));
+          if (pbm >= 1 && pbm <= 12 && pbd >= 1 && pbd <= 31) {
+            out.settings.birthday = {
+              month: pbm, day: pbd,
+              name: typeof pb.name === 'string' ? pb.name.replace(/[\u0000-\u001F<>]/g, '').slice(0, 24) : ''
+            };
+          }
+        }
       }
       if (parsed.keepsakes && typeof parsed.keepsakes === 'object') {
         ['spring', 'summer', 'autumn', 'winter'].forEach(function (k) {
@@ -250,6 +440,29 @@
       out.lastRareParadeIndex = Number(parsed.lastRareParadeIndex);
       if (isNaN(out.lastRareParadeIndex)) out.lastRareParadeIndex = -10;
       out.lastLateNightDate = typeof parsed.lastLateNightDate === 'string' ? parsed.lastLateNightDate : '';
+      if (parsed.extra && typeof parsed.extra === 'object') {
+        var pe = parsed.extra;
+        var dateRe = /^\d{4}-\d{2}-\d{2}$/;
+        if (pe.surprises && typeof pe.surprises === 'object') {
+          Object.keys(out.extra.surprises).forEach(function (sk) {
+            var sv = Number(pe.surprises[sk]);
+            out.extra.surprises[sk] = isNaN(sv) || sv < 0 ? 0 : Math.floor(sv);
+          });
+        }
+        if (pe.streak && typeof pe.streak === 'object') {
+          out.extra.streak.count = Math.max(0, Math.floor(Number(pe.streak.count) || 0));
+          out.extra.streak.best = Math.max(out.extra.streak.count, Math.floor(Number(pe.streak.best) || 0));
+          out.extra.streak.lastDate = dateRe.test(String(pe.streak.lastDate)) ? pe.streak.lastDate : '';
+          out.extra.streak.badges = Array.isArray(pe.streak.badges)
+            ? pe.streak.badges.map(function (b) { return Math.floor(Number(b)) || 0; }).filter(function (b) { return b > 0; }).slice(0, 12)
+            : [];
+        }
+        if (pe.once && typeof pe.once === 'object') {
+          ['special', 'birthday', 'daily'].forEach(function (ok) {
+            if (dateRe.test(String(pe.once[ok]))) out.extra.once[ok] = pe.once[ok];
+          });
+        }
+      }
       return out;
     } catch (e) {
       return def;
@@ -283,20 +496,20 @@
     { id: 0, left: 'An khang thịnh vượng', right: 'Vạn sự như ý' },
     { id: 1, left: 'Tấn tài tấn lộc', right: 'Bình an trọn năm' },
     { id: 2, left: 'Học hành tấn tới', right: 'Thi cử đỗ cao' },
-    { id: 3, left: 'Đinh Mùi phát tài', right: 'Tâm an trí sáng' }
+    { id: 3, left: 'Phát tài phát lộc', right: 'Tâm an trí sáng' }
   ];
 
   var TET_WISHES = [
     'Chúc mừng năm mới! Vạn sự hanh thông, học tập rực rỡ!',
-    'Năm Đinh Mùi 2027 chúc bạn luôn vui vẻ, bình an và thật nhiều may mắn!',
+    'Năm mới chúc bạn luôn vui vẻ, bình an và thật nhiều may mắn!',
     'Tiền vào như nước, deadline qua nhẹ tênh, sức khỏe dồi dào!',
     'An khang thịnh vượng - mọi dự định trong sổ tay đều thành hiện thực!',
     'Chúc một năm mới dịu dàng, rực rỡ và luôn tràn đầy năng lượng!'
   ];
 
   var SPECIAL_NEWYEAR_WISHES = [
-    'Lì xì đầu năm Đinh Mùi 2027: Chúc bạn một năm rực rỡ như hoa mai nở rộ, bình an trong tâm và thắng lớn mọi mục tiêu!',
-    'Khoảnh khắc sang năm mới Đinh Mùi: Chúc mọi nỗ lực âm thầm của bạn trong năm nay đều nở hoa kết trái ngọt ngào!'
+    'Lì xì đầu năm {NAME} {Y}: Chúc bạn một năm rực rỡ như hoa mai nở rộ, bình an trong tâm và thắng lớn mọi mục tiêu!',
+    'Khoảnh khắc sang năm mới {NAME}: Chúc mọi nỗ lực âm thầm của bạn trong năm nay đều nở hoa kết trái ngọt ngào!'
   ];
 
   var XMAS_WISHES = [
@@ -314,13 +527,127 @@
   ];
 
   var RARE_CATALOG = [
-    { id: 'goat',       season: 'spring', name: 'Dê Chibi Đinh Mùi',   desc: 'Đội mũ Tết gánh hai thỏi vàng mang lộc năm 2027.' },
+    { id: 'goat',       season: 'spring', name: 'Dê Chibi Đinh Mùi',   desc: 'Đội mũ Tết gánh hai thỏi vàng mang lộc đầu năm.' },
     { id: 'luckycat',   season: 'spring', name: 'Mèo Thần Tài',        desc: 'Vẫy tay gọi mưa đồng xu và cánh hoa mai may mắn.' },
     { id: 'whale',      season: 'summer', name: 'Cá Voi Xanh Mây Trời',desc: 'Chậm rãi bơi giữa tầng mây mát lành ngày hè.' },
     { id: 'fox',        season: 'autumn', name: 'Cáo Chín Đuôi',       desc: 'Bộ lông cam cháy rực rỡ giữa làn gió mùa thu.' },
     { id: 'jaderabbit', season: 'autumn', name: 'Thỏ Ngọc Trung Thu',  desc: 'Ôm bánh nướng vàng ruộm xuất hiện dịp trăng rằm.' },
     { id: 'owl',        season: 'winter', name: 'Cú Tuyết Trắng',      desc: 'Vỗ cánh êm ru mang theo phong thư lời chúc ấm áp.' }
   ];
+
+  /* --- v3.0: DỮ LIỆU SỰ KIỆN BẤT NGỜ, NGÀY LỄ ĐẶC BIỆT & QUẺ NGÀY --- */
+  var SPECIAL_DAYS = [
+    { m: 2,  d: 14, id: 'valentine', kind: 'heart',        title: 'Valentine Ngọt Ngào',         badge: 'NGÀY LỄ TÌNH YÊU',     wish: 'Valentine vui vẻ! Hãy dành một lời dịu dàng cho người bạn thương, và cả cho chính mình nữa.' },
+    { m: 3,  d: 8,  id: 'women83',   kind: 'petal-sakura', title: 'Mùng 8 Tháng 3 Rực Rỡ',       badge: 'HOA CHO NGƯỜI THƯƠNG', wish: 'Chúc mừng Quốc tế Phụ nữ 8/3! Mong mọi người phụ nữ quanh bạn luôn được yêu thương và tỏa sáng.' },
+    { m: 9,  d: 2,  id: 'national',  kind: 'firework',     title: 'Mừng Quốc Khánh 2/9',         badge: 'NGÀY LỄ ĐẤT NƯỚC',     wish: 'Chúc bạn một kỳ nghỉ lễ 2/9 thật thong thả, ấm áp bên gia đình và bạn bè.' },
+    { m: 10, d: 20, id: 'women2010', kind: 'petal-sakura', title: 'Ngày Phụ Nữ Việt Nam 20/10',  badge: 'LỜI CHÚC DỊU DÀNG',    wish: 'Chúc mừng ngày 20/10! Mong một ngày thật nhẹ nhàng, có hoa, có nụ cười và những điều dễ thương.' },
+    { m: 11, d: 20, id: 'teacher',   kind: 'petal-mai',    title: 'Tri Ân Ngày Nhà Giáo 20/11',  badge: 'TRI ÂN THẦY CÔ',       wish: 'Chúc mừng ngày Nhà giáo Việt Nam! Cảm ơn những người thầy đã âm thầm thắp sáng con đường của chúng ta.' }
+  ];
+
+  var BIRTHDAY_WISHES = [
+    'Thêm một vòng quay quanh Mặt Trời, thêm một năm rực rỡ hơn. Chúc mừng sinh nhật!',
+    'Chúc bạn tuổi mới thật nhiều niềm vui, sức khỏe dồi dào và những điều bất ngờ dễ thương!',
+    'Ước gì mọi điều bạn thầm mong đều nở hoa trong năm tuổi mới. Sinh nhật thật vui nhé!',
+    'Hôm nay là ngày của bạn: ăn bánh thật ngon, cười thật to và tự thưởng cho mình thật nhiều!'
+  ];
+
+  var METEOR_WISHES = [
+    'Bạn vừa bắt được một vệt sao băng! Hãy thầm ước điều bạn mong nhất, vũ trụ đang lắng nghe.',
+    'Sao băng vụt qua rất nhanh, nhưng điều ước của bạn thì ở lại rất lâu. Chúc điều ước thành sự thật!',
+    'Một điều ước nhỏ đã được gửi đi. Mong những dự định bạn đang ấp ủ sẽ sớm đến đúng lúc.',
+    'Bạn có đôi mắt tinh thật đấy! Sao băng gửi lời chúc: cứ tin vào con đường mình đang đi.',
+    'Điều ước đã được ghi nhận. Giờ chỉ cần nhẹ nhàng làm tiếp phần việc của mình thôi.'
+  ];
+
+  var RAINBOW_WISHES = [
+    'Sau cơn mưa rào là cầu vồng! Mọi cơn mưa trong ngày hôm nay rồi cũng sẽ qua và để lại bầu trời trong.',
+    'Bảy sắc cầu vồng chúc bạn một mùa hè tươi mát và thật nhiều điều đáng yêu.',
+    'Cầu vồng chỉ hiện ra khi có cả nắng lẫn mưa. Cả hai đều cần để ngày của bạn thêm rực rỡ.'
+  ];
+
+  var SWALLOW_WISHES = [
+    'Đàn én báo xuân về! Mong một mùa mới nhẹ nhàng, nhiều hoa và nhiều tin vui.',
+    'Én bay là xuân sang. Chúc bạn có thêm những khởi đầu mới thật dễ chịu.',
+    'Những cánh én nhỏ mang theo một lời chúc: hãy bay nhẹ như chính bạn muốn.'
+  ];
+
+  var KITE_WISHES = [
+    'Diều no gió bay cao! Chúc những dự định của bạn cũng lên cao như vậy.',
+    'Gió thu chạm vào cánh diều, nhắc bạn rằng đôi khi chỉ cần buông tay một chút để bay xa hơn.',
+    'Cánh diều giấy mang lời chúc: một mùa thu êm đềm, nhiều trà ấm và nhiều niềm vui nhỏ.'
+  ];
+
+  var AURORA_WISHES = [
+    'Cực quang hiếm hoi hiện ra vì bạn đang ở đúng đêm Đông này. Mong bạn luôn thấy điều kỳ diệu quanh mình.',
+    'Những dải sáng xanh tím nhảy múa trên cao. Chúc bạn một đêm Đông bình yên và những giấc mơ đẹp.',
+    'Có những điều đẹp chỉ hiện ra với người chịu ngẩng đầu lên. Cảm ơn bạn đã nhìn thấy nó!'
+  ];
+
+  var LANTERN_WISHES = [
+    'Đèn trời mang điều ước bay lên cùng trăng rằm. Chúc bạn một tháng mới đủ đầy bình an.',
+    'Ánh đèn ấm bay chầm chậm giữa bầu trời đêm. Mong những lo lắng của bạn nhẹ đi theo.',
+    'Đêm trăng này, mọi lời thầm ước đều được gió nhẹ nhàng mang đi. Chúc bạn an yên.',
+    'Một ngọn đèn nhỏ cũng đủ sáng cả một góc trời. Chúc bạn luôn giữ được ngọn đèn ấy.'
+  ];
+
+  var COMBO_TEXT = {
+    spring: 'Bùng nổ mùa Xuân! Hoa rơi như mưa luôn!',
+    summer: 'Bùng nổ mùa Hạ! Mát lạnh sảng khoái!',
+    autumn: 'Bùng nổ mùa Thu! Bão lá vàng đây!',
+    winter: 'Bùng nổ mùa Đông! Bão tuyết nhỏ xinh!'
+  };
+
+  var FORTUNES = {
+    spring: [
+      'Hôm nay hợp bắt đầu điều mới, cứ bước thật nhẹ nhàng.',
+      'Một tin vui nhỏ đang trên đường tìm đến bạn.',
+      'Việc dang dở hôm nay sẽ trơn tru hơn bạn nghĩ.',
+      'Nghe lại một câu chuyện cũ, lòng sẽ thấy ấm áp.'
+    ],
+    summer: [
+      'Giữ đầu óc mát lành, việc khó cũng hóa nhẹ.',
+      'Uống đủ nước, năng lượng sẽ theo bạn cả ngày.',
+      'Một cuộc trò chuyện ngắn sẽ gỡ được nút thắt lớn.',
+      'Hôm nay hợp ra ngoài hít thở, ý tưởng hay sẽ tìm đến.'
+    ],
+    autumn: [
+      'Chậm lại một chút, bạn sẽ thấy rõ điều quan trọng.',
+      'Thành quả âm thầm của bạn sắp được ghi nhận.',
+      'Dọn lại một góc nhỏ, tâm trí cũng sáng ra.',
+      'Một tách trà ấm là đủ cho một ngày tròn đầy.'
+    ],
+    winter: [
+      'Giữ ấm và giữ nhịp, bạn đang đi rất vững.',
+      'Việc kiên nhẫn hôm nay sẽ nở hoa vào mùa sau.',
+      'Hãy cho phép mình nghỉ ngơi mà không áy náy.',
+      'Một điều ấm áp bất ngờ đang chờ ở cuối ngày.'
+    ]
+  };
+
+  var LUCKY_COLORS = [
+    { n: 'Đỏ son', c: '#E53935' },
+    { n: 'Vàng nắng', c: '#FACC15' },
+    { n: 'Xanh ngọc', c: '#14B8A6' },
+    { n: 'Hồng đào', c: '#EC4899' },
+    { n: 'Xanh trời', c: '#38BDF8' },
+    { n: 'Tím oải hương', c: '#A78BFA' },
+    { n: 'Cam hổ phách', c: '#F59E0B' },
+    { n: 'Xanh lá non', c: '#4ADE80' }
+  ];
+
+  var SURPRISE_CATALOG = [
+    { id: 'meteor',   name: 'Sao Băng Điều Ước',     hint: 'Ban đêm, chạm nhanh khi vệt sáng vụt qua' },
+    { id: 'rainbow',  name: 'Mưa Rào & Cầu Vồng',    hint: 'Mùa Hạ ban ngày, chờ sau cơn mưa' },
+    { id: 'swallow',  name: 'Đàn Én Báo Xuân',       hint: 'Mùa Xuân ban ngày, hãy ngước nhìn trời' },
+    { id: 'kite',     name: 'Diều Giấy Mùa Thu',     hint: 'Mùa Thu ban ngày, có gió là diều bay' },
+    { id: 'aurora',   name: 'Cực Quang Mùa Đông',    hint: 'Đêm Đông trời quang, rất hiếm gặp' },
+    { id: 'lantern',  name: 'Đèn Trời Đêm Rằm',      hint: 'Đêm Mùng 1 hoặc Rằm Âm lịch' },
+    { id: 'special',  name: 'Quà Ngày Lễ Đặc Biệt',  hint: 'Valentine, 8/3, 2/9, 20/10, 20/11' },
+    { id: 'birthday', name: 'Tiệc Sinh Nhật',        hint: 'Đặt ngày sinh nhật của bạn ở tab Bất Ngờ' },
+    { id: 'combo',    name: 'Bùng Nổ Mùa',           hint: 'Thử nhấn giữ vật phẩm góc màn hình' },
+    { id: 'daily',    name: 'Quà Bí Ẩn Mỗi Ngày',    hint: 'Ở lại app một lúc mỗi ngày' }
+  ];
+
 
   function getSeasonContext(now) {
     var y = now.year;
@@ -372,7 +699,7 @@
     if ((isGiaoThua && activeSeason === 'spring') || (isSolarNYE && activeSeason === 'winter')) {
       if (h === 23 && mi === 59 && se >= 50) {
         countdownSec = 60 - se;
-        countdownTitle = isGiaoThua ? ('Giao thừa ' + (lu.year + 1 === 2027 ? 'Đinh Mùi' : 'năm mới')) : ('Chào năm ' + (y + 1));
+        countdownTitle = isGiaoThua ? ('Giao thừa ' + getLunarYearName(lu.year + 1)) : ('Chào năm ' + (y + 1));
       }
     }
 
@@ -405,7 +732,10 @@
       isHalloween: isHalloween,
       isChristmas: isChristmas,
       isPostChristmasWinter: isPostChristmasWinter,
-      canShowLateNight: isLateNightHour && !isExcludedLateNight
+      canShowLateNight: isLateNightHour && !isExcludedLateNight,
+      isNight: (h >= 18 || h < 5),
+      isDay: (h >= 6 && h < 18),
+      isRamNight: ((h >= 18 || h < 5) && (lu.day === 15 || lu.day === 1))
     };
   }
 
@@ -523,6 +853,23 @@
         note(659.25, 0.10, 0.15, 'triangle', 0.05);
         note(783.99, 0.20, 0.18, 'triangle', 0.055);
         note(1046.5, 0.30, 0.35, 'sine', 0.055);
+      } else if (kind === 'meteor') {
+        // v3.0: Vệt sao băng vút qua + lấp lánh
+        note(2600, 0.00, 0.45, 'sine', 0.022, 780);
+        note(3300, 0.18, 0.30, 'sine', 0.014, 1500);
+      } else if (kind === 'rain') {
+        noiseBurst(0.00, 1.1, 3200, 0.020, 0.6);
+        noiseBurst(0.90, 1.1, 2800, 0.016, 0.6);
+      } else if (kind === 'chime') {
+        note(1318.5, 0.00, 0.40, 'sine', 0.035);
+        note(1760.0, 0.12, 0.40, 'sine', 0.030);
+        note(2093.0, 0.26, 0.60, 'sine', 0.028);
+      } else if (kind === 'tada') {
+        note(523.25, 0.00, 0.12, 'triangle', 0.050);
+        note(659.25, 0.09, 0.12, 'triangle', 0.050);
+        note(783.99, 0.18, 0.12, 'triangle', 0.055);
+        note(1046.5, 0.27, 0.50, 'sine', 0.060);
+        noiseBurst(0.27, 0.30, 4200, 0.030, 1.2);
       } else {
         note(660, 0.00, 0.09, 'sine', 0.035, 880);
       }
@@ -557,7 +904,16 @@
     return document.documentElement.classList.contains('px-mode') ? 'pixel' : 'handdrawn';
   }
 
+  var darkCache = { ts: 0, val: false };
   function isDarkHostTheme() {
+    var tNow = Date.now();
+    if (tNow - darkCache.ts < 350) return darkCache.val;
+    darkCache.val = computeDarkHostTheme();
+    darkCache.ts = tNow;
+    return darkCache.val;
+  }
+
+  function computeDarkHostTheme() {
     var dt = (document.documentElement.getAttribute('data-theme') || (document.body && document.body.getAttribute('data-theme')) || '').toLowerCase();
     if (dt === 'electric-tundra' || dt === 'ink-cream' || dt.indexOf('dark') !== -1 || dt.indexOf('night') !== -1) {
       return true;
@@ -883,7 +1239,78 @@
       '  background: #F8FAFC; font-size: 11px;',
       '}',
       '.sd-rare-card.seen { background: #FFFBEB; box-shadow: 2px 2px 0 #221A26; }',
-      'html.px-mode .sd-sec, html.px-mode .sd-tab, html.px-mode .sd-chip, html.px-mode .sd-switch, html.px-mode .sd-rare-card, html.px-mode .sd-m-close { border-radius: 0 !important; }'
+      'html.px-mode .sd-sec, html.px-mode .sd-tab, html.px-mode .sd-chip, html.px-mode .sd-switch, html.px-mode .sd-rare-card, html.px-mode .sd-m-close { border-radius: 0 !important; }',
+      '/* ===== v3.0: GIAO DIỆN ĐA THIẾT BỊ (LAPTOP / TABLET / ĐIỆN THOẠI) & SỰ KIỆN BẤT NGỜ ===== */',
+      '.sd-tabs { grid-template-columns: repeat(4, minmax(0, 1fr)); }',
+      '.sd-ts { display: none; }',
+      '.sd-modal-box { overscroll-behavior: contain; animation: sdModalPop 0.2s ease-out; }',
+      '.sd-sticky { position: sticky; top: -14px; z-index: 6; background: #FFFDF7; margin: -14px -14px 6px; padding: 14px 14px 2px; }',
+      '.sd-sticky .sd-tabs { margin-bottom: 8px; }',
+      '.sd-live-clock { font-size: 11px; color: #5C5268; background: #FFF7ED; border: 1.5px dashed #221A26; border-radius: 10px; padding: 6px 9px; margin-bottom: 10px; line-height: 1.4; }',
+      '.sd-input { width: 100%; min-width: 0; padding: 8px 10px; border: 2px solid #221A26; border-radius: 10px; background: #FFFFFF; color: #221A26; font-size: 16px; font-family: inherit; box-sizing: border-box; }',
+      '.sd-form-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 8px; }',
+      '.sd-form-row > .sd-input { flex: 1 1 96px; width: auto; }',
+      '.sd-note { font-size: 11.5px; color: #6B7280; line-height: 1.45; margin-bottom: 8px; }',
+      '.sd-streak { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 4px; }',
+      '.sd-streak-num { font-size: 32px; font-weight: 900; line-height: 1; color: #EC2B7A; }',
+      '.sd-streak-sub { font-size: 11.5px; color: #475569; line-height: 1.35; }',
+      '.sd-badge-row { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 6px; }',
+      '.sd-badge { padding: 2px 8px; border-radius: 99px; border: 1.6px solid #221A26; background: #FDE047; font-size: 10.5px; font-weight: 800; color: #221A26; }',
+      '.sd-log-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(124px, 1fr)); gap: 8px; }',
+      '.sd-log-item { border: 2px solid #221A26; border-radius: 12px; padding: 7px 8px; background: #F8FAFC; font-size: 11px; min-width: 0; color: #221A26; }',
+      '.sd-log-item.seen { background: #FFFBEB; box-shadow: 2px 2px 0 #221A26; }',
+      '.sd-log-name { font-weight: 800; line-height: 1.25; margin-bottom: 2px; }',
+      '.sd-log-sub { font-size: 10px; color: #64748B; line-height: 1.3; }',
+      '.sd-chip:focus-visible, .sd-tab:focus-visible, .sd-switch:focus-visible, .sd-m-close:focus-visible, .sd-corner-widget:focus-visible, .sd-input:focus-visible { outline: 3px solid #2563EB; outline-offset: 2px; }',
+      '.sd-corner-widget { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }',
+      '.sd-corner-hide-btn::after { content: ""; position: absolute; inset: -9px; }',
+      '.sd-wish-card { max-height: 86vh; max-height: 86dvh; overflow-y: auto; -webkit-overflow-scrolling: touch; }',
+      '#sdControlModal, #sdWishPopup { padding-left: max(10px, env(safe-area-inset-left)); padding-right: max(10px, env(safe-area-inset-right)); }',
+      '@keyframes sdSheetUp { from { transform: translateY(46px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }',
+      '@keyframes sdModalPop { from { transform: scale(0.96) translateY(8px); opacity: 0; } to { transform: scale(1) translateY(0); opacity: 1; } }',
+      '@media (min-width: 601px) and (max-width: 899px) {',
+      '  .sd-modal-box { max-width: min(600px, calc(100vw - 24px)); }',
+      '}',
+      '@media (min-width: 900px) {',
+      '  .sd-modal-box { max-width: min(780px, calc(100vw - 40px)); padding: 18px; }',
+      '  .sd-sticky { top: -18px; margin: -18px -18px 8px; padding: 18px 18px 2px; }',
+      '  #sdModalBody.sd-cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-items: start; }',
+      '  #sdModalBody.sd-cols > .sd-sec { margin-bottom: 0; }',
+      '  #sdModalBody.sd-cols > .sd-span { grid-column: 1 / -1; }',
+      '  .sd-chip, .sd-tab, .sd-switch { transition: transform 0.12s ease, box-shadow 0.12s ease; }',
+      '  .sd-chip:hover, .sd-tab:hover, .sd-switch:hover { transform: translateY(-1px); }',
+      '}',
+      '@media (max-width: 600px) {',
+      '  #sdControlModal { align-items: flex-end; padding: 0 env(safe-area-inset-right) 0 env(safe-area-inset-left); }',
+      '  .sd-modal-box { max-width: 100%; max-height: 92vh; max-height: 92dvh; border-radius: 22px 22px 0 0; border-bottom-width: 0; box-shadow: 0 -4px 0 #221A26; padding: 14px 12px calc(16px + env(safe-area-inset-bottom)); animation: sdSheetUp 0.28s cubic-bezier(0.2, 0.9, 0.3, 1); }',
+      '  .sd-sticky { margin: -14px -12px 6px; padding: 14px 12px 2px; }',
+      '  .sd-chip { min-height: 36px; padding: 6px 11px; font-size: 12.5px; }',
+      '  .sd-switch { min-height: 36px; font-size: 12.5px; }',
+      '  .sd-tab { min-height: 40px; padding: 6px 2px; font-size: 12px; line-height: 1.15; white-space: normal; }',
+      '  .sd-m-close { width: 40px; height: 40px; }',
+      '  .sd-tl { display: none; }',
+      '  .sd-ts { display: inline; }',
+      '  .sd-row { flex-wrap: wrap; gap: 6px; }',
+      '  #sdWishPopup { align-items: flex-end; padding: 0 10px calc(12px + env(safe-area-inset-bottom)); }',
+      '  .sd-wish-card { max-width: 100%; animation: sdSheetUp 0.26s ease-out; }',
+      '  #sdFloatingBubble { max-width: calc(100vw - 24px); font-size: 12.5px; }',
+      '  #sdCountdownPill { max-width: calc(100vw - 20px); font-size: 13px; }',
+      '}',
+      '@media (max-width: 380px) {',
+      '  .sd-grid-3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }',
+      '  .sd-tab { font-size: 11px; }',
+      '  .sd-log-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }',
+      '}',
+      '@media (max-height: 520px) {',
+      '  .sd-modal-box { max-height: 96vh; max-height: 96dvh; }',
+      '  #sdCornerDock { bottom: calc(52px + env(safe-area-inset-bottom)); }',
+      '}',
+      '@media (hover: none) {',
+      '  .sd-chip:hover, .sd-tab:hover, .sd-switch:hover { transform: none; }',
+      '}',
+      '@media (prefers-reduced-motion: reduce) {',
+      '  .sd-modal-box, .sd-wish-card, .sd-cd-pop, .sd-jar-pulse, .sd-ripple-ring { animation: none !important; }',
+      '}'
     ].join('\n');
     document.head.appendChild(style);
   }
@@ -1592,6 +2019,30 @@
         g.fillRect(-10, -7, 20, 14); g.strokeRect(-10, -7, 20, 14);
         g.beginPath(); g.moveTo(-10, -7); g.lineTo(0, 1); g.lineTo(10, -7); g.stroke();
         g.fillStyle = '#E11D48'; g.beginPath(); g.arc(0, 1, 2.6, 0, Math.PI * 2); g.fill();
+      } else if (type.indexOf('confetti') === 0) {
+        // v3.0: Hoa giấy 6 màu (số cuối của kind quyết định màu)
+        var confCols = ['#F43F5E', '#FACC15', '#38BDF8', '#A855F7', '#4ADE80', '#FB923C'];
+        g.fillStyle = confCols[type.charCodeAt(type.length - 1) % confCols.length];
+        g.strokeStyle = ink; g.lineWidth = 0.9;
+        g.fillRect(-5, -3, 10, 6); g.strokeRect(-5, -3, 10, 6);
+      } else if (type === 'sparkle') {
+        // v3.0: Ngôi sao 4 cánh lấp lánh (đầu sao băng, đốm sáng điều ước)
+        g.fillStyle = '#FEF08A'; g.strokeStyle = '#F59E0B'; g.lineWidth = 1;
+        g.beginPath();
+        g.moveTo(0, -11);
+        g.quadraticCurveTo(1.6, -1.6, 11, 0);
+        g.quadraticCurveTo(1.6, 1.6, 0, 11);
+        g.quadraticCurveTo(-1.6, 1.6, -11, 0);
+        g.quadraticCurveTo(-1.6, -1.6, 0, -11);
+        g.closePath(); g.fill(); g.stroke();
+        g.fillStyle = '#FFFFFF'; g.beginPath(); g.arc(0, 0, 2, 0, Math.PI * 2); g.fill();
+      } else if (type === 'cake') {
+        // v3.0: Bánh sinh nhật nhỏ có nến
+        g.fillStyle = '#FBCFE8'; g.strokeStyle = ink; g.lineWidth = 1.4;
+        g.fillRect(-10, -2, 20, 11); g.strokeRect(-10, -2, 20, 11);
+        g.fillStyle = '#FFFFFF'; g.fillRect(-10, -2, 20, 4); g.strokeRect(-10, -2, 20, 4);
+        g.fillStyle = '#60A5FA'; g.fillRect(-1.5, -9, 3, 7); g.strokeRect(-1.5, -9, 3, 7);
+        g.fillStyle = '#FACC15'; g.beginPath(); g.ellipse(0, -11.5, 2, 3, 0, 0, Math.PI * 2); g.fill();
       } else {
         // Bụi nắng mật ong
         var sg = g.createRadialGradient(0, 0, 1, 0, 0, 9);
@@ -2765,9 +3216,9 @@
     // Thả 1 bao lì xì đặc biệt rơi từ trên xuống
     spawnCollectible('envelope', viewW * 0.5, 48, {
       special: true,
-      title: 'Lì Xì Đặc Biệt Đinh Mùi 2027',
+      title: 'Lì Xì Đặc Biệt ' + getTetYearInfo(getNow()).name + ' ' + getTetYearInfo(getNow()).solarYear,
       badge: 'KHOẢNH KHẮC GIAO THỪA 00:00',
-      wish: pickOne(SPECIAL_NEWYEAR_WISHES)
+      wish: pickOne(SPECIAL_NEWYEAR_WISHES).replace(/\{NAME\}/g, getTetYearInfo(getNow()).name).replace(/\{Y\}/g, getTetYearInfo(getNow()).solarYear)
     });
     spawnFireworkExplosion(viewW * 0.3, viewH * 0.22);
     spawnFireworkExplosion(viewW * 0.7, viewH * 0.26);
@@ -2784,6 +3235,1101 @@
     lateNightState.kind = Math.random() < 0.5 ? 'cat' : 'dog';
     lateNightState.forced = Boolean(forced);
   }
+
+  /* --- 7E. SỰ KIỆN BẤT NGỜ v3.0: SAO BĂNG, MƯA RÀO & CẦU VỒNG, ĐÀN ÉN, DIỀU THU, CỰC QUANG, ĐÈN TRỜI,
+         TRĂNG THEO PHA, NGÀY LỄ ĐẶC BIỆT, SINH NHẬT, QUÀ BÍ ẨN MỖI NGÀY & BÙNG NỔ MÙA --- */
+  var surprises = [];
+  var surpriseNextAt = { meteor: 20, rain: 50, swallow: 26, kite: 32, aurora: 42, lantern: 10 };
+  var dailyGiftState = { nextTrySec: 75 };
+  var previewOnce = {};
+  var firstHintShown = {};
+  var flockCaught = {};
+  var flockCounter = 0;
+  var lastSpecialFwSec = -30;
+  var lastLanternWishSec = -100;
+  var moonHit = { x: 0, y: 0, r: 0 };
+  var surpriseNotice = '';
+
+  function prefersReducedMotion() {
+    try {
+      return Boolean(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function hashStr(str) {
+    var h = 2166136261;
+    for (var i = 0; i < str.length; i++) {
+      h ^= str.charCodeAt(i);
+      h = Math.imul(h, 16777619);
+    }
+    return h >>> 0;
+  }
+
+  function countSurprise(id) {
+    var ex = store.extra.surprises;
+    ex[id] = (ex[id] || 0) + 1;
+    safeSaveStore();
+  }
+
+  function surpriseCountOf(type) {
+    var n = 0;
+    for (var i = 0; i < surprises.length; i++) {
+      if (surprises[i].type === type) n++;
+    }
+    return n;
+  }
+
+  // Đánh dấu "mỗi ngày 1 lần": đồng hồ xem trước (Cỗ máy thời gian) chỉ ghi nhớ tạm trong RAM, không đụng dữ liệu thật
+  function onceToday(kind, now) {
+    var k = kind + '|' + now.dateKey;
+    if (now.isPreview) {
+      if (previewOnce[k]) return false;
+      previewOnce[k] = true;
+      return true;
+    }
+    if (store.extra.once[kind] === now.dateKey) return false;
+    store.extra.once[kind] = now.dateKey;
+    safeSaveStore();
+    return true;
+  }
+
+  function isDailyClaimed(now) {
+    if (now.isPreview) return Boolean(previewOnce['daily|' + now.dateKey]);
+    return store.extra.once.daily === now.dateKey;
+  }
+
+  function getSpecialDay(now) {
+    for (var i = 0; i < SPECIAL_DAYS.length; i++) {
+      if (SPECIAL_DAYS[i].m === now.month && SPECIAL_DAYS[i].d === now.day) return SPECIAL_DAYS[i];
+    }
+    return null;
+  }
+
+  function isBirthdayToday(now) {
+    var bd = store.settings.birthday;
+    if (!bd || !bd.month || !bd.day) return false;
+    var d = bd.day;
+    if (bd.month === 2 && d === 29 && !isLeapYear(now.year)) d = 28;
+    return now.month === bd.month && now.day === d;
+  }
+
+  function spawnConfettiBurst(x, y, n) {
+    var count = store.settings.lowPower ? Math.ceil(n * 0.5) : n;
+    for (var i = 0; i < count; i++) {
+      var ang = randBetween(0, Math.PI * 2);
+      var spd = randBetween(60, 220);
+      particles.push({
+        kind: 'confetti-' + Math.floor(randBetween(0, 6)),
+        x: x, y: y,
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd - 90,
+        gravity: 190,
+        rot: randBetween(0, 6.28), vrot: randBetween(-9, 9),
+        scale: randBetween(0.7, 1.05), alpha: 1, fade: true, life: 0, maxLife: randBetween(2.4, 3.6)
+      });
+    }
+  }
+
+  function spawnSparkleBurst(x, y, n) {
+    for (var i = 0; i < n; i++) {
+      var ang = randBetween(0, Math.PI * 2);
+      var spd = randBetween(30, 120);
+      particles.push({
+        kind: 'sparkle', x: x, y: y,
+        vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd,
+        gravity: 40, rot: 0, vrot: randBetween(-3, 3),
+        scale: randBetween(0.4, 0.85), alpha: 1, fade: true, life: 0, maxLife: randBetween(0.9, 1.6)
+      });
+    }
+  }
+
+  /* ---- Sao băng: chạm nhanh vào đầu sao hoặc vệt sáng để nhận điều ước ---- */
+  function spawnMeteor(forced) {
+    var ang = randBetween(0.42, 0.62);
+    var spd = randBetween(420, 540);
+    surprises.push({
+      type: 'meteor',
+      x: randBetween(viewW * 0.45, viewW * 0.98),
+      y: randBetween(36, Math.max(90, viewH * 0.2)),
+      vx: -Math.cos(ang) * spd,
+      vy: Math.sin(ang) * spd,
+      life: 0, maxLife: randBetween(1.9, 2.5), trail: [], caught: false
+    });
+    playSeasonalAudio('meteor');
+    if (forced || (store.extra.surprises.meteor < 2 && !firstHintShown.meteor)) {
+      firstHintShown.meteor = true;
+      showBubbleAt(viewW * 0.5, 120, 'Sao băng kìa! Chạm nhanh để ước nhé!', 2800);
+    }
+  }
+
+  function catchMeteor(m, x, y) {
+    m.caught = true;
+    m.maxLife = Math.min(m.maxLife, m.life + 0.6);
+    spawnSparkleBurst(m.x, m.y, 12);
+    playSeasonalAudio('reward');
+    countSurprise('meteor');
+    showWishPopup('Điều ước đã được nhận!', pickOne(METEOR_WISHES), 'SAO BĂNG ĐIỀU ƯỚC');
+  }
+
+  /* ---- Mưa rào mùa Hạ rồi cầu vồng hiện ra ---- */
+  function spawnRainShower() {
+    surprises.push({ type: 'rain', life: 0, maxLife: randBetween(13, 17), drops: [] });
+    playSeasonalAudio('rain');
+    showBubbleAt(viewW * 0.5, 110, 'Mưa rào mùa Hạ! Mát quá... chờ xem cầu vồng nhé!', 3200);
+  }
+
+  function spawnRainbow() {
+    var r = Math.min(viewW * 0.62, viewH * 0.5, 320);
+    surprises.push({
+      type: 'rainbow', life: 0, maxLife: 22,
+      cx: viewW * randBetween(0.42, 0.58), cy: viewH * 0.55, r: r, caught: false
+    });
+    countSurprise('rainbow');
+    playSeasonalAudio('chime');
+    showBubbleAt(viewW * 0.5, 110, 'Cầu vồng kìa! Chạm vào để nhận lời chúc!', 3000);
+  }
+
+  /* ---- Đàn én báo xuân (Mùa Xuân ban ngày) ---- */
+  function spawnSwallows() {
+    var dir = Math.random() < 0.5 ? 1 : -1;
+    var baseY = randBetween(84, Math.max(110, Math.min(190, viewH * 0.28)));
+    var startX = dir === 1 ? -40 : viewW + 40;
+    flockCounter += 1;
+    for (var i = 0; i < 5; i++) {
+      surprises.push({
+        type: 'swallow', flock: flockCounter,
+        x: startX - dir * i * 34,
+        baseY: baseY + (i % 2 === 0 ? 1 : -1) * i * 7,
+        y: baseY, dir: dir,
+        speed: randBetween(72, 92), phase: randBetween(0, 6.28),
+        flapT: randBetween(0, 6.28), react: 0, life: 0, maxLife: 70
+      });
+    }
+    showBubbleAt(viewW * 0.5, 120, 'Đàn én báo xuân bay ngang qua kìa!', 2800);
+  }
+
+  /* ---- Diều giấy mùa Thu ---- */
+  function spawnKite() {
+    var cols = ['#F59E0B', '#EF4444', '#38BDF8', '#EC4899'];
+    surprises.push({
+      type: 'kite', x: viewW + 50, baseY: randBetween(96, Math.max(120, Math.min(190, viewH * 0.3))), y: 120,
+      vx: -randBetween(46, 62), phase: randBetween(0, 6.28), rot: 0, spin: 0,
+      col: pickOne(cols), caught: false, life: 0, maxLife: 80
+    });
+    showBubbleAt(viewW * 0.5, 120, 'Có gió thu rồi, diều giấy bay lên kìa!', 2800);
+  }
+
+  function popKite(k, x, y) {
+    k.spin = 1.4;
+    for (var i = 0; i < 8; i++) {
+      particles.push({
+        kind: i % 2 === 0 ? 'leaf-maple' : 'leaf-ginkgo',
+        x: k.x + randBetween(-10, 10), y: k.y + randBetween(-8, 14),
+        vx: randBetween(-30, 30), vy: randBetween(10, 50), gravity: 8,
+        amp: randBetween(12, 22), freq: randBetween(1.0, 1.8), phase: randBetween(0, 6.28),
+        rot: randBetween(0, 6.28), vrot: randBetween(-3, 3), tiltPhase: randBetween(0, 6.28),
+        scale: randBetween(0.75, 1.0), alpha: 0.95, life: 0, maxLife: 8
+      });
+    }
+    playSeasonalAudio('autumn-wind');
+    if (!k.caught) {
+      k.caught = true;
+      countSurprise('kite');
+      showWishPopup('Diều bay cao!', pickOne(KITE_WISHES), 'DIỀU GIẤY MÙA THU');
+    } else {
+      showBubbleAt(x, y, 'Diều quay vòng vòng, lá vàng rơi đầy trời!', 2000);
+    }
+  }
+
+  /* ---- Cực quang (Mùa Đông ban đêm, hiếm) ---- */
+  function spawnAurora() {
+    surprises.push({ type: 'aurora', life: 0, maxLife: 30, caught: false });
+    countSurprise('aurora');
+    playSeasonalAudio('chime');
+    showBubbleAt(viewW * 0.5, 150, 'Cực quang hiện ra! Hiếm lắm đó, chạm vào để nhận lời chúc!', 3400);
+  }
+
+  /* ---- Đèn trời đêm Mùng 1 / Rằm Âm lịch ---- */
+  function spawnSkyLantern() {
+    surprises.push({
+      type: 'skylantern',
+      x: randBetween(30, viewW - 30), y: viewH + 24,
+      vy: randBetween(22, 34), phase: randBetween(0, 6.28),
+      col: pickOne(['#F97316', '#EF4444', '#FACC15']),
+      life: 0, maxLife: 60, popped: false
+    });
+  }
+
+  /* ---- Bùng nổ mùa: nhấn giữ vật phẩm góc màn hình ---- */
+  function triggerSeasonCombo(sctx, cx, cy) {
+    var s = sctx.season;
+    treeSwayVel += 4;
+    countSurprise('combo');
+    playSeasonalAudio('tada');
+    spawnTreeBurst(sctx, viewW * 0.5, 40, 22, true);
+    spawnConfettiBurst(cx, cy, 18);
+    spawnSparkleBurst(cx, cy, 8);
+    if (s === 'summer') {
+      for (var i = 0; i < 10; i++) {
+        particles.push({
+          kind: 'bubble-rainbow', x: randBetween(20, viewW - 20), y: viewH + randBetween(6, 40),
+          vx: randBetween(-10, 10), vy: randBetween(-70, -40), amp: 14, freq: 1.4,
+          phase: randBetween(0, 6.28), scale: randBetween(0.8, 1.2), alpha: 0.85, life: 0, maxLife: 12
+        });
+      }
+    } else if (s === 'spring') {
+      spawnFireworkExplosion(viewW * 0.5, viewH * 0.24, false);
+    }
+    showBubbleAt(cx, Math.max(120, cy - 20), COMBO_TEXT[s] || COMBO_TEXT.spring, 2800);
+    if (Math.random() < 0.25 && parades.length < 2) {
+      spawnRareGuest(sctx, true);
+    }
+  }
+
+  /* ---- Ngày lễ đặc biệt & Sinh nhật ---- */
+  function celebrateSpecialDay(sd) {
+    spawnCollectible('gift', randBetween(viewW * 0.3, viewW * 0.7), 48, { title: sd.title, badge: sd.badge, wish: sd.wish });
+    collectibles[collectibles.length - 1].maxLife = 40;
+    if (sd.kind === 'firework') {
+      fireworkBurstUntil = Math.max(fireworkBurstUntil, elapsedSec + 12);
+    } else {
+      spawnConfettiBurst(viewW * 0.5, viewH * 0.3, 14);
+    }
+    playSeasonalAudio('tada');
+    countSurprise('special');
+    showBubbleAt(viewW * 0.5, 120, sd.title + '!', 3200);
+  }
+
+  function celebrateBirthday(now, forced) {
+    var bd = store.settings.birthday;
+    var nm = bd && bd.name ? bd.name : '';
+    spawnConfettiBurst(viewW * 0.3, viewH * 0.35, 26);
+    spawnConfettiBurst(viewW * 0.7, viewH * 0.3, 26);
+    fireworkBurstUntil = Math.max(fireworkBurstUntil, elapsedSec + 10);
+    spawnCollectible('cake', viewW * 0.5, 48, {
+      title: 'Chúc mừng sinh nhật' + (nm ? ', ' + nm : '') + '!',
+      badge: 'SINH NHẬT RỰC RỠ',
+      wish: pickOne(BIRTHDAY_WISHES)
+    });
+    collectibles[collectibles.length - 1].maxLife = 40;
+    playSeasonalAudio('tada');
+    countSurprise('birthday');
+    showBubbleAt(viewW * 0.5, 120, 'Sinh nhật vui vẻ' + (nm ? ' ' + nm : '') + '!', 3400);
+  }
+
+  /* ---- Quà bí ẩn mỗi ngày + Quẻ ngày + Chuỗi ngày liên tiếp ---- */
+  function buildFortune(now) {
+    var season = getSeasonContext(now).season;
+    var h = hashStr(now.dateKey + '|' + season);
+    var lines = FORTUNES[season] || FORTUNES.spring;
+    var lc = LUCKY_COLORS[(h >>> 3) % LUCKY_COLORS.length];
+    return { text: lines[h % lines.length], colorName: lc.n, number: (h % 99) + 1 };
+  }
+
+  function claimDailyGift(pl) {
+    var n = getNow();
+    var f = buildFortune(n);
+    var st = store.extra.streak;
+    var prefix = '';
+    var milestone = false;
+    if (n.isPreview) {
+      previewOnce['daily|' + n.dateKey] = true;
+      pl.title = 'Quà Bí Ẩn (Xem trước)';
+      pl.badge = 'KHÔNG TÍNH VÀO CHUỖI THẬT';
+    } else {
+      var today = dayIndexFromKey(n.dateKey);
+      var last = st.lastDate ? dayIndexFromKey(st.lastDate) : -9999;
+      if (last === today) {
+        // đã tính hôm nay rồi
+      } else if (today - last === 1) {
+        st.count += 1;
+      } else {
+        if (last !== -9999) prefix = 'Chuỗi cũ đã ngắt, mình bắt đầu lại nhé. ';
+        st.count = 1;
+      }
+      st.lastDate = n.dateKey;
+      st.best = Math.max(st.best, st.count);
+      store.extra.once.daily = n.dateKey;
+      milestone = [3, 7, 14, 30, 50, 100, 200, 365].indexOf(st.count) !== -1;
+      if (milestone && st.badges.indexOf(st.count) === -1) st.badges.push(st.count);
+      pl.title = milestone ? ('Chuỗi ' + st.count + ' ngày liên tiếp!') : 'Quà Bí Ẩn Hôm Nay';
+      pl.badge = 'CHUỖI ' + st.count + ' NGÀY';
+    }
+    pl.wish = prefix + f.text + ' • Màu may mắn: ' + f.colorName + ' • Con số may mắn: ' + f.number;
+    countSurprise('daily');
+    if (milestone) {
+      fireworkBurstUntil = Math.max(fireworkBurstUntil, elapsedSec + 8);
+      spawnConfettiBurst(viewW * 0.5, viewH * 0.3, 30);
+      playSeasonalAudio('tada');
+    }
+    safeSaveStore();
+  }
+
+  function claimDailyGiftNow() {
+    var n = getNow();
+    if (isDailyClaimed(n)) {
+      surpriseNotice = 'Hôm nay bạn đã mở quà rồi, mai quay lại nhé!';
+      return false;
+    }
+    var pl = { title: '', wish: '', badge: '' };
+    claimDailyGift(pl);
+    collectibles = collectibles.filter(function (c) { return !(c.payload && c.payload.daily); });
+    playSeasonalAudio('reward');
+    showWishPopup(pl.title, pl.wish, pl.badge);
+    return true;
+  }
+
+  function updateDailyGift(now) {
+    if (isDailyClaimed(now)) return;
+    if (elapsedSec < dailyGiftState.nextTrySec) return;
+    for (var i = 0; i < collectibles.length; i++) {
+      if (collectibles[i].payload && collectibles[i].payload.daily) return;
+    }
+    spawnCollectible('gift', randBetween(viewW * 0.25, viewW * 0.75), 48, {
+      daily: true,
+      title: 'Quà Bí Ẩn Hôm Nay',
+      badge: 'QUÀ MỖI NGÀY',
+      wish: '',
+      onClaim: claimDailyGift
+    });
+    collectibles[collectibles.length - 1].maxLife = 45;
+    dailyGiftState.nextTrySec = elapsedSec + 50;
+    showBubbleAt(viewW * 0.5, 120, 'Có hộp quà bí ẩn rơi xuống! Chạm để mở nhé!', 3000);
+  }
+
+  // Cho phép kích hoạt thủ công mọi bất ngờ (nút Thử ngay & public API), bỏ qua điều kiện mùa/giờ
+  function forceSurprise(type) {
+    var now = getNow();
+    var sctx = getSeasonContext(now);
+    if (type === 'meteor') {
+      spawnMeteor(true);
+      setTimeout(function () { spawnMeteor(false); }, 900);
+    } else if (type === 'rain') {
+      spawnRainShower();
+    } else if (type === 'swallow') {
+      spawnSwallows();
+    } else if (type === 'kite') {
+      spawnKite();
+    } else if (type === 'aurora') {
+      spawnAurora();
+    } else if (type === 'lantern') {
+      for (var i = 0; i < 4; i++) {
+        spawnSkyLantern();
+        surprises[surprises.length - 1].y = viewH + 24 + i * 46;
+      }
+      showBubbleAt(viewW * 0.5, 120, 'Đèn trời bay lên! Chạm vào để gửi điều ước!', 3000);
+    } else if (type === 'birthday') {
+      celebrateBirthday(now, true);
+    } else if (type === 'special') {
+      celebrateSpecialDay(getSpecialDay(now) || SPECIAL_DAYS[0]);
+    } else if (type === 'combo') {
+      triggerSeasonCombo(sctx, viewW * 0.5, viewH * 0.5);
+    }
+  }
+
+  /* ---- Cập nhật mọi sự kiện bất ngờ theo từng khung hình ---- */
+  function updateSpecialMoments(dt, now, sctx) {
+    var sd = getSpecialDay(now);
+    var bdToday = isBirthdayToday(now);
+    if (elapsedSec > 5) {
+      if (sd && onceToday('special', now)) celebrateSpecialDay(sd);
+      if (bdToday && onceToday('birthday', now)) celebrateBirthday(now, false);
+      updateDailyGift(now);
+    }
+    var low = store.settings.lowPower;
+    var cap = low ? 10 : 20;
+    if (sd && particles.length < cap) {
+      if (sd.kind === 'firework') {
+        if (elapsedSec - lastSpecialFwSec > 14) {
+          lastSpecialFwSec = elapsedSec;
+          spawnFireworkExplosion(randBetween(viewW * 0.2, viewW * 0.8), randBetween(70, Math.max(100, viewH * 0.3)), false);
+        }
+      } else if (Math.random() < dt * (low ? 0.9 : 1.8)) {
+        if (sd.kind === 'heart') {
+          particles.push({
+            kind: 'heart', x: randBetween(20, viewW - 20), y: viewH + 10,
+            vx: randBetween(-8, 8), vy: -randBetween(34, 60), amp: 10, freq: 1.5,
+            phase: randBetween(0, 6.28), scale: randBetween(0.7, 1.05), alpha: 0.9, life: 0, maxLife: 16
+          });
+        } else {
+          particles.push({
+            kind: sd.kind, x: randBetween(10, viewW - 10), y: -16,
+            vx: randBetween(-10, 10), vy: randBetween(26, 46), gravity: 2,
+            amp: randBetween(10, 20), freq: randBetween(1.0, 1.8), phase: randBetween(0, 6.28),
+            rot: randBetween(0, 6.28), vrot: randBetween(-2, 2), tiltPhase: randBetween(0, 6.28),
+            scale: randBetween(0.7, 1.0), alpha: 0.95, life: 0, maxLife: 14
+          });
+        }
+      }
+    }
+    if (bdToday && particles.length < cap && Math.random() < dt * (low ? 1.2 : 2.4)) {
+      particles.push({
+        kind: 'confetti-' + Math.floor(randBetween(0, 6)), x: randBetween(10, viewW - 10), y: -12,
+        vx: randBetween(-16, 16), vy: randBetween(50, 90), amp: randBetween(8, 18), freq: randBetween(1.2, 2.2),
+        phase: randBetween(0, 6.28), rot: randBetween(0, 6.28), vrot: randBetween(-5, 5),
+        scale: randBetween(0.7, 1.0), alpha: 1, life: 0, maxLife: 12
+      });
+    }
+  }
+
+  function updateSurprises(dt, now, sctx) {
+    if (!store.settings.enabled) return;
+    if (store.settings.surprises === false) {
+      if (surprises.length) surprises = [];
+      return;
+    }
+    updateSpecialMoments(dt, now, sctx);
+
+    var night = sctx.isNight;
+    var day = sctx.isDay;
+    var s = sctx.season;
+
+    // 1. Lịch phát sinh: điều kiện sai thì chỉ dời lịch ngắn, không dồn sự kiện
+    if (elapsedSec >= surpriseNextAt.meteor) {
+      if (night && surpriseCountOf('meteor') < 2) {
+        spawnMeteor(false);
+        surpriseNextAt.meteor = elapsedSec + randBetween(38, 95);
+      } else {
+        surpriseNextAt.meteor = elapsedSec + 12;
+      }
+    }
+    if (elapsedSec >= surpriseNextAt.rain) {
+      if (s === 'summer' && day && !surpriseCountOf('rain') && !surpriseCountOf('rainbow')) {
+        spawnRainShower();
+        surpriseNextAt.rain = elapsedSec + randBetween(130, 260);
+      } else {
+        surpriseNextAt.rain = elapsedSec + 15;
+      }
+    }
+    if (elapsedSec >= surpriseNextAt.swallow) {
+      if (s === 'spring' && day && !surpriseCountOf('swallow')) {
+        spawnSwallows();
+        surpriseNextAt.swallow = elapsedSec + randBetween(90, 180);
+      } else {
+        surpriseNextAt.swallow = elapsedSec + 15;
+      }
+    }
+    if (elapsedSec >= surpriseNextAt.kite) {
+      if (s === 'autumn' && day && !surpriseCountOf('kite')) {
+        spawnKite();
+        surpriseNextAt.kite = elapsedSec + randBetween(100, 200);
+      } else {
+        surpriseNextAt.kite = elapsedSec + 15;
+      }
+    }
+    if (elapsedSec >= surpriseNextAt.aurora) {
+      if (s === 'winter' && night && !surpriseCountOf('aurora')) {
+        spawnAurora();
+        surpriseNextAt.aurora = elapsedSec + randBetween(150, 300);
+      } else {
+        surpriseNextAt.aurora = elapsedSec + 20;
+      }
+    }
+    if (elapsedSec >= surpriseNextAt.lantern) {
+      if (sctx.isRamNight && surpriseCountOf('skylantern') < 5) {
+        spawnSkyLantern();
+        surpriseNextAt.lantern = elapsedSec + randBetween(7, 14);
+      } else {
+        surpriseNextAt.lantern = elapsedSec + 10;
+      }
+    }
+
+    // 2. Cập nhật từng thực thể
+    var low = store.settings.lowPower;
+    for (var i = surprises.length - 1; i >= 0; i--) {
+      var e = surprises[i];
+      e.life += dt;
+      var dead = false;
+      if (e.type === 'meteor') {
+        e.x += e.vx * dt;
+        e.y += e.vy * dt;
+        e.vx *= (1 - 0.3 * dt);
+        e.vy *= (1 - 0.3 * dt);
+        e.trail.push({ x: e.x, y: e.y });
+        if (e.trail.length > 16) e.trail.shift();
+        dead = e.life > e.maxLife || e.x < -90 || e.y > viewH + 90;
+      } else if (e.type === 'rain') {
+        var k = e.life < 2 ? e.life / 2 : (e.life > e.maxLife - 2.5 ? Math.max(0, (e.maxLife - e.life) / 2.5) : 1);
+        var want = 150 * k * dt * (low ? 0.5 : 1);
+        var n = Math.floor(want) + (Math.random() < (want - Math.floor(want)) ? 1 : 0);
+        for (var di = 0; di < n && e.drops.length < (low ? 60 : 120); di++) {
+          e.drops.push({ x: randBetween(-20, viewW + 40), y: -12, vy: randBetween(520, 760), len: randBetween(10, 18) });
+        }
+        for (var dj = e.drops.length - 1; dj >= 0; dj--) {
+          var d = e.drops[dj];
+          d.y += d.vy * dt;
+          d.x -= d.vy * 0.12 * dt;
+          if (d.y > viewH + 20) e.drops.splice(dj, 1);
+        }
+        if (e.life > e.maxLife) {
+          dead = true;
+          spawnRainbow();
+        }
+      } else if (e.type === 'swallow') {
+        e.x += e.dir * e.speed * dt;
+        if (e.react > 0) e.react -= dt;
+        e.flapT += dt * (e.react > 0 ? 22 : 13);
+        e.y = e.baseY + Math.sin(e.life * 1.6 + e.phase) * (e.react > 0 ? 18 : 9) - (e.react > 0 ? 10 : 0);
+        dead = e.life > e.maxLife || (e.dir === 1 && e.x > viewW + 70) || (e.dir === -1 && e.x < -70);
+      } else if (e.type === 'kite') {
+        e.x += e.vx * dt;
+        e.y = e.baseY + Math.sin(e.life * 0.9 + e.phase) * 22;
+        if (e.spin > 0) {
+          e.spin -= dt;
+          e.rot += 12 * dt;
+        } else {
+          e.rot = Math.sin(e.life * 1.6 + e.phase) * 0.25;
+        }
+        dead = e.life > e.maxLife || e.x < -90;
+      } else if (e.type === 'skylantern') {
+        e.y -= e.vy * dt;
+        e.x += Math.sin(e.life * 0.9 + e.phase) * 14 * dt;
+        dead = e.life > e.maxLife || e.y < -60;
+      } else if (e.type === 'rainbow' || e.type === 'aurora') {
+        dead = e.life > e.maxLife;
+      }
+      if (dead) surprises.splice(i, 1);
+    }
+  }
+
+  /* ---- Vẽ ---- */
+  function drawSwallowShape(g, x, y, dir, flap, isPx, dark) {
+    g.save();
+    g.translate(x, y);
+    if (dir === -1) g.scale(-1, 1);
+    var body = dark ? '#E2E8F0' : '#1E293B';
+    if (isPx) {
+      var u = 3;
+      var up = flap > 0;
+      g.fillStyle = body;
+      g.fillRect(-3 * u, 0, 6 * u, u);          // thân
+      g.fillRect(3 * u, -u, u, 2 * u);          // đầu
+      g.fillRect(-4 * u, -u, u, u);             // đuôi chẻ
+      g.fillRect(-4 * u, u, u, u);
+      g.fillRect(-5 * u, -2 * u, u, u);
+      g.fillRect(-5 * u, 2 * u, u, u);
+      if (up) {
+        g.fillRect(-u, -u, 2 * u, u); g.fillRect(0, -2 * u, 2 * u, u); g.fillRect(u, -3 * u, 2 * u, u);
+      } else {
+        g.fillRect(-u, 2 * u, 2 * u, u); g.fillRect(0, 3 * u, 2 * u, u); g.fillRect(u, 4 * u, 2 * u, u);
+      }
+      g.fillStyle = '#F8FAFC';
+      g.fillRect(-u, u, 3 * u, u);              // bụng trắng
+      g.fillStyle = '#EF4444';
+      g.fillRect(4 * u, 0, u, u);               // má đỏ
+    } else {
+      var w = flap * 9;
+      g.fillStyle = body;
+      g.beginPath(); g.ellipse(0, 0, 8, 3.4, 0, 0, Math.PI * 2); g.fill();
+      g.beginPath(); g.arc(8, -0.5, 2.8, 0, Math.PI * 2); g.fill();
+      g.beginPath();
+      g.moveTo(-7, 0); g.lineTo(-15, -3); g.lineTo(-11, 0.5); g.lineTo(-15, 4);
+      g.closePath(); g.fill();
+      g.beginPath();
+      g.moveTo(-2, -1);
+      g.quadraticCurveTo(-1, -6 - w, 6, -9 - w);
+      g.quadraticCurveTo(2, -4, 3, -1);
+      g.closePath(); g.fill();
+      g.fillStyle = '#F8FAFC';
+      g.beginPath(); g.ellipse(2, 1.6, 4.6, 1.6, 0, 0, Math.PI * 2); g.fill();
+      g.fillStyle = '#EF4444';
+      g.fillRect(8.4, -1.2, 2.4, 2.2);
+    }
+    g.restore();
+  }
+
+  function drawKiteShape(g, k, isPx) {
+    g.save();
+    // dây diều kéo xuống góc dưới
+    g.strokeStyle = 'rgba(34, 26, 38, 0.45)';
+    g.lineWidth = 1;
+    g.beginPath();
+    g.moveTo(k.x, k.y + 22);
+    g.quadraticCurveTo(k.x + 40, (k.y + viewH) / 2 - 30, k.x + 90, viewH + 10);
+    g.stroke();
+    g.translate(k.x, k.y);
+    if (isPx) {
+      var rows = [1, 3, 5, 7, 7, 5, 3, 1];
+      var ku = 5;
+      g.fillStyle = k.col;
+      for (var r = 0; r < rows.length; r++) {
+        g.fillRect(-Math.round(rows[r] * ku / 2), -4 * ku + r * ku, rows[r] * ku, ku);
+      }
+      g.fillStyle = '#221A26';
+      g.fillRect(-1, -4 * ku, 2, 8 * ku);
+      g.fillRect(-Math.round(3.5 * ku), -ku, 7 * ku, 2);
+      g.fillStyle = '#7C2D12';
+      for (var t = 0; t < 4; t++) g.fillRect(Math.round(Math.sin(k.life * 3 + t) * 5) - 2, 4 * ku + 4 + t * 7, 5, 5);
+    } else {
+      g.scale(1.3, 1.3);
+      g.rotate(k.rot);
+      g.fillStyle = k.col; g.strokeStyle = '#221A26'; g.lineWidth = 1.6;
+      g.beginPath(); g.moveTo(0, -20); g.lineTo(14, -2); g.lineTo(0, 22); g.lineTo(-14, -2); g.closePath(); g.fill(); g.stroke();
+      g.beginPath(); g.moveTo(0, -20); g.lineTo(0, 22); g.moveTo(-14, -2); g.lineTo(14, -2); g.stroke();
+      g.strokeStyle = '#7C2D12'; g.lineWidth = 1.4;
+      g.beginPath(); g.moveTo(0, 22);
+      for (var q = 1; q <= 6; q++) g.lineTo(Math.sin(k.life * 3 + q) * 5, 22 + q * 5);
+      g.stroke();
+      g.fillStyle = '#EF4444';
+      for (var b = 2; b <= 6; b += 2) {
+        g.beginPath(); g.arc(Math.sin(k.life * 3 + b) * 5, 22 + b * 5, 2.2, 0, Math.PI * 2); g.fill();
+      }
+    }
+    g.restore();
+  }
+
+  function hexToRgbStr(hex) {
+    var n = parseInt(hex.slice(1), 16);
+    return ((n >> 16) & 255) + ', ' + ((n >> 8) & 255) + ', ' + (n & 255);
+  }
+
+  function surpriseFade(e, inSec, outSec) {
+    if (e.life < inSec) return e.life / inSec;
+    if (e.life > e.maxLife - outSec) return Math.max(0, (e.maxLife - e.life) / outSec);
+    return 1;
+  }
+
+  function drawSurprises(now, sctx, isPx) {
+    if (!surprises.length || store.settings.surprises === false) return;
+    var dark = isDarkHostTheme();
+    var order = ['rain', 'aurora', 'rainbow', 'skylantern', 'swallow', 'kite', 'meteor'];
+    for (var oi = 0; oi < order.length; oi++) {
+      for (var i = 0; i < surprises.length; i++) {
+        var e = surprises[i];
+        if (e.type !== order[oi]) continue;
+        ctx.save();
+        if (e.type === 'rain') {
+          var rk = surpriseFade(e, 2, 2.5);
+          ctx.fillStyle = 'rgba(30, 58, 95, ' + (0.10 * rk).toFixed(3) + ')';
+          ctx.fillRect(0, 0, viewW, viewH);
+          if (isPx) {
+            ctx.fillStyle = '#7DD3FC';
+            for (var a = 0; a < e.drops.length; a++) {
+              ctx.fillRect(Math.round(e.drops[a].x / 3) * 3, Math.round(e.drops[a].y / 3) * 3, 3, 9);
+            }
+          } else {
+            ctx.strokeStyle = 'rgba(125, 211, 252, 0.8)';
+            ctx.lineWidth = 1.3;
+            ctx.beginPath();
+            for (var b = 0; b < e.drops.length; b++) {
+              var dp = e.drops[b];
+              ctx.moveTo(dp.x, dp.y);
+              ctx.lineTo(dp.x - dp.len * 0.12, dp.y + dp.len);
+            }
+            ctx.stroke();
+          }
+        } else if (e.type === 'aurora') {
+          var ak = surpriseFade(e, 3.5, 4.5);
+          var baseY = viewH < 480 ? 50 : 62;
+          var bands = [
+            { c: '52, 211, 153', off: 0, amp: 16 },
+            { c: '34, 211, 238', off: 22, amp: 13 },
+            { c: '167, 139, 250', off: 44, amp: 11 }
+          ];
+          for (var bi = 0; bi < bands.length; bi++) {
+            var bd = bands[bi];
+            if (isPx) {
+              ctx.fillStyle = 'rgba(' + bd.c + ', ' + (0.30 * ak).toFixed(3) + ')';
+              for (var x = 0; x < viewW; x += 6) {
+                var yy = baseY + bd.off + Math.sin(x * 0.014 + e.life * 0.9 + bi * 1.7) * bd.amp;
+                var hh = 56 + Math.sin(x * 0.02 + e.life * 0.6 + bi) * 18;
+                ctx.fillRect(x, Math.round(yy / 6) * 6, 6, Math.round(hh / 6) * 6);
+              }
+            } else {
+              var gr = ctx.createLinearGradient(0, baseY + bd.off - 30, 0, baseY + bd.off + 130);
+              gr.addColorStop(0, 'rgba(' + bd.c + ', 0)');
+              gr.addColorStop(0.35, 'rgba(' + bd.c + ', ' + (0.42 * ak).toFixed(3) + ')');
+              gr.addColorStop(1, 'rgba(' + bd.c + ', 0)');
+              ctx.fillStyle = gr;
+              ctx.beginPath();
+              var tops = [];
+              for (var tx = 0; tx <= viewW + 12; tx += 12) {
+                tops.push({ x: tx, y: baseY + bd.off + Math.sin(tx * 0.012 + e.life * 0.9 + bi * 1.7) * bd.amp });
+              }
+              ctx.moveTo(tops[0].x, tops[0].y);
+              for (var tj = 1; tj < tops.length; tj++) ctx.lineTo(tops[tj].x, tops[tj].y);
+              for (var bj = tops.length - 1; bj >= 0; bj--) {
+                ctx.lineTo(tops[bj].x, tops[bj].y + 90 + Math.sin(tops[bj].x * 0.02 + e.life * 0.6 + bi) * 20);
+              }
+              ctx.closePath();
+              ctx.fill();
+            }
+          }
+        } else if (e.type === 'rainbow') {
+          var kk = surpriseFade(e, 2.2, 3.5);
+          var cols = ['#EF4444', '#F97316', '#FACC15', '#22C55E', '#38BDF8', '#6366F1', '#A855F7'];
+          var bw = viewW < 540 ? 5 : 8;
+          var fadeLen = e.r * 0.4;
+          for (var ci = 0; ci < 7; ci++) {
+            var rr = e.r - ci * bw;
+            if (isPx) {
+              ctx.fillStyle = cols[ci];
+              for (var off = 0; off < bw; off += 4) {
+                var rq = rr - off;
+                var step = 4 / rq;
+                for (var ang = Math.PI; ang <= Math.PI * 2 + 0.001; ang += step) {
+                  var by = Math.round((e.cy + Math.sin(ang) * rq) / 4) * 4;
+                  ctx.globalAlpha = 0.62 * kk * Math.max(0, Math.min(1, (e.cy - by) / fadeLen));
+                  ctx.fillRect(Math.round((e.cx + Math.cos(ang) * rq) / 4) * 4, by, 4, 4);
+                }
+              }
+            } else {
+              var rgb = hexToRgbStr(cols[ci]);
+              var rg = ctx.createLinearGradient(0, e.cy - e.r, 0, e.cy);
+              rg.addColorStop(0, 'rgba(' + rgb + ', ' + (0.62 * kk).toFixed(3) + ')');
+              rg.addColorStop(Math.max(0, 1 - fadeLen / e.r), 'rgba(' + rgb + ', ' + (0.62 * kk).toFixed(3) + ')');
+              rg.addColorStop(1, 'rgba(' + rgb + ', 0)');
+              ctx.strokeStyle = rg;
+              ctx.lineWidth = bw + 0.6;
+              ctx.beginPath();
+              ctx.arc(e.cx, e.cy, rr, Math.PI, Math.PI * 2);
+              ctx.stroke();
+            }
+          }
+        } else if (e.type === 'skylantern') {
+          ctx.globalAlpha = Math.min(1, e.life / 1.2) * 0.92;
+          ctx.translate(e.x, e.y);
+          ctx.rotate(Math.sin(e.life * 0.9 + e.phase) * 0.08);
+          drawRedLantern(ctx, 0, 0, 11, true, e.col);
+        } else if (e.type === 'swallow') {
+          drawSwallowShape(ctx, e.x, e.y, e.dir, Math.sin(e.flapT), isPx, dark);
+        } else if (e.type === 'kite') {
+          drawKiteShape(ctx, e, isPx);
+        } else if (e.type === 'meteor') {
+          var ma = Math.max(0, 1 - e.life / e.maxLife);
+          for (var mi = 1; mi < e.trail.length; mi++) {
+            var tt = mi / e.trail.length;
+            if (isPx) {
+              ctx.fillStyle = 'rgba(254, 249, 195, ' + (tt * ma).toFixed(3) + ')';
+              ctx.fillRect(Math.round(e.trail[mi].x / 3) * 3, Math.round(e.trail[mi].y / 3) * 3, 3, 3);
+            } else {
+              ctx.strokeStyle = 'rgba(254, 249, 195, ' + (tt * ma).toFixed(3) + ')';
+              ctx.lineWidth = 1 + 2.4 * tt;
+              ctx.beginPath();
+              ctx.moveTo(e.trail[mi - 1].x, e.trail[mi - 1].y);
+              ctx.lineTo(e.trail[mi].x, e.trail[mi].y);
+              ctx.stroke();
+            }
+          }
+          setCanvasSmoothing(ctx, !isPx);
+          ctx.globalAlpha = ma;
+          ctx.drawImage(getParticleSprite('sparkle'), e.x - 15, e.y - 15, 30, 30);
+        }
+        ctx.restore();
+      }
+    }
+  }
+
+  /* ---- Trăng theo pha Âm lịch (ban đêm) ---- */
+  function getMoonSprite(day, monthDays) {
+    return getCachedSprite('moon|' + day + '|' + monthDays, 56, 56, function (g, w, h, dark) {
+      var phase = Math.max(0, Math.min(0.999, (day - 1) / monthDays));
+      var r = 20;
+      g.translate(28, 28);
+      var halo = g.createRadialGradient(0, 0, r * 0.8, 0, 0, r * 1.4);
+      halo.addColorStop(0, 'rgba(254, 243, 199, 0.35)');
+      halo.addColorStop(1, 'rgba(254, 243, 199, 0)');
+      g.fillStyle = halo;
+      g.beginPath(); g.arc(0, 0, r * 1.4, 0, Math.PI * 2); g.fill();
+      g.fillStyle = dark ? 'rgba(148, 163, 184, 0.30)' : 'rgba(71, 85, 105, 0.30)';
+      g.strokeStyle = dark ? '#CBD5E1' : '#334155';
+      g.lineWidth = 1.3;
+      g.beginPath(); g.arc(0, 0, r, 0, Math.PI * 2); g.fill(); g.stroke();
+      var waxing = phase <= 0.5;
+      var pp = waxing ? phase : 1 - phase;
+      var kx = Math.cos(pp * 2 * Math.PI);
+      g.save();
+      if (!waxing) g.scale(-1, 1);
+      g.fillStyle = '#FEF3C7';
+      g.beginPath();
+      g.arc(0, 0, r - 0.8, -Math.PI / 2, Math.PI / 2, false);
+      g.ellipse(0, 0, Math.max(0.01, Math.abs(kx)) * (r - 0.8), r - 0.8, 0, Math.PI / 2, -Math.PI / 2, kx > 0);
+      g.closePath();
+      g.fill();
+      g.restore();
+    });
+  }
+
+  function getMoonPhaseName(day) {
+    if (day === 1) return 'trăng non (sóc)';
+    if (day <= 6) return 'trăng lưỡi liềm đầu tháng';
+    if (day <= 9) return 'trăng bán nguyệt đầu tháng';
+    if (day <= 13) return 'trăng khuyết đầu tháng';
+    if (day <= 16) return 'trăng tròn (vọng)';
+    if (day <= 21) return 'trăng khuyết cuối tháng';
+    if (day <= 24) return 'trăng bán nguyệt cuối tháng';
+    if (day <= 29) return 'trăng lưỡi liềm cuối tháng';
+    return 'trăng tối cuối tháng';
+  }
+
+  function drawMoonPhase(now, sctx, isPx) {
+    moonHit.r = 0;
+    if (!store.settings.enabled || store.settings.surprises === false || !sctx.isNight) return;
+    if (sctx.season === 'autumn' && sctx.isTrungThuWeek) return;
+    var lu = now.lunar;
+    var day = Math.max(1, Math.min(30, lu.day));
+    var sp = getMoonSprite(day, lu.monthDays || 30);
+    var size = viewW < 540 ? 44 : 56;
+    var mx = viewW - (viewW < 540 ? 32 : 48) - (sctx.isHalloween ? 76 : 0);
+    var my = viewW < 540 ? 86 : 92;
+    ctx.save();
+    setCanvasSmoothing(ctx, !isPx);
+    ctx.globalAlpha = 0.92;
+    ctx.drawImage(sp, mx - size / 2, my - size / 2, size, size);
+    ctx.restore();
+    moonHit.x = mx; moonHit.y = my; moonHit.r = size * 0.55;
+  }
+
+  /* ---- Chạm vào các sự kiện bất ngờ ---- */
+  function handleSurpriseTap(x, y, sctx, now) {
+    if (store.settings.surprises === false) return false;
+    for (var i = surprises.length - 1; i >= 0; i--) {
+      var e = surprises[i];
+      if (e.type === 'meteor' && !e.caught) {
+        var hit = Math.hypot(x - e.x, y - e.y) <= 56;
+        for (var t = 0; !hit && t < e.trail.length; t += 2) {
+          if (Math.hypot(x - e.trail[t].x, y - e.trail[t].y) <= 40) hit = true;
+        }
+        if (hit) { catchMeteor(e, x, y); return true; }
+      } else if (e.type === 'swallow') {
+        if (Math.hypot(x - e.x, y - e.y) <= 34) {
+          spawnSparkleBurst(e.x, e.y, 6);
+          for (var p = 0; p < 6; p++) {
+            particles.push({
+              kind: 'petal-sakura', x: e.x, y: e.y,
+              vx: randBetween(-30, 30), vy: randBetween(10, 40), gravity: 6,
+              amp: randBetween(10, 18), freq: randBetween(1.0, 1.8), phase: randBetween(0, 6.28),
+              rot: randBetween(0, 6.28), vrot: randBetween(-3, 3), tiltPhase: randBetween(0, 6.28),
+              scale: randBetween(0.7, 0.95), alpha: 0.95, life: 0, maxLife: 8
+            });
+          }
+          for (var j = 0; j < surprises.length; j++) {
+            if (surprises[j].type === 'swallow' && surprises[j].flock === e.flock) surprises[j].react = 1.4;
+          }
+          if (!flockCaught[e.flock]) {
+            flockCaught[e.flock] = true;
+            countSurprise('swallow');
+            playSeasonalAudio('chime');
+            showWishPopup('Én báo xuân về!', pickOne(SWALLOW_WISHES), 'ÉN BÁO XUÂN');
+          } else {
+            showBubbleAt(x, y, 'Én vỗ cánh chào bạn!', 1800);
+          }
+          return true;
+        }
+      } else if (e.type === 'kite') {
+        if (Math.hypot(x - e.x, y - e.y) <= 42) { popKite(e, x, y); return true; }
+      } else if (e.type === 'skylantern' && !e.popped) {
+        if (Math.hypot(x - e.x, y - e.y) <= 30) {
+          e.popped = true;
+          e.maxLife = Math.min(e.maxLife, e.life + 0.5);
+          spawnSparkleBurst(e.x, e.y, 10);
+          if (elapsedSec - lastLanternWishSec > 40) {
+            lastLanternWishSec = elapsedSec;
+            countSurprise('lantern');
+            playSeasonalAudio('chime');
+            showWishPopup('Điều ước đã bay lên!', pickOne(LANTERN_WISHES), 'ĐÈN TRỜI ĐÊM RẰM');
+          } else {
+            showBubbleAt(x, y, 'Đèn bay lên mang theo điều ước của bạn!', 2000);
+          }
+          return true;
+        }
+      } else if (e.type === 'rainbow') {
+        var dist = Math.hypot(x - e.cx, y - e.cy);
+        var bwid = viewW < 540 ? 5 : 8;
+        if (y <= e.cy + 8 && dist <= e.r + 10 && dist >= e.r - 7 * bwid - 10) {
+          for (var q = 0; q < 12; q++) {
+            particles.push({
+              kind: 'bubble-rainbow', x: x + randBetween(-14, 14), y: y + randBetween(-6, 10),
+              vx: randBetween(-14, 14), vy: -randBetween(24, 60), amp: 10, freq: 1.4,
+              phase: randBetween(0, 6.28), scale: randBetween(0.7, 1.1), alpha: 0.85, life: 0, maxLife: 6
+            });
+          }
+          if (!e.caught) {
+            e.caught = true;
+            playSeasonalAudio('reward');
+            showWishPopup('Cầu vồng hiện ra!', pickOne(RAINBOW_WISHES), 'MƯA RÀO & CẦU VỒNG');
+          } else {
+            showBubbleAt(x, y, 'Bảy sắc cầu vồng lấp lánh!', 1800);
+          }
+          return true;
+        }
+      } else if (e.type === 'aurora') {
+        var abaseY = viewH < 480 ? 50 : 62;
+        if (y >= abaseY - 30 && y <= abaseY + 170) {
+          if (!e.caught) {
+            e.caught = true;
+            playSeasonalAudio('reward');
+            showWishPopup('Cực quang của riêng bạn!', pickOne(AURORA_WISHES), 'CỰC QUANG MÙA ĐÔNG');
+            return true;
+          }
+        }
+      }
+    }
+    if (moonHit.r > 0 && sctx.isNight && Math.hypot(x - moonHit.x, y - moonHit.y) <= moonHit.r + 8) {
+      var lu = now.lunar;
+      showBubbleAt(x, y, 'Hôm nay ' + lu.day + '/' + lu.month + ' Âm lịch: ' + getMoonPhaseName(lu.day) + '.', 3200);
+      return true;
+    }
+    return false;
+  }
+
+  /* --- v3.0: TAB "BẤT NGỜ" TRONG BẢNG ĐIỀU KHIỂN --- */
+  function buildSurpriseTabHtml(now, sctx) {
+    var ex = store.extra;
+    var st = ex.streak;
+    var bd = store.settings.birthday || { month: 0, day: 0, name: '' };
+    var claimed = isDailyClaimed(now);
+    var found = 0;
+    var logHtml = SURPRISE_CATALOG.map(function (it) {
+      var c = ex.surprises[it.id] || 0;
+      if (c > 0) found++;
+      return '<div class="sd-log-item ' + (c > 0 ? 'seen' : '') + '">' +
+        '<div class="sd-log-name">' + (c > 0 ? escHtml(it.name) : '??? Chưa khám phá') + '</div>' +
+        '<div class="sd-log-sub">' + (c > 0 ? ('Đã gặp ' + c + ' lần') : escHtml(it.hint)) + '</div>' +
+        '</div>';
+    }).join('');
+
+    var monthOpts = '<option value="0">Tháng</option>';
+    for (var m = 1; m <= 12; m++) {
+      monthOpts += '<option value="' + m + '"' + (bd.month === m ? ' selected' : '') + '>Tháng ' + m + '</option>';
+    }
+    var dayOpts = '<option value="0">Ngày</option>';
+    for (var d = 1; d <= 31; d++) {
+      dayOpts += '<option value="' + d + '"' + (bd.day === d ? ' selected' : '') + '>Ngày ' + d + '</option>';
+    }
+    var badgesHtml = (st.badges && st.badges.length)
+      ? '<div class="sd-badge-row">' + st.badges.map(function (b) { return '<span class="sd-badge">' + escHtml(String(b)) + ' ngày</span>'; }).join('') + '</div>'
+      : '';
+    var noticeHtml = surpriseNotice ? '<div class="sd-note" style="color:#B45309;font-weight:700;">' + escHtml(surpriseNotice) + '</div>' : '';
+    surpriseNotice = '';
+
+    var tests = [
+      ['meteor', 'Sao băng'], ['rain', 'Mưa rào & Cầu vồng'], ['swallow', 'Đàn én'],
+      ['kite', 'Diều thu'], ['aurora', 'Cực quang'], ['lantern', 'Đèn trời'],
+      ['special', 'Quà ngày lễ'], ['birthday', 'Sinh nhật'], ['combo', 'Bùng nổ mùa']
+    ];
+
+    return (
+      '<div class="sd-sec">' +
+        '<div class="sd-sec-title"><span>' + svgIcon('sparkle', 14) + ' Chuỗi ngày & Quà bí ẩn</span></div>' +
+        '<div class="sd-streak">' +
+          '<div class="sd-streak-num">' + st.count + '</div>' +
+          '<div class="sd-streak-sub">ngày liên tiếp<br>Kỷ lục: ' + st.best + ' ngày</div>' +
+        '</div>' +
+        badgesHtml +
+        '<div class="sd-note" style="margin-top:8px;">Mỗi ngày có một hộp quà bí ẩn rơi xuống sau ít phút bạn ở lại. Mở quà để nhận Quẻ của ngày và giữ chuỗi nhé.</div>' +
+        noticeHtml +
+        '<button class="sd-chip ' + (claimed ? '' : 'active') + '" id="sdClaimNow" type="button">' +
+          (claimed ? 'Hôm nay đã nhận quà' : 'Mở quà hôm nay ngay') +
+        '</button>' +
+      '</div>' +
+
+      '<div class="sd-sec">' +
+        '<div class="sd-sec-title"><span>' + svgIcon('sparkle', 14) + ' Sinh nhật của bạn</span></div>' +
+        '<div class="sd-note">Đến ngày này, app sẽ bắn pháo hoa, rải hoa giấy và gửi một chiếc bánh chúc mừng.</div>' +
+        '<div class="sd-form-row">' +
+          '<select id="sdBdMonth" class="sd-input" aria-label="Tháng sinh nhật">' + monthOpts + '</select>' +
+          '<select id="sdBdDay" class="sd-input" aria-label="Ngày sinh nhật">' + dayOpts + '</select>' +
+        '</div>' +
+        '<div class="sd-form-row">' +
+          '<input id="sdBdName" class="sd-input" type="text" maxlength="24" autocomplete="off" placeholder="Tên của bạn (tuỳ chọn)" value="' + escHtml(bd.name || '') + '">' +
+        '</div>' +
+        '<div class="sd-form-row">' +
+          '<button class="sd-chip active" id="sdBdSave" type="button">Lưu sinh nhật</button>' +
+          '<button class="sd-chip" id="sdBdClear" type="button">Xoá</button>' +
+        '</div>' +
+      '</div>' +
+
+      '<div class="sd-sec sd-span">' +
+        '<div class="sd-sec-title"><span>' + svgIcon('pin', 14) + ' Cài đặt bất ngờ</span></div>' +
+        '<div class="sd-row"><span>Sự kiện bất ngờ (sao băng, cầu vồng...)</span>' +
+          '<button class="sd-switch ' + (store.settings.surprises !== false ? 'on' : '') + '" id="sdToggleSurprise" type="button" role="switch" aria-checked="' + (store.settings.surprises !== false) + '">' + (store.settings.surprises !== false ? 'BẬT' : 'TẮT') + '</button></div>' +
+        '<div class="sd-row"><span>Tiết kiệm pin (giảm hiệu ứng, 30fps)</span>' +
+          '<button class="sd-switch ' + (store.settings.lowPower ? 'on' : '') + '" id="sdToggleLowPower" type="button" role="switch" aria-checked="' + Boolean(store.settings.lowPower) + '">' + (store.settings.lowPower ? 'BẬT' : 'TẮT') + '</button></div>' +
+        '<div class="sd-note">Mẹo: nhấn giữ vật phẩm ở góc màn hình khoảng 0,7 giây để gây "Bùng nổ mùa" bất ngờ.</div>' +
+      '</div>' +
+
+      '<div class="sd-sec sd-span">' +
+        '<div class="sd-sec-title"><span>' + svgIcon('spring', 14) + ' Thử ngay các bất ngờ</span></div>' +
+        '<div class="sd-chip-row">' +
+          tests.map(function (t) {
+            return '<button class="sd-chip" type="button" data-sd-test="' + t[0] + '">' + escHtml(t[1]) + '</button>';
+          }).join('') +
+        '</div>' +
+      '</div>' +
+
+      '<div class="sd-sec sd-span">' +
+        '<div class="sd-sec-title"><span>' + svgIcon('autumn', 14) + ' Nhật ký bất ngờ</span><span>' + found + '/' + SURPRISE_CATALOG.length + '</span></div>' +
+        '<div class="sd-log-grid">' + logHtml + '</div>' +
+      '</div>'
+    );
+  }
+
+  function bindSurpriseTabEvents(modal) {
+    var tSur = modal.querySelector('#sdToggleSurprise');
+    if (tSur) {
+      tSur.addEventListener('click', function () {
+        store.settings.surprises = !(store.settings.surprises !== false);
+        if (store.settings.surprises === false) surprises = [];
+        safeSaveStore();
+        renderControlModalContent(modal);
+      });
+    }
+    var tLow = modal.querySelector('#sdToggleLowPower');
+    if (tLow) {
+      tLow.addEventListener('click', function () {
+        store.settings.lowPower = !store.settings.lowPower;
+        safeSaveStore();
+        renderControlModalContent(modal);
+      });
+    }
+    var claim = modal.querySelector('#sdClaimNow');
+    if (claim) {
+      claim.addEventListener('click', function () {
+        claimDailyGiftNow();
+        renderControlModalContent(modal);
+      });
+    }
+    var bdSave = modal.querySelector('#sdBdSave');
+    if (bdSave) {
+      bdSave.addEventListener('click', function () {
+        var mo = parseInt(modal.querySelector('#sdBdMonth').value, 10) || 0;
+        var da = parseInt(modal.querySelector('#sdBdDay').value, 10) || 0;
+        var nm = String(modal.querySelector('#sdBdName').value || '').replace(/[\u0000-\u001F<>]/g, '').trim().slice(0, 24);
+        if (mo < 1 || mo > 12 || da < 1 || da > daysInSolarMonth(mo, 2000)) {
+          surpriseNotice = 'Hãy chọn đủ tháng và ngày hợp lệ nhé!';
+        } else {
+          store.settings.birthday = { month: mo, day: da, name: nm };
+          safeSaveStore();
+          surpriseNotice = 'Đã lưu sinh nhật ' + da + '/' + mo + '. Hẹn gặp bạn vào ngày đó!';
+        }
+        renderControlModalContent(modal);
+      });
+    }
+    var bdClear = modal.querySelector('#sdBdClear');
+    if (bdClear) {
+      bdClear.addEventListener('click', function () {
+        store.settings.birthday = { month: 0, day: 0, name: '' };
+        safeSaveStore();
+        surpriseNotice = 'Đã xoá sinh nhật.';
+        renderControlModalContent(modal);
+      });
+    }
+    var tests = modal.querySelectorAll('[data-sd-test]');
+    for (var i = 0; i < tests.length; i++) {
+      (function (btn) {
+        btn.addEventListener('click', function () {
+          var type = btn.getAttribute('data-sd-test');
+          closeControlModal();
+          setTimeout(function () { forceSurprise(type); }, 180);
+        });
+      })(tests[i]);
+    }
+  }
+
+  var lastRenderedTab = '';
 
   /* --- 7C. CẬP NHẬT CHUYỂN ĐỘNG TỪNG KHUNG HÌNH (60FPS MƯỢT) --- */
   function updateSimulation(dt, now, sctx) {
@@ -2802,6 +4348,7 @@
       lastActiveSeason = sctx.season;
       particles = [];
       fireflies = [];
+      surprises = [];
       applySeasonBodyAttributes(sctx);
       refreshCornerWidgets();
     }
@@ -2810,6 +4357,8 @@
       lastWidgetSig = curWidgetSig;
       refreshCornerWidgets();
     }
+
+    refreshDynamicTexts(now);
 
     // 2. Cập nhật Sky Tint (Giao thừa 5/2 theo từng khung giờ + Tết Dương + Đêm hè)
     updateSkyAndCountdownDom(now, sctx);
@@ -2873,6 +4422,9 @@
       }
     }
 
+    // v3.0: Sự kiện bất ngờ, ngày lễ đặc biệt, sinh nhật, quà bí ẩn mỗi ngày
+    updateSurprises(dt, now, sctx);
+
     // 8. Dao động lò xo của cành cây góc
     var springK = 22;
     var damp = 3.2;
@@ -2898,7 +4450,7 @@
       for (var sn = 0; sn < particles.length; sn++) {
         if (particles[sn].kind === 'snow') snowCount++;
       }
-      if (snowCount < 34 && Math.random() < dt * 8) {
+      if (snowCount < (store.settings.lowPower ? 16 : 34) && Math.random() < dt * 8) {
         var layer = Math.floor(Math.random() * 3); // 0: xa nhỏ mờ, 1: vừa, 2: gần rõ
         particles.push({
           kind: 'snow',
@@ -2997,6 +4549,7 @@
       pt.x += (pt.vx + sinPush) * dt;
       pt.y += pt.vy * dt;
       if (pt.vrot) pt.rot += pt.vrot * dt;
+      if (pt.fade) pt.alpha = Math.max(0, 1 - pt.life / pt.maxLife);
       if (typeof pt.tiltPhase === 'number') pt.tiltPhase += dt * 3.1;
       if (pt.kind === 'snow') pt.vx *= (1 - dt * 0.45);
       if (pt.life > pt.maxLife || pt.y > viewH + 40 || pt.y < -60 || pt.x < -60 || pt.x > viewW + 60) {
@@ -3188,6 +4741,7 @@
 
     // 1. Vẽ nền đặc biệt theo ngày lễ ở góc trên (Mặt trời Hạ chí / Trăng rằm Trung Thu / Ruy-băng 1/1 / Mây Xuân)
     drawSpecialHeaderBackdrop(sctx);
+    drawMoonPhase(now, sctx, isPx);
 
     // 2. Vẽ Cành cây neo góc trên trái (thu gọn vừa vặn trên điện thoại để không che nút Top Bar)
     var branchScale = viewW < 540 ? 0.58 : (viewW < 820 ? 0.82 : 1.05);
@@ -3385,6 +4939,9 @@
       ctx.restore();
     }
 
+    // v3.0: Mưa rào, cầu vồng, cực quang, đàn én, diều, đèn trời, sao băng
+    drawSurprises(now, sctx, isPx);
+
     // 8. Vẽ bé Mèo/Cún đội mũ ngủ ló đầu nhắc thức khuya (00:30 - 04:00)
     if (lateNightState.active) {
       drawLateNightSleeper(ctx);
@@ -3455,7 +5012,7 @@
     }
 
     // Bầu trời đêm (Giao thừa tối, Đêm hè sau 18h, Đêm Trung Thu): Rải vài vì sao lấp lánh dịu
-    var isNightSky = (sctx.giaoThuaPhase === 'night' || sctx.isMung1Midnight || sctx.isSummerNight || (sctx.season === 'autumn' && sctx.isTrungThuWeek));
+    var isNightSky = (sctx.giaoThuaPhase === 'night' || sctx.isMung1Midnight || sctx.isSummerNight || (sctx.season === 'autumn' && sctx.isTrungThuWeek) || (sctx.isNight && store.settings.surprises !== false));
     if (isNightSky) {
       if (skyStars.length === 0) {
         for (var st = 0; st < 16; st++) {
@@ -3611,14 +5168,18 @@
     // 1. Hit-test vật phẩm rơi (Bao lì xì / Quà Giáng sinh / Thư Cú Tuyết)
     for (var coi = collectibles.length - 1; coi >= 0; coi--) {
       var co = collectibles[coi];
-      if (Math.hypot(x - co.x, y - co.y) <= 28) {
+      if (Math.hypot(x - co.x, y - co.y) <= (e.pointerType === 'touch' ? 40 : 28)) {
         collectibles.splice(coi, 1);
         playSeasonalAudio('reward');
         var pl = co.payload || {};
+        if (typeof pl.onClaim === 'function') pl.onClaim(pl);
         showWishPopup(pl.title || 'Quà Tặng Bất Ngờ', pl.wish || pickOne(TET_WISHES), pl.badge || 'LỜI CHÚC ĐẶC BIỆT');
         return;
       }
     }
+
+    // 1b. v3.0: Sao băng, cầu vồng, đàn én, diều, đèn trời, cực quang, mặt trăng
+    if (handleSurpriseTap(x, y, sctx, now)) return;
 
     // 2. Hit-test Đom đóm đêm hè -> bay chui tọt vào lọ thủy tinh
     if (sctx.isSummerNight) {
@@ -3859,7 +5420,7 @@
     var mainBtn = document.createElement('button');
     mainBtn.type = 'button';
     mainBtn.className = 'sd-corner-widget';
-    mainBtn.title = 'Chạm để tương tác hoặc trang trí trong Xưởng Mùa';
+    mainBtn.title = 'Chạm để tương tác • Nhấn giữ để bùng nổ bất ngờ';
     var mc = document.createElement('canvas');
     mc.width = 120; mc.height = 120;
     mc.style.cssText = 'width:52px;height:52px;';
@@ -3875,7 +5436,23 @@
     tag.textContent = tagText;
     mainBtn.appendChild(tag);
 
+    var lpTimer = null;
+    var lpFired = false;
+    mainBtn.addEventListener('pointerdown', function () {
+      lpFired = false;
+      clearTimeout(lpTimer);
+      lpTimer = setTimeout(function () {
+        lpFired = true;
+        var lr = mainBtn.getBoundingClientRect();
+        triggerSeasonCombo(getSeasonContext(getNow()), lr.left + lr.width / 2, lr.top);
+      }, 700);
+    });
+    ['pointerup', 'pointerleave', 'pointercancel'].forEach(function (evName) {
+      mainBtn.addEventListener(evName, function () { clearTimeout(lpTimer); });
+    });
+    mainBtn.addEventListener('contextmenu', function (ev) { ev.preventDefault(); });
     mainBtn.addEventListener('click', function () {
+      if (lpFired) { lpFired = false; return; }
       var rect = mainBtn.getBoundingClientRect();
       var cx = rect.left + rect.width / 2;
       var cy = rect.top;
@@ -3973,15 +5550,23 @@
     }
   }
 
+  var lastFocusBeforeModal = null;
+
   function closeControlModal() {
     var modal = document.getElementById('sdControlModal');
+    var wasOpen = Boolean(modal && modal.classList.contains('open'));
     if (modal) modal.classList.remove('open');
+    if (wasOpen && lastFocusBeforeModal && typeof lastFocusBeforeModal.focus === 'function') {
+      try { lastFocusBeforeModal.focus(); } catch (e) {}
+    }
+    lastFocusBeforeModal = null;
     clearInterval(modalClockTimer);
     modalClockTimer = null;
   }
 
   function openControlModal(tab) {
     if (tab) activeModalTab = tab;
+    if (!lastFocusBeforeModal) lastFocusBeforeModal = document.activeElement;
     var modal = document.getElementById('sdControlModal');
     if (!modal) {
       modal = document.createElement('div');
@@ -3993,6 +5578,8 @@
     }
     renderControlModalContent(modal);
     modal.classList.add('open');
+    var closeBtnEl = modal.querySelector('#sdModalCloseBtn');
+    if (closeBtnEl) closeBtnEl.focus();
     clearInterval(modalClockTimer);
     modalClockTimer = setInterval(function () {
       var mEl = document.getElementById('sdControlModal');
@@ -4022,52 +5609,55 @@
       bodyHtml = buildControlTabHtml(now, sctx);
     } else if (activeModalTab === 'workshop') {
       bodyHtml = buildWorkshopTabHtml(now, sctx);
+    } else if (activeModalTab === 'surprise') {
+      bodyHtml = buildSurpriseTabHtml(now, sctx);
     } else {
       bodyHtml = buildKeepsakeTabHtml();
     }
 
+    var tabIsCols = (activeModalTab === 'control' || activeModalTab === 'keepsake' || activeModalTab === 'surprise');
+    var prevBox = modal.querySelector('.sd-modal-box');
+    var prevScroll = (prevBox && lastRenderedTab === activeModalTab) ? prevBox.scrollTop : 0;
+    lastRenderedTab = activeModalTab;
+    var focusIdx = -1;
+    if (modal.contains(document.activeElement)) {
+      focusIdx = Array.prototype.indexOf.call(modal.querySelectorAll('button, input, select'), document.activeElement);
+    }
+
     modal.innerHTML =
-      '<div class="sd-modal-box" role="dialog" aria-label="Bảng điều khiển Thần Thời Tiết">' +
-        '<div class="sd-m-head">' +
-          '<h3 class="sd-m-title">' + svgIcon(sctx.season, 20) + '<span>Thần Thời Tiết 4 Mùa</span></h3>' +
-          '<button type="button" class="sd-m-close" id="sdModalCloseBtn" aria-label="Đóng">' + svgIcon('close', 16) + '</button>' +
+      '<div class="sd-modal-box" role="dialog" aria-modal="true" aria-label="Bảng điều khiển Thần Thời Tiết">' +
+        '<div class="sd-sticky">' +
+          '<div class="sd-m-head">' +
+            '<h3 class="sd-m-title">' + svgIcon(sctx.season, 20) + '<span>Thần Thời Tiết 4 Mùa</span></h3>' +
+            '<button type="button" class="sd-m-close" id="sdModalCloseBtn" aria-label="Đóng">' + svgIcon('close', 16) + '</button>' +
+          '</div>' +
+          '<div class="sd-tabs" role="tablist">' +
+            '<button type="button" role="tab" aria-selected="' + (activeModalTab === 'control') + '" class="sd-tab ' + (activeModalTab === 'control' ? 'active' : '') + '" data-sdtab="control">Điều khiển</button>' +
+            '<button type="button" role="tab" aria-selected="' + (activeModalTab === 'workshop') + '" class="sd-tab ' + (activeModalTab === 'workshop' ? 'active' : '') + '" data-sdtab="workshop"><span class="sd-tl">Xưởng ' + SEASON_LABELS[sctx.season] + '</span><span class="sd-ts">Xưởng</span></button>' +
+            '<button type="button" role="tab" aria-selected="' + (activeModalTab === 'keepsake') + '" class="sd-tab ' + (activeModalTab === 'keepsake' ? 'active' : '') + '" data-sdtab="keepsake">Tủ Kỷ Niệm</button>' +
+            '<button type="button" role="tab" aria-selected="' + (activeModalTab === 'surprise') + '" class="sd-tab ' + (activeModalTab === 'surprise' ? 'active' : '') + '" data-sdtab="surprise">Bất Ngờ</button>' +
+          '</div>' +
         '</div>' +
-        '<div id="sdLiveClockLine" style="font-size:11px;color:#5C5268;background:#FFF7ED;border:1.5px dashed #221A26;border-radius:10px;padding:6px 9px;margin-bottom:10px;">' +
+        '<div id="sdLiveClockLine" class="sd-live-clock">' +
           '<b>Lịch hiện tại:</b> ' + escHtml(dateSummary) +
           (now.isPreview ? ' <span style="color:#EC2B7A;font-weight:800;">[Đang xem trước]</span>' : '') +
         '</div>' +
-        '<div class="sd-tabs">' +
-          '<button type="button" class="sd-tab ' + (activeModalTab === 'control' ? 'active' : '') + '" data-sdtab="control">Điều khiển</button>' +
-          '<button type="button" class="sd-tab ' + (activeModalTab === 'workshop' ? 'active' : '') + '" data-sdtab="workshop">Xưởng ' + SEASON_LABELS[sctx.season] + '</button>' +
-          '<button type="button" class="sd-tab ' + (activeModalTab === 'keepsake' ? 'active' : '') + '" data-sdtab="keepsake">Tủ Kỷ Niệm</button>' +
-        '</div>' +
-        '<div id="sdModalBody">' + bodyHtml + '</div>' +
+        '<div id="sdModalBody"' + (tabIsCols ? ' class="sd-cols"' : '') + '>' + bodyHtml + '</div>' +
       '</div>';
 
     bindControlModalEvents(modal, now, sctx);
+
+    var newBox = modal.querySelector('.sd-modal-box');
+    if (newBox && prevScroll) newBox.scrollTop = prevScroll;
+    if (focusIdx >= 0) {
+      var focusList = modal.querySelectorAll('button, input, select');
+      if (focusList[focusIdx]) focusList[focusIdx].focus();
+    }
   }
 
   function buildControlTabHtml(now, sctx) {
-    var presets = [
-      { label: 'Thời gian thực', date: '', season: 'auto' },
-      { label: 'Tết Dương 1/1', date: '2027-01-01T10:00:00', season: 'auto' },
-      { label: '23 Chạp (Mở cây Tết)', date: '2027-01-30T09:00:00', season: 'auto' },
-      { label: 'Giao thừa 08h (Sáng)', date: '2027-02-05T08:30:00', season: 'auto' },
-      { label: 'Giao thừa 14h (Nắng vàng)', date: '2027-02-05T14:30:00', season: 'auto' },
-      { label: 'Giao thừa 18h (Hoàng hôn)', date: '2027-02-05T18:15:00', season: 'auto' },
-      { label: 'Giao thừa 22h (Đèn lồng)', date: '2027-02-05T22:00:00', season: 'auto' },
-      { label: 'Đếm ngược 23:59:48', date: '2027-02-05T23:59:48', season: 'auto' },
-      { label: '00:00 Mùng 1 Đinh Mùi', date: '2027-02-06T00:00:05', season: 'auto' },
-      { label: 'Xuân Hoa Anh Đào', date: '2027-03-15T10:00:00', season: 'auto' },
-      { label: '1/6 Thiếu nhi (Bong bóng)', date: '2027-06-01T14:00:00', season: 'auto' },
-      { label: '21/6 Hạ chí (Nắng rực)', date: '2027-06-21T13:00:00', season: 'auto' },
-      { label: 'Hạ Ban đêm (Đom đóm)', date: '2027-06-15T20:30:00', season: 'auto' },
-      { label: 'Trung Thu 15/8 Âm', date: '2027-09-15T20:00:00', season: 'auto' },
-      { label: 'Halloween 31/10', date: '2027-10-31T19:30:00', season: 'auto' },
-      { label: 'Giáng sinh 24/12', date: '2026-12-24T20:00:00', season: 'auto' },
-      { label: 'Đêm 31/12 (23:59:48)', date: '2026-12-31T23:59:48', season: 'auto' },
-      { label: 'Đông tháng 1 (Ấm áp)', date: '2027-01-15T15:00:00', season: 'auto' }
-    ];
+    var presets = buildTimePresets();
+    for (var pk = 0; pk < presets.length; pk++) presets[pk].season = 'auto';
 
     return (
       '<div class="sd-sec">' +
@@ -4122,11 +5712,11 @@
         '</div>' +
       '</div>' +
 
-      '<div class="sd-sec">' +
+      '<div class="sd-sec sd-span">' +
         '<div class="sd-sec-title"><span>' + svgIcon('clock', 14) + ' 3. Cỗ máy thời gian (Xem trước ngày lễ)</span></div>' +
         '<div class="sd-chip-row">' +
           presets.map(function (p, idx) {
-            return '<button type="button" class="sd-chip ' + (p.date === '' && !now.isPreview ? 'active' : '') + '" data-sd-preset="' + idx + '" data-pdate="' + escHtml(p.date) + '" data-plabel="' + escHtml(p.label) + '">' + escHtml(p.label) + '</button>';
+            return '<button type="button" class="sd-chip ' + (((p.date === '' && !now.isPreview) || (p.date !== '' && now.isPreview && now.previewLabel === p.label)) ? 'active' : '') + '" data-sd-preset="' + idx + '" data-pdate="' + escHtml(p.date) + '" data-plabel="' + escHtml(p.label) + '">' + escHtml(p.label) + '</button>';
           }).join('') +
         '</div>' +
       '</div>'
@@ -4141,7 +5731,7 @@
     if (s === 'spring') {
       var orns = Array.isArray(k.ornaments) ? k.ornaments : [];
       controls =
-        '<div style="font-size:11.5px;color:#6B7280;margin-bottom:8px;">Mở chính thức từ 23 tháng Chạp (30/1/2027) đến hết Mùng 5 Tết — bạn luôn có thể vào trang trí trước tại đây.</div>' +
+        '<div style="font-size:11.5px;color:#6B7280;margin-bottom:8px;">Mở chính thức từ 23 tháng Chạp (' + (getUpcomingTetInfo() ? getUpcomingTetInfo().chapLabel : '23 tháng Chạp') + ') đến hết Mùng 5 Tết — bạn luôn có thể vào trang trí trước tại đây.</div>' +
         '<div class="sd-row"><span>Chọn cây:</span><div class="sd-chip-row">' +
           [['mai', 'Mai Vàng'], ['dao-phai', 'Đào Phai'], ['dao-bich', 'Đào Bích']].map(function (it) {
             return '<button type="button" class="sd-chip ' + (k.treeType === it[0] ? 'active' : '') + '" data-wk="spring.treeType" data-val="' + it[0] + '">' + it[1] + '</button>';
@@ -4413,6 +6003,9 @@
         var pl = b.getAttribute('data-plabel');
         store.settings.manualSeason = 'auto';
         triggeredMung1Date = '';
+        triggeredSolarNYDate = '';
+        previewOnce = {};
+        surprises = [];
         setClockPreview(pd, pl);
         safeSaveStore();
         clearSpriteCache();
@@ -4468,6 +6061,8 @@
       });
     }
 
+    bindSurpriseTabEvents(modal);
+
     // Nút ghim Kỷ vật ở Tab 3
     modal.querySelectorAll('[data-sd-pin]').forEach(function (b) {
       b.addEventListener('click', function () {
@@ -4486,14 +6081,21 @@
   function syncEverythingNow() {
     var now = getNow();
     var sctx = getSeasonContext(now);
+    refreshDynamicTexts(now);
     applySeasonBodyAttributes(sctx);
     updateSkyAndCountdownDom(now, sctx);
     refreshCornerWidgets();
+    startLoop();
   }
 
   function frameLoop(ts) {
     if (document.hidden) {
       rafId = null;
+      return;
+    }
+    // Chế độ Tiết kiệm pin: giới hạn ~30fps
+    if (store.settings.lowPower && lastFrameTs && (ts - lastFrameTs) < 32) {
+      rafId = window.requestAnimationFrame(frameLoop);
       return;
     }
     if (!lastFrameTs) lastFrameTs = ts;
@@ -4506,6 +6108,11 @@
       updateSimulation(dt, now, sctx);
     }
     drawScene(now, sctx);
+    if (!store.settings.enabled) {
+      // Đã tắt hiệu ứng: xóa canvas rồi dừng hẳn vòng lặp để tiết kiệm pin
+      rafId = null;
+      return;
+    }
     rafId = window.requestAnimationFrame(frameLoop);
   }
 
@@ -4554,6 +6161,7 @@
 
     // Lắng nghe thay đổi class/data-theme trên <html> để đồng bộ tức thì với pixel.js & Theme gốc
     var htmlObs = new MutationObserver(function () {
+      darkCache.ts = 0;
       var dark = isDarkHostTheme();
       var art = getArtStyle();
       if (dark !== lastThemeDark || art !== lastArtStyle) {
@@ -4565,7 +6173,16 @@
     });
     htmlObs.observe(document.documentElement, { attributes: true, attributeFilter: ['class', 'data-theme'] });
 
-    window.addEventListener('resize', resizeCanvas, { passive: true });
+    var resizeTimer = null;
+    var debouncedResize = function () {
+      clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(resizeCanvas, 120);
+    };
+    window.addEventListener('resize', debouncedResize, { passive: true });
+    window.addEventListener('orientationchange', function () { setTimeout(resizeCanvas, 280); }, { passive: true });
+    if (window.visualViewport && window.visualViewport.addEventListener) {
+      window.visualViewport.addEventListener('resize', debouncedResize, { passive: true });
+    }
     window.addEventListener('pointerdown', handleCanvasPointerDown, { passive: true });
     window.addEventListener('pointermove', handleCanvasPointerMove, { passive: true });
     document.addEventListener('keydown', function (e) {
@@ -4573,6 +6190,18 @@
         closeControlModal();
         var wp = document.getElementById('sdWishPopup');
         if (wp) wp.classList.remove('open');
+      } else if (e.key === 'Tab') {
+        var cm = document.getElementById('sdControlModal');
+        if (cm && cm.classList.contains('open')) {
+          var foc = cm.querySelectorAll('button, input, select, textarea, [tabindex]:not([tabindex="-1"])');
+          if (foc.length) {
+            var first = foc[0];
+            var last = foc[foc.length - 1];
+            if (!cm.contains(document.activeElement)) { e.preventDefault(); first.focus(); }
+            else if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+            else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+          }
+        }
       }
     });
     document.addEventListener('visibilitychange', function () {
@@ -4596,7 +6225,18 @@
     setPreviewDate: function (isoStr, label) { setClockPreview(isoStr, label); syncEverythingNow(); },
     spawnRare: function () { spawnRareGuest(getSeasonContext(getNow()), true); },
     triggerWind: function () { spawnTreeBurst(getSeasonContext(getNow()), null, null, 7, false); },
-    clearCache: clearSpriteCache
+    clearCache: clearSpriteCache,
+    triggerSurprise: function (type) { forceSurprise(type); },
+    getStreak: function () { return { count: store.extra.streak.count, best: store.extra.streak.best }; },
+    setBirthday: function (month, day, name) {
+      var mo = Math.floor(Number(month)), da = Math.floor(Number(day));
+      if (mo >= 1 && mo <= 12 && da >= 1 && da <= daysInSolarMonth(mo, 2000)) {
+        store.settings.birthday = { month: mo, day: da, name: String(name || '').replace(/[\u0000-\u001F<>]/g, '').trim().slice(0, 24) };
+        safeSaveStore();
+        return true;
+      }
+      return false;
+    }
   };
 
   if (document.readyState === 'loading') {
