@@ -494,9 +494,83 @@
       /* ==============================================================
          3. BẢNG MÀU & ĐỒ HỌA 16-BIT COZY "FOOD TRUCK PUP" TOÀN APP
          ============================================================== */
+      /* PHẦN A — LUÔN ÁP DỤNG TRONG CHẾ ĐỘ PIXEL: chỉ đổi hình khối & phông chữ, KHÔNG đụng màu theme.
+         Phông nhỏ dùng Chakra Petch (nét sắc, đủ dấu tiếng Việt); VT323 chỉ dùng cho tiêu đề/số lớn
+         vì VT323 ở cỡ chữ nhỏ sẽ bị nhòe. */
       html.px-mode:not(.sekai-active) {
-        --font-hand: 'VT323', 'Chakra Petch', monospace;
-        --font-body: 'Chakra Petch', 'VT323', monospace;
+        --font-hand: 'Chakra Petch', 'Mali', sans-serif;
+        --font-body: 'Chakra Petch', 'Mali', sans-serif;
+      }
+      html.px-mode:not(.sekai-active).px-full-retro {
+        --font-body: 'VT323', monospace;
+      }
+      html.px-mode:not(.sekai-active) body {
+        font-family: var(--font-body) !important;
+      }
+
+      /* PHẦN B — KHUNG PIXEL GIỮ NGUYÊN MÀU THEME GỐC (mặc định, tắt khi bật Bảng màu Cozy) */
+      html.px-mode:not(.px-cozy):not(.sekai-active) .sketch-card,
+      html.px-mode:not(.px-cozy):not(.sekai-active) .mascot-card,
+      html.px-mode:not(.px-cozy):not(.sekai-active) .calendar-card,
+      html.px-mode:not(.px-cozy):not(.sekai-active) .task-card,
+      html.px-mode:not(.px-cozy):not(.sekai-active) .control-strip,
+      html.px-mode:not(.px-cozy):not(.sekai-active) #inkdayCountdownBox,
+      html.px-mode:not(.px-cozy):not(.sekai-active) #inkdayUtilityTray,
+      html.px-mode:not(.px-cozy):not(.sekai-active) .pz-modal,
+      html.px-mode:not(.px-cozy):not(.sekai-active) .modal-sheet {
+        border-radius: 10px !important;
+        border-style: solid !important;
+        border-width: 3px !important;
+        box-shadow: 0 5px 0 var(--shadow-color, #3D2621) !important;
+      }
+      html.px-mode:not(.px-cozy):not(.sekai-active) .bottom-dock {
+        border-radius: 12px !important;
+        border-style: solid !important;
+        border-width: 3px !important;
+        box-shadow: 0 5px 0 var(--shadow-color, #3D2621) !important;
+      }
+      html.px-mode:not(.px-cozy):not(.sekai-active) .sketch-btn,
+      html.px-mode:not(.px-cozy):not(.sekai-active) .pz-btn,
+      html.px-mode:not(.px-cozy):not(.sekai-active) .tidy-adopted-btn,
+      html.px-mode:not(.px-cozy):not(.sekai-active) .tidy-toggle-btn,
+      html.px-mode:not(.px-cozy):not(.sekai-active) .cd-mini-btn {
+        border-radius: 8px !important;
+        border-style: solid !important;
+        border-width: 2.5px !important;
+        box-shadow: 0 3px 0 var(--shadow-color, #3D2621) !important;
+        font-family: 'Chakra Petch', 'Mali', sans-serif !important;
+        font-weight: 700 !important;
+        letter-spacing: 0 !important;
+        text-shadow: none !important;
+        transition: transform 0.06s steps(2, end), box-shadow 0.06s steps(2, end) !important;
+      }
+      html.px-mode:not(.px-cozy):not(.sekai-active) .sketch-btn:active,
+      html.px-mode:not(.px-cozy):not(.sekai-active) .pz-btn:active,
+      html.px-mode:not(.px-cozy):not(.sekai-active) .tidy-adopted-btn:active {
+        transform: translateY(3px) !important;
+        box-shadow: 0 0 0 var(--shadow-color, #3D2621) !important;
+      }
+      html.px-mode:not(.px-cozy):not(.sekai-active) .stat-pill,
+      html.px-mode:not(.px-cozy):not(.sekai-active) .pz-coin-pill,
+      html.px-mode:not(.px-cozy):not(.sekai-active) .badge,
+      html.px-mode:not(.px-cozy):not(.sekai-active) .cd-badge,
+      html.px-mode:not(.px-cozy):not(.sekai-active) .task-item,
+      html.px-mode:not(.px-cozy):not(.sekai-active) .shop-item,
+      html.px-mode:not(.px-cozy):not(.sekai-active) .pz-card,
+      html.px-mode:not(.px-cozy):not(.sekai-active) .cd-card,
+      html.px-mode:not(.px-cozy):not(.sekai-active) .sketch-input,
+      html.px-mode:not(.px-cozy):not(.sekai-active) .cal-day,
+      html.px-mode:not(.px-cozy):not(.sekai-active) .day-cell,
+      html.px-mode:not(.px-cozy):not(.sekai-active) .cal-cell {
+        border-radius: 8px !important;
+      }
+      html.px-mode:not(.px-cozy):not(.sekai-active) .task-check {
+        border-radius: 5px !important;
+      }
+
+      /*PXP_START*/
+      /* PHẦN C — BẢNG MÀU COZY RIÊNG (chỉ khi bật "Bảng màu Cozy" trong Pixel Studio; đè lên theme) */
+      html.px-mode:not(.sekai-active) {
         --px-ink: #3D2621;
         --px-cream: #FFF7E0;
         --px-panel: #FFE47A;
@@ -509,9 +583,6 @@
         --ink: #3D2621 !important;
         --ink-muted: #755342 !important;
         --shadow-color: #3D2621 !important;
-      }
-      html.px-mode:not(.sekai-active).px-full-retro {
-        --font-body: 'VT323', monospace;
       }
 
       /* Nền Đồng Cỏ Hoa Vàng Nắng ấm */
