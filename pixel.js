@@ -1,75 +1,67 @@
-/* ============================================================================
-   INKDAY PIXEL ENGINE v2.1 (pixel.js — Đồ Họa 16-Bit Đồng Bộ Theme Chính)
-   Bản sạch & tối ưu:
-     - Giữ 100% bảng màu theme từ index.html (chỉ chuyển hình khối, viền, bóng,
-       font, hiệu ứng bấm & linh vật sang phong cách 16-bit Pixel)
-     - 3 Bối cảnh sân khấu Cozy 16-Bit ngay trong khung linh vật (#bunnyStage):
-         🍳 Tiệm Bánh Crepe (kèm phiên bản Đèn Lồng Đêm cho theme tối)
-         🌼 Đồng Cỏ Hoa Nắng
-         🏝️ Đảo Nghỉ Dưỡng Biển Ngọc
-     - Bộ Sprite 24×24 căn trục đối xứng chuẩn từng pixel (Thỏ, Hải Cẩu, Thiên Nga +
-       Cún Shiba Đầu Bếp), 11 phụ kiện khớp 3 vùng Đầu/Mắt/Cổ & 12 bình hoa 16-bit
-     - Tối ưu chống lặp MutationObserver, tự nghỉ vòng lặp khi ẩn tab, giữ nguyên
-       vị trí cuộn trong Studio, khóa chống nạp trùng & tối ưu cache Hướng 1
-   ============================================================================ */
 (function () {
-  'use strict';
+  if (document.getElementById('idv2-intro-root')) return;
 
-  if (window.__INKDAY_PIXEL_V2_LOADED__) return;
-  window.__INKDAY_PIXEL_V2_LOADED__ = true;
-
-  /* ==========================================================================
-     PHẦN 1: CẤU HÌNH MẶC ĐỊNH & LƯU TRẠNG THÁI
-     ========================================================================== */
   const PX_CFG_KEY = 'inkday_pixel_cfg_v1';
-  const DISPLAY_FLOWER_KEY = 'inkday_display_flower_v1';
-
-  const DEFAULT_CFG = {
-    mode: 'sketch',      // 'sketch' | 'auto' | 'tamagotchi'
-    autoRes: 48,         // Độ mịn Hướng 1: 36 | 48 | 60
-    scene: 'crepe',      // 'crepe' | 'meadow' | 'island'
-    accPin: 'auto',      // 'auto' | 'chef' | 'angel'
-    sfx8bit: true,       // Âm thanh Chiptune 8-bit ấm
-    crt: false,          // Sọc màn hình CRT cổ điển siêu nhẹ
-    sparks: true,        // Bụi ô vuông 16-bit khi click/chạm
-    fullRetroFont: false,// true = VT323 toàn tập | false = VT323 tiêu đề + Chakra Petch chữ nhỏ
-    shibaMode: false     // Bật Cún Shiba Đầu Bếp (Chế độ 3)
+  const SEASONS = ['spring', 'summer', 'autumn', 'winter'];
+  const META = {
+    spring: { label: '🌸 XUÂN • ANH ĐÀO', bg: '#fdf6f7', pxBg: '#FFF4F7', pxDot: '#FADCE5' },
+    summer: { label: '☀️ HẠ • RỪNG TRE', bg: '#f7f9ef', pxBg: '#FFF7D6', pxDot: '#F5E4A4' },
+    autumn: { label: '🍁 THU • LÁ PHONG', bg: '#fdf7ee', pxBg: '#FFF1DE', pxDot: '#F6D7B0' },
+    winter: { label: '❄️ ĐÔNG • TUYẾT TRẮNG', bg: '#f2f7fc', pxBg: '#EAF6FF', pxDot: '#CBE8FA' },
   };
 
-  function loadCfg() {
+  function readPixelCfg() {
+    const def = {
+      mode: 'sketch',
+      sfx8bit: true,
+      crt: false,
+      sparks: true,
+      fullRetroFont: false,
+    };
     try {
       const raw = localStorage.getItem(PX_CFG_KEY);
-      if (!raw) return Object.assign({}, DEFAULT_CFG);
-      const parsed = JSON.parse(raw);
-      const merged = Object.assign({}, DEFAULT_CFG, parsed && typeof parsed === 'object' ? parsed : {});
-      if (['sketch', 'auto', 'tamagotchi'].indexOf(merged.mode) === -1) merged.mode = 'sketch';
-      if ([36, 48, 60].indexOf(Number(merged.autoRes)) === -1) merged.autoRes = 48;
-      if (['crepe', 'meadow', 'island'].indexOf(merged.scene) === -1) merged.scene = 'crepe';
-      if (['auto', 'chef', 'angel'].indexOf(merged.accPin) === -1) merged.accPin = 'auto';
-      merged.shibaMode = Boolean(merged.shibaMode);
-      return merged;
-    } catch (_) {
-      return Object.assign({}, DEFAULT_CFG);
-    }
-  }
-
-  let cfg = loadCfg();
-
-  function saveCfg() {
-    try {
-      localStorage.setItem(PX_CFG_KEY, JSON.stringify(cfg));
+      if (raw) Object.assign(def, JSON.parse(raw));
     } catch (_) {}
+    try {
+      if (window.InkDayPixel && typeof window.InkDayPixel.getMode === 'function') {
+        def.mode = window.InkDayPixel.getMode();
+      } else if (document.documentElement.classList.contains('px-mode') && def.mode === 'sketch') {
+        def.mode = document.documentElement.classList.contains('px-tama') ? 'tamagotchi' : 'auto';
+      }
+    } catch (_) {}
+    return def;
   }
 
-  function isPixelActive() {
-    return cfg.mode === 'auto' || cfg.mode === 'tamagotchi';
+  function detectSeason() {
+    try {
+      const saved =
+        localStorage.getItem('inkday_season') ||
+        localStorage.getItem('inkday-season') ||
+        localStorage.getItem('season') ||
+        document.documentElement.getAttribute('data-season');
+      if (saved && META[saved]) return saved;
+    } catch (_) {}
+    const m = new Date().getMonth() + 1;
+    if (m >= 3 && m <= 5) return 'spring';
+    if (m >= 6 && m <= 8) return 'summer';
+    if (m >= 9 && m <= 11) return 'autumn';
+    return 'winter';
   }
 
-  /* ==========================================================================
-     PHẦN 2: NẠP FONT PIXEL TIẾNG VIỆT & CSS ĐỒ HỌA 16-BIT ĐỒNG BỘ THEME CHÍNH
-     ========================================================================== */
-  function injectPixelFonts() {
-    if (document.getElementById('px-google-fonts')) return;
+  function getGreeting(h, isPx) {
+    const tail = isPx ? 'với Shiba & Hải Cẩu 16-Bit nhé!' : 'cùng Shiba & Hải Cẩu nhé';
+    if (h >= 5 && h <= 10) return `Chào buổi sáng! Mở sổ bắt đầu ngày mới thật vui ${tail} ☀️`;
+    if (h >= 11 && h <= 13) return `Trưa rồi đó nha! Nghỉ tay chút xíu rồi xem lịch chiều ${tail} 🌤️`;
+    if (h >= 14 && h <= 17) return `Chiều chill quá nè! Ghi chú vài điều nhỏ xinh ${tail} 🍃`;
+    if (h >= 18 && h <= 21) return `Tối rồi đó nha! Tổng kết ngày hôm nay ${tail} ✨`;
+    return `Khuya rồi đó nha! Ghi nốt việc xong đi ngủ sớm ${tail} 🌙`;
+  }
+
+  const pxCfg = readPixelCfg();
+  const isPixel = pxCfg.mode === 'auto' || pxCfg.mode === 'tamagotchi';
+  const modeBadgeText = pxCfg.mode === 'tamagotchi' ? 'COZY 16-BIT' : 'PIXEL 100%';
+
+  if (isPixel && !document.getElementById('px-google-fonts')) {
     const link = document.createElement('link');
     link.id = 'px-google-fonts';
     link.rel = 'stylesheet';
@@ -77,2550 +69,533 @@
     document.head.appendChild(link);
   }
 
-  /* Pattern chỉ dùng riêng cho Modal Pixel Studio */
-  const SVG_HONEY_DIAMOND =
-    "url(\"data:image/svg+xml;utf8," +
-    "<svg xmlns='http://www.w3.org/2000/svg' width='24' height='24' shape-rendering='crispEdges'>" +
-      "<rect width='24' height='24' fill='%23FFE47A'/>" +
-      "<polygon points='12,2 22,12 12,22 2,12' fill='%23FFD44F'/>" +
-    "</svg>\")";
+  const hour = new Date().getHours();
+  const timePhase = hour >= 19 || hour < 6 ? 'night' : hour >= 16 ? 'dusk' : 'day';
+  let currentSeason = detectSeason();
+  let manualBrowsing = false;
+  let closing = false;
+  let rafId = 0;
 
-  const SVG_TANGERINE_DOCK =
-    "url(\"data:image/svg+xml;utf8," +
-    "<svg xmlns='http://www.w3.org/2000/svg' width='16' height='16' shape-rendering='crispEdges'>" +
-      "<rect width='16' height='16' fill='%23FF9E44'/>" +
-      "<rect x='2' y='2' width='4' height='4' fill='%23FFB566'/>" +
-      "<rect x='10' y='10' width='4' height='4' fill='%23FFB566'/>" +
-      "<rect x='11' y='3' width='2' height='2' fill='%23FFE0AD'/>" +
-      "<rect x='3' y='11' width='2' height='2' fill='%23FFE0AD'/>" +
-    "</svg>\")";
+  const style = document.createElement('style');
+  style.id = 'idv2-intro-style';
+  style.textContent = `
+    #idv2-intro-root {
+      position: fixed;
+      inset: 0;
+      z-index: 999999;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: ${META[currentSeason].bg};
+      font-family: 'Quicksand', 'Nunito', system-ui, -apple-system, sans-serif;
+      color: #2f2419;
+      transition: opacity 0.45s ease, background 0.4s ease;
+      cursor: pointer;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+    #idv2-intro-root.idv2-hide {
+      opacity: 0;
+      pointer-events: none;
+    }
+    .idv2-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 16px;
+      border-radius: 999px;
+      background: #fffdf7;
+      border: 2px solid #3f2d1d;
+      font-size: 12px;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      color: #3f2d1d;
+      box-shadow: 0 3px 0 #3f2d1d;
+      cursor: pointer;
+      transition: transform 0.15s ease;
+    }
+    .idv2-badge:active {
+      transform: translateY(2px);
+    }
+    .idv2-title {
+      margin: 10px 0 14px;
+      font-size: clamp(28px, 6vw, 38px);
+      font-weight: 900;
+      letter-spacing: 0.1em;
+      color: #2c2117;
+      line-height: 1;
+    }
+    .idv2-stage {
+      width: min(92vw, 420px);
+      padding: 8px;
+      border-radius: 22px;
+      background: #fffaf0;
+      border: 2px solid #d6c3a5;
+      box-shadow: 0 14px 34px rgba(74, 52, 34, 0.16);
+    }
+    .idv2-frame {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      border-radius: 14px;
+      overflow: hidden;
+      background: #f5ebd6;
+      border: 1px solid rgba(110, 79, 52, 0.28);
+    }
+    .idv2-img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+    .idv2-wash {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+    }
+    .idv2-wash[data-phase="dusk"] {
+      background: linear-gradient(180deg, rgba(234, 88, 12, 0.16), rgba(67, 20, 7, 0.14));
+    }
+    .idv2-wash[data-phase="night"] {
+      background: linear-gradient(180deg, rgba(15, 23, 42, 0.28), rgba(15, 23, 42, 0.22));
+    }
+    .idv2-px-mesh,
+    .idv2-px-crt,
+    .idv2-px-chip {
+      display: none;
+      pointer-events: none;
+    }
+    .idv2-canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+    }
+    .idv2-bubble {
+      margin-top: 14px;
+      width: min(92vw, 400px);
+      padding: 12px 16px;
+      border-radius: 16px;
+      background: #fffdf7;
+      border: 2px solid #3f2d1d;
+      box-shadow: 0 4px 0 rgba(63, 45, 29, 0.14);
+      text-align: center;
+      font-size: 13.5px;
+      font-weight: 700;
+      line-height: 1.45;
+      color: #3a2a1d;
+    }
+    .idv2-bar-wrap {
+      margin-top: 14px;
+      width: min(92vw, 400px);
+      padding: 7px 12px;
+      border-radius: 14px;
+      background: linear-gradient(180deg, #b88456, #8d5c34);
+      border: 2px solid #3f2d1d;
+      box-shadow: 0 4px 0 #3f2d1d;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .idv2-icons {
+      font-size: 14px;
+      display: flex;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+    .idv2-track {
+      flex: 1;
+      height: 12px;
+      border-radius: 999px;
+      background: #4e321b;
+      border: 1.5px solid #2f1d0f;
+      overflow: hidden;
+    }
+    .idv2-fill {
+      width: 0%;
+      height: 100%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #a3e635, #4ade80);
+      transition: width 0.12s linear;
+    }
+    .idv2-hint {
+      margin-top: 12px;
+      font-size: 12.5px;
+      font-weight: 700;
+      color: #6b5643;
+      animation: idv2-pulse 1.8s ease-in-out infinite;
+    }
+    @keyframes idv2-pulse {
+      0%, 100% { opacity: 0.65; }
+      50% { opacity: 1; }
+    }
 
-  /* 3 Bối cảnh sân khấu 16-bit trong ô #bunnyStage */
-  const SVG_STAGE_CREPE_SHOP =
-    "url(\"data:image/svg+xml;utf8," +
-    "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64' shape-rendering='crispEdges'>" +
-      "<rect width='64' height='64' fill='%23F4E7C1'/>" +
-      "<rect x='6' y='4' width='52' height='26' fill='%23F3D86B'/>" +
-      "<rect x='6' y='4' width='52' height='2' fill='%233D2621'/>" +
-      "<rect x='6' y='28' width='52' height='2' fill='%233D2621'/>" +
-      "<rect x='6' y='4' width='2' height='26' fill='%233D2621'/>" +
-      "<rect x='56' y='4' width='2' height='26' fill='%233D2621'/>" +
-      "<rect x='8' y='18' width='6' height='10' fill='%2378B245'/>" +
-      "<rect x='14' y='22' width='4' height='6' fill='%2378B245'/>" +
-      "<rect x='50' y='16' width='6' height='12' fill='%2378B245'/>" +
-      "<rect x='46' y='22' width='4' height='6' fill='%2378B245'/>" +
-      "<rect x='14' y='9' width='4' height='4' fill='%23E85D75'/>" +
-      "<rect x='15' y='10' width='2' height='2' fill='%23FFF3A1'/>" +
-      "<rect x='22' y='13' width='4' height='4' fill='%23FFFFFF'/>" +
-      "<rect x='23' y='14' width='2' height='2' fill='%23FFD447'/>" +
-      "<rect x='44' y='9' width='4' height='4' fill='%23E85D75'/>" +
-      "<rect x='45' y='10' width='2' height='2' fill='%23FFF3A1'/>" +
-      "<rect x='0' y='32' width='64' height='12' fill='%23C88B52'/>" +
-      "<rect x='0' y='32' width='64' height='2' fill='%23E2A96E'/>" +
-      "<rect x='4' y='33' width='12' height='9' fill='%23EAEAEA'/>" +
-      "<rect x='6' y='34' width='8' height='7' fill='%233D2621'/>" +
-      "<rect x='8' y='35' width='4' height='4' fill='%23E84A5F'/>" +
-      "<rect x='48' y='33' width='12' height='9' fill='%23EAEAEA'/>" +
-      "<rect x='50' y='34' width='8' height='7' fill='%233D2621'/>" +
-      "<rect x='52' y='35' width='4' height='4' fill='%23E84A5F'/>" +
-      "<rect x='0' y='44' width='64' height='2' fill='%233D2621'/>" +
-      "<rect x='0' y='46' width='64' height='18' fill='%23D94B57'/>" +
-      "<rect x='0' y='48' width='64' height='2' fill='%23EC6D78'/>" +
-      "<rect x='0' y='52' width='64' height='2' fill='%23EC6D78'/>" +
-      "<rect x='0' y='56' width='64' height='2' fill='%23EC6D78'/>" +
-      "<rect x='0' y='60' width='64' height='2' fill='%23EC6D78'/>" +
-    "</svg>\")";
+    /* === ĐỒNG BỘ COZY 16-BIT PIXEL ENGINE v2.1 === */
+    #idv2-intro-root.idv2-px {
+      font-family: ${pxCfg.fullRetroFont ? "'VT323', monospace" : "'Chakra Petch', 'VT323', monospace"};
+      color: #3D2621;
+      background-size: 20px 20px;
+      transition: opacity 0.35s steps(4, end);
+    }
+    #idv2-intro-root.idv2-px .idv2-badge {
+      border-radius: 4px;
+      border: 3px solid #3D2621;
+      background: #FFE47A;
+      color: #3D2621;
+      font-family: 'VT323', monospace;
+      font-size: 20px;
+      line-height: 1;
+      padding: 5px 14px;
+      letter-spacing: 0.06em;
+      box-shadow: inset 0 2px 0 #FFF6C2, inset 0 -2px 0 #E6B933, 3px 3px 0 #3D2621;
+      transition: transform 0.06s steps(2, end), box-shadow 0.06s steps(2, end);
+    }
+    #idv2-intro-root.idv2-px .idv2-badge:active {
+      transform: translate(2px, 2px);
+      box-shadow: inset 0 2px 0 rgba(0, 0, 0, 0.15);
+    }
+    #idv2-intro-root.idv2-px .idv2-title {
+      font-family: 'VT323', monospace;
+      font-size: clamp(40px, 9vw, 52px);
+      letter-spacing: 0.12em;
+      color: #FF9E44;
+      text-shadow: 3px 3px 0 #3D2621, -1.5px -1.5px 0 #3D2621, 1.5px -1.5px 0 #3D2621, -1.5px 1.5px 0 #3D2621;
+      margin: 8px 0 12px;
+    }
+    #idv2-intro-root.idv2-px .idv2-stage {
+      border-radius: 6px;
+      background: #FFF9E6;
+      border: 3px solid #3D2621;
+      padding: 7px;
+      box-shadow: 0 0 0 2.5px #FFFFFF, 5px 5px 0 2px #3D2621;
+    }
+    #idv2-intro-root.idv2-px .idv2-frame {
+      border-radius: 3px;
+      border: 2.5px solid #3D2621;
+      background: #3D2621;
+    }
+    #idv2-intro-root.idv2-px .idv2-img {
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+      filter: contrast(1.08) saturate(1.12);
+    }
+    #idv2-intro-root.idv2-px .idv2-frame.idv2-native-px .idv2-img {
+      filter: none;
+    }
+    #idv2-intro-root.idv2-px .idv2-px-mesh {
+      display: block;
+      position: absolute;
+      inset: 0;
+      background-image:
+        linear-gradient(to right, rgba(61, 38, 33, 0.14) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(61, 38, 33, 0.14) 1px, transparent 1px);
+      background-size: 4px 4px;
+      mix-blend-mode: multiply;
+    }
+    #idv2-intro-root.idv2-px .idv2-frame.idv2-native-px .idv2-px-mesh {
+      display: none;
+    }
+    #idv2-intro-root.idv2-px.idv2-crt .idv2-px-crt {
+      display: block;
+      position: absolute;
+      inset: 0;
+      background: repeating-linear-gradient(
+        0deg,
+        rgba(61, 38, 33, 0.12) 0px,
+        rgba(61, 38, 33, 0.12) 1px,
+        transparent 1px,
+        transparent 3px
+      );
+    }
+    #idv2-intro-root.idv2-px .idv2-px-chip {
+      display: inline-block;
+      position: absolute;
+      top: 7px;
+      right: 7px;
+      padding: 1px 7px;
+      border-radius: 3px;
+      background: #67D5B5;
+      border: 2px solid #3D2621;
+      box-shadow: 0 0 0 1.5px #FFFFFF;
+      font-family: 'VT323', monospace;
+      font-size: 15px;
+      font-weight: 700;
+      line-height: 1.1;
+      color: #3D2621;
+      letter-spacing: 0.05em;
+    }
+    #idv2-intro-root.idv2-px .idv2-bubble {
+      border-radius: 4px;
+      border: 3px solid #3D2621;
+      background: #FFF9E6;
+      color: #3D2621;
+      font-size: ${pxCfg.fullRetroFont ? '19px' : '13.5px'};
+      line-height: ${pxCfg.fullRetroFont ? '1.2' : '1.4'};
+      box-shadow: inset 0 2px 0 #FFFFFF, inset 0 -2px 0 #EEDDB8, 4px 4px 0 #3D2621;
+    }
+    #idv2-intro-root.idv2-px .idv2-bar-wrap {
+      border-radius: 4px;
+      background: #FF9E44;
+      border: 3px solid #3D2621;
+      box-shadow: inset 0 2px 0 #FFC482, inset 0 -2px 0 #D97224, 4px 4px 0 #3D2621;
+    }
+    #idv2-intro-root.idv2-px .idv2-track {
+      border-radius: 2px;
+      height: 14px;
+      background: #3D2621;
+      border: 2px solid #3D2621;
+    }
+    #idv2-intro-root.idv2-px .idv2-fill {
+      border-radius: 0;
+      background: repeating-linear-gradient(
+        90deg,
+        #86C64E 0px,
+        #86C64E 10px,
+        #B2E26C 10px,
+        #B2E26C 12px,
+        #559430 12px,
+        #559430 14px
+      );
+      transition: width 0.12s steps(3, end);
+    }
+    #idv2-intro-root.idv2-px .idv2-hint {
+      font-family: 'VT323', monospace;
+      font-size: 20px;
+      letter-spacing: 0.06em;
+      color: #3D2621;
+      animation: idv2-blink 0.9s steps(2, end) infinite;
+    }
+    @keyframes idv2-blink {
+      0% { opacity: 1; }
+      50% { opacity: 0.35; }
+      100% { opacity: 1; }
+    }
+  `;
+  document.head.appendChild(style);
 
-  const SVG_STAGE_MEADOW =
-    "url(\"data:image/svg+xml;utf8," +
-    "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64' shape-rendering='crispEdges'>" +
-      "<rect width='64' height='64' fill='%23F3D86B'/>" +
-      "<rect x='0' y='0' width='16' height='14' fill='%2386C64E'/>" +
-      "<rect x='16' y='0' width='8' height='8' fill='%2386C64E'/>" +
-      "<rect x='0' y='14' width='14' height='2' fill='%23559430'/>" +
-      "<rect x='46' y='0' width='18' height='16' fill='%2386C64E'/>" +
-      "<rect x='46' y='16' width='18' height='2' fill='%23559430'/>" +
-      "<rect x='0' y='48' width='14' height='16' fill='%2386C64E'/>" +
-      "<rect x='50' y='50' width='14' height='14' fill='%2386C64E'/>" +
-      "<rect x='10' y='24' width='5' height='5' fill='%23E85D75'/>" +
-      "<rect x='12' y='26' width='1' height='1' fill='%23FFF3A1'/>" +
-      "<rect x='50' y='26' width='5' height='5' fill='%23FFFFFF'/>" +
-      "<rect x='52' y='28' width='1' height='1' fill='%23FFD447'/>" +
-      "<rect x='16' y='44' width='5' height='5' fill='%23FFFFFF'/>" +
-      "<rect x='18' y='46' width='1' height='1' fill='%23FFD447'/>" +
-      "<rect x='44' y='42' width='5' height='5' fill='%23E85D75'/>" +
-      "<rect x='46' y='44' width='1' height='1' fill='%23FFF3A1'/>" +
-      "<rect x='28' y='12' width='4' height='4' fill='%23E7C552'/>" +
-      "<rect x='34' y='52' width='4' height='4' fill='%23E7C552'/>" +
-    "</svg>\")";
+  const root = document.createElement('div');
+  root.id = 'idv2-intro-root';
+  if (isPixel) root.classList.add('idv2-px');
+  if (isPixel && pxCfg.crt) root.classList.add('idv2-crt');
 
-  const SVG_STAGE_ISLAND =
-    "url(\"data:image/svg+xml;utf8," +
-    "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64' shape-rendering='crispEdges'>" +
-      "<rect width='64' height='64' fill='%237BCBE6'/>" +
-      "<rect x='4' y='4' width='6' height='6' fill='%2367B9D6'/>" +
-      "<rect x='24' y='8' width='6' height='6' fill='%2367B9D6'/>" +
-      "<rect x='48' y='6' width='6' height='6' fill='%2367B9D6'/>" +
-      "<rect x='12' y='52' width='6' height='6' fill='%2367B9D6'/>" +
-      "<rect x='46' y='54' width='6' height='6' fill='%2367B9D6'/>" +
-      "<rect x='6' y='22' width='52' height='30' fill='%23F7DC79'/>" +
-      "<rect x='10' y='18' width='44' height='36' fill='%23F7DC79'/>" +
-      "<rect x='12' y='22' width='40' height='26' fill='%2386C64E'/>" +
-      "<rect x='16' y='20' width='32' height='4' fill='%23B2E26C'/>" +
-      "<rect x='10' y='48' width='44' height='2' fill='%23559430'/>" +
-      "<rect x='14' y='24' width='6' height='6' fill='%23559430'/>" +
-      "<rect x='46' y='26' width='6' height='6' fill='%23559430'/>" +
-      "<rect x='44' y='38' width='4' height='4' fill='%23E85D75'/>" +
-      "<rect x='45' y='39' width='2' height='2' fill='%23FFF3A1'/>" +
-    "</svg>\")";
+  root.innerHTML = `
+    <button type="button" class="idv2-badge" title="Bấm để xem thử mùa khác">${META[currentSeason].label}</button>
+    <div class="idv2-title">INKDAY</div>
+    <div class="idv2-stage">
+      <div class="idv2-frame">
+        <img class="idv2-img" alt="InkDay 4 mùa" />
+        <div class="idv2-px-mesh"></div>
+        <div class="idv2-wash" data-phase="${timePhase}"></div>
+        <canvas class="idv2-canvas" width="640" height="360"></canvas>
+        <div class="idv2-px-crt"></div>
+        <span class="idv2-px-chip">${modeBadgeText}</span>
+      </div>
+    </div>
+    <div class="idv2-bubble">${getGreeting(hour, isPixel)}</div>
+    <div class="idv2-bar-wrap">
+      <div class="idv2-icons"><span>🎒</span><span>📒</span></div>
+      <div class="idv2-track"><div class="idv2-fill"></div></div>
+      <div class="idv2-icons"><span>📅</span><span>🧡</span></div>
+    </div>
+    <div class="idv2-hint">${isPixel ? '▶ PRESS START / CHẠM ĐỂ VÀO SỔ ◀' : 'Chạm bất kỳ đâu để vào sổ ngay ▸'}</div>
+  `;
+  document.body.appendChild(root);
 
-  const SVG_STAGE_NIGHT_LAMP =
-    "url(\"data:image/svg+xml;utf8," +
-    "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64' shape-rendering='crispEdges'>" +
-      "<rect width='64' height='64' fill='%23383526'/>" +
-      "<rect x='6' y='4' width='52' height='26' fill='%2323283B'/>" +
-      "<rect x='6' y='4' width='52' height='2' fill='%231C1614'/>" +
-      "<rect x='6' y='28' width='52' height='2' fill='%231C1614'/>" +
-      "<rect x='14' y='10' width='2' height='2' fill='%23FFF3A1'/>" +
-      "<rect x='44' y='8' width='2' height='2' fill='%23FFD447'/>" +
-      "<rect x='30' y='14' width='2' height='2' fill='%23FFFFFF'/>" +
-      "<rect x='0' y='32' width='64' height='12' fill='%23785134'/>" +
-      "<rect x='0' y='44' width='64' height='2' fill='%231C1614'/>" +
-      "<rect x='0' y='46' width='64' height='18' fill='%238A3340'/>" +
-      "<rect x='0' y='48' width='64' height='2' fill='%23A1404F'/>" +
-      "<rect x='0' y='54' width='64' height='2' fill='%23A1404F'/>" +
-      "<rect x='0' y='60' width='64' height='2' fill='%23A1404F'/>" +
-      "<rect x='46' y='34' width='14' height='12' fill='%23FFD447' opacity='0.28'/>" +
-      "<rect x='51' y='36' width='4' height='6' fill='%23FFF3A1'/>" +
-    "</svg>\")";
+  const badgeEl = root.querySelector('.idv2-badge');
+  const frameEl = root.querySelector('.idv2-frame');
+  const imgEl = root.querySelector('.idv2-img');
+  const fillEl = root.querySelector('.idv2-fill');
+  const canvas = root.querySelector('.idv2-canvas');
+  const ctx = canvas.getContext('2d');
+  if (isPixel) ctx.imageSmoothingEnabled = false;
 
-  function injectPixelStyles() {
-    if (document.getElementById('px-engine-styles')) return;
-    const style = document.createElement('style');
-    style.id = 'px-engine-styles';
-    style.textContent = `
-      /* === 1. NÚT CHUYỂN CHẾ ĐỘ TRÊN TOP BAR (GIỮ MÀU THEME CHÍNH) === */
-      #pxModeBtn {
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        gap: 4px;
-        height: 36px;
-        padding: 0 11px;
-        border-radius: 999px;
-        border: 2px solid var(--ink, #3D2621);
-        background: var(--surface-soft, #FFF2F8);
-        color: var(--ink, #3D2621);
-        font-family: var(--font-hand, 'Mali', cursive);
-        font-size: 12.5px;
-        font-weight: 800;
-        cursor: pointer;
-        box-shadow: 2px 2px 0px var(--shadow-color, #3D2621);
-        white-space: nowrap;
-        flex-shrink: 0;
-        transition: transform 0.1s ease, box-shadow 0.1s ease;
-      }
-      #pxModeBtn:hover { transform: translateY(-1px); }
-      #pxModeBtn:active { transform: translate(1.5px, 1.5px); box-shadow: none; }
-
-      html.px-mode #pxModeBtn {
-        border-radius: 4px !important;
-        border: 2.5px solid var(--ink, #221A26) !important;
-        box-shadow: 2.5px 2.5px 0px var(--shadow-color, var(--ink, #221A26)) !important;
-        font-family: 'VT323', monospace !important;
-        font-size: 19px !important;
-        letter-spacing: 0.5px;
-        padding: 0 11px !important;
-      }
-
-      /* === 2. LỚP HIỂN THỊ PIXEL TRÊN KHUNG LINH VẬT (#bunnyStage) === */
-      #bunnyStage { position: relative; }
-      #pxMascotLayer {
-        display: none;
-        position: absolute;
-        inset: 0;
-        pointer-events: none;
-        align-items: center;
-        justify-content: center;
-        z-index: 4;
-        overflow: hidden;
-      }
-      html.px-mode #pxMascotLayer { display: flex; }
-      html.px-mode #bunnySvgHost { opacity: 0 !important; }
-      html.px-mode #bunnySvgHost.px-fallback-visible { opacity: 1 !important; }
-
-      #pxAutoCanvas {
-        width: 96%;
-        height: 96%;
-        image-rendering: pixelated;
-        image-rendering: crisp-edges;
-        animation: pxStepHop 0.85s steps(2, end) infinite;
-      }
-      @keyframes pxStepHop {
-        0% { transform: translateY(0px); }
-        100% { transform: translateY(-3px); }
-      }
-
-      /* 3 Bối cảnh sân khấu Cozy 16-Bit riêng cho ô #bunnyStage */
-      html.px-mode #bunnyStage {
-        border-radius: 6px !important;
-        border: 3px solid var(--ink, #3D2621) !important;
-        background-image: ${SVG_STAGE_CREPE_SHOP} !important;
-        background-size: cover !important;
-        background-position: center !important;
-        image-rendering: pixelated !important;
-        box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.45), 3px 3px 0px var(--shadow-color, var(--ink, #3D2621)) !important;
-      }
-      html.px-mode[data-px-scene="meadow"] #bunnyStage {
-        background-image: ${SVG_STAGE_MEADOW} !important;
-      }
-      html.px-mode[data-px-scene="island"] #bunnyStage {
-        background-image: ${SVG_STAGE_ISLAND} !important;
-      }
-      html.px-mode[data-theme="electric-tundra"] #bunnyStage,
-      html.px-mode [data-theme="electric-tundra"] #bunnyStage,
-      html.px-mode[data-theme="ink-cream"] #bunnyStage,
-      html.px-mode [data-theme="ink-cream"] #bunnyStage {
-        background-image: ${SVG_STAGE_NIGHT_LAMP} !important;
-      }
-
-      .px-tama-svg {
-        width: 94%;
-        height: 94%;
-        shape-rendering: crispEdges;
-        image-rendering: pixelated;
-        filter: drop-shadow(0 0 1px #FFFFFF);
-      }
-      .px-tama-mood-pop {
-        position: absolute;
-        top: 3px;
-        right: 4px;
-        padding: 1px 6px;
-        border-radius: 4px;
-        background: #67D5B5;
-        border: 2px solid #3D2621;
-        box-shadow: 0 0 0 1.5px #FFFFFF;
-        font-family: 'VT323', monospace;
-        font-size: 16px;
-        font-weight: 700;
-        line-height: 1;
-        color: #E84A5F;
-        text-shadow: 1px 1px 0 #FFFFFF;
-        z-index: 6;
-        animation: pxMoodBlink 0.75s steps(2, end) infinite;
-      }
-      @keyframes pxMoodBlink {
-        0% { transform: translateY(0); }
-        100% { transform: translateY(-2px); }
-      }
-
-      html.px-mode #ghMascotVase {
-        filter: drop-shadow(0 0 1.5px #FFFFFF) drop-shadow(0 2px 0 #3D2621) !important;
-      }
-      html.px-mode #ghMascotVase canvas,
-      html.px-mode #ghMascotVase .px-flower-svg {
-        width: 100%;
-        height: 100%;
-        image-rendering: pixelated;
-        shape-rendering: crispEdges;
-      }
-
-      /* ==============================================================
-         3. ĐỒ HỌA PIXEL 16-BIT — GIỮ 100% MÀU THEME CHÍNH TỪ INDEX
-         ============================================================== */
-      html.px-mode {
-        --font-hand: 'VT323', 'Chakra Petch', monospace;
-        --font-body: 'Chakra Petch', 'VT323', monospace;
-      }
-      html.px-mode.px-full-retro {
-        --font-body: 'VT323', monospace;
-      }
-
-      html.px-mode body {
-        font-family: var(--font-body) !important;
-        image-rendering: pixelated;
-      }
-
-      /* Khung thẻ chính: giữ màu của index, chỉ đổi sang góc vuông & bóng cứng pixel */
-      html.px-mode .sketch-card,
-      html.px-mode .mascot-card,
-      html.px-mode .calendar-card,
-      html.px-mode .task-card,
-      html.px-mode .control-strip,
-      html.px-mode #inkdayCountdownBox,
-      html.px-mode #inkdayUtilityTray,
-      html.px-mode .pz-modal,
-      html.px-mode .modal-sheet {
-        border-radius: 4px !important;
-        border-width: 3px !important;
-        border-style: solid !important;
-        box-shadow:
-          inset 0 2px 0 rgba(255, 255, 255, 0.22),
-          inset 0 -2px 0 rgba(0, 0, 0, 0.12),
-          4px 4px 0px var(--shadow-color, var(--ink, #221A26)) !important;
-      }
-
-      /* Tiêu đề modal & bong bóng thoại linh vật */
-      html.px-mode .pz-header,
-      html.px-mode .modal-header,
-      html.px-mode .mascot-speech,
-      html.px-mode .speech-bubble {
-        border-radius: 4px !important;
-        border-width: 2.5px !important;
-        box-shadow: 3px 3px 0px var(--shadow-color, var(--ink, #221A26)) !important;
-      }
-
-      /* Thanh đáy Bottom Dock */
-      html.px-mode .bottom-dock {
-        border-radius: 6px !important;
-        border-width: 3px !important;
-        box-shadow:
-          inset 0 2px 0 rgba(255, 255, 255, 0.22),
-          4px 4px 0px var(--shadow-color, var(--ink, #221A26)) !important;
-      }
-
-      /* Nút bấm: giữ nguyên màu của theme (kể cả .primary), chỉ nổi khối 3D pixel */
-      html.px-mode .sketch-btn,
-      html.px-mode .pz-btn,
-      html.px-mode .tidy-adopted-btn,
-      html.px-mode .tidy-toggle-btn,
-      html.px-mode .cd-mini-btn {
-        border-radius: 4px !important;
-        border-width: 2.5px !important;
-        box-shadow:
-          inset 0 2px 0 rgba(255, 255, 255, 0.28),
-          inset 0 -2px 0 rgba(0, 0, 0, 0.18),
-          3px 3px 0px var(--shadow-color, var(--ink, #221A26)) !important;
-        font-family: 'VT323', 'Chakra Petch', monospace !important;
-        font-size: 17.5px !important;
-        letter-spacing: 0.4px !important;
-        transition: transform 0.06s steps(2, end), box-shadow 0.06s steps(2, end) !important;
-      }
-
-      html.px-mode .sketch-btn:active,
-      html.px-mode .pz-btn:active,
-      html.px-mode .tidy-adopted-btn:active {
-        transform: translate(2px, 2px) !important;
-        box-shadow: inset 0 2px 0 rgba(0, 0, 0, 0.16) !important;
-      }
-
-      /* Huy hiệu Xu & Level */
-      html.px-mode .stat-pill,
-      html.px-mode .pz-coin-pill,
-      html.px-mode .badge,
-      html.px-mode .cd-badge {
-        border-radius: 4px !important;
-        border-width: 2.5px !important;
-        font-family: 'VT323', monospace !important;
-        font-size: 19px !important;
-        font-weight: 700 !important;
-        box-shadow: 2px 2px 0px var(--shadow-color, var(--ink, #221A26)) !important;
-      }
-
-      /* Ô ngày trên Lịch: KHÔNG đè background để giữ màu theme + bút dạ quang */
-      html.px-mode .cal-day,
-      html.px-mode .day-cell,
-      html.px-mode .cal-cell {
-        border-radius: 3px !important;
-      }
-
-      /* Thẻ công việc, shop & ô nhập liệu */
-      html.px-mode .task-item,
-      html.px-mode .shop-item,
-      html.px-mode .pz-card,
-      html.px-mode .cd-card,
-      html.px-mode .sketch-input {
-        border-radius: 4px !important;
-        border-width: 2.5px !important;
-        box-shadow: 2px 2px 0px var(--shadow-color, var(--ink, #221A26)) !important;
-      }
-
-      html.px-mode .task-check {
-        border-radius: 2px !important;
-        border-width: 2.5px !important;
-      }
-
-      /* Thanh XP / Năng lượng: giữ màu theme, phủ thêm ánh bóng 16-bit */
-      html.px-mode .xp-track,
-      html.px-mode .pz-bar-track,
-      html.px-mode .energy-track {
-        border-radius: 3px !important;
-        border-width: 2.5px !important;
-      }
-      html.px-mode .xp-bar-fill,
-      html.px-mode .pz-bar-fill,
-      html.px-mode .energy-fill {
-        border-radius: 0 !important;
-        background-image: linear-gradient(
-          180deg,
-          rgba(255, 255, 255, 0.32) 0%,
-          rgba(255, 255, 255, 0.32) 32%,
-          transparent 32%,
-          transparent 78%,
-          rgba(0, 0, 0, 0.2) 78%
-        ) !important;
-      }
-
-      html.px-mode .theme-dot {
-        border-radius: 3px !important;
-        border-width: 2px !important;
-      }
-
-      /* Tiêu đề: giữ nguyên màu chữ của theme sáng lẫn tối */
-      html.px-mode h1,
-      html.px-mode h2,
-      html.px-mode h3,
-      html.px-mode .brand-title,
-      html.px-mode .modal-title,
-      html.px-mode .pz-title,
-      html.px-mode .cal-month-title,
-      html.px-mode .section-title {
-        font-family: 'VT323', monospace !important;
-        letter-spacing: 0.6px !important;
-        font-size: 1.38em;
-        line-height: 1.15;
-      }
-
-      html.px-mode .pz-tab,
-      html.px-mode .shop-tab-btn {
-        border-radius: 4px !important;
-        border-width: 2px !important;
-        font-family: 'VT323', 'Chakra Petch', monospace !important;
-        font-size: 16px !important;
-      }
-
-      html.px-mode.px-full-retro body,
-      html.px-mode.px-full-retro p,
-      html.px-mode.px-full-retro span,
-      html.px-mode.px-full-retro div,
-      html.px-mode.px-full-retro input,
-      html.px-mode.px-full-retro textarea {
-        font-family: 'VT323', monospace !important;
-        letter-spacing: 0.35px;
-      }
-      html.px-mode.px-full-retro .task-title,
-      html.px-mode.px-full-retro .speech-bubble,
-      html.px-mode.px-full-retro .mascot-speech {
-        font-size: 18px !important;
-        line-height: 1.25 !important;
-      }
-
-      html.px-mode .pz-wheel-rotator,
-      html.px-mode .pz-wheel-center {
-        border-radius: 50% !important;
-      }
-
-      /* Hiệu ứng màn hình CRT cổ điển */
-      #px-overlay-crt {
-        position: fixed;
-        inset: 0;
-        pointer-events: none;
-        z-index: 99990;
-        display: none;
-        background: repeating-linear-gradient(
-          0deg,
-          rgba(61, 38, 33, 0.045) 0px,
-          rgba(61, 38, 33, 0.045) 1px,
-          transparent 1px,
-          transparent 3px
-        );
-      }
-      html.px-mode.px-crt-on #px-overlay-crt { display: block; }
-
-      /* Bụi ô vuông 16-bit & nhãn phản ứng GOOD!/AWES! khi chạm */
-      .px-spark-bit {
-        position: fixed;
-        width: 7px;
-        height: 7px;
-        pointer-events: none;
-        z-index: 99995;
-        border: 1.5px solid #3D2621;
-        box-shadow: 0 0 0 1px #FFFFFF;
-        animation: pxSparkFly 0.48s steps(5, end) forwards;
-      }
-      @keyframes pxSparkFly {
-        0%   { opacity: 1; transform: translate(0, 0) scale(1); }
-        100% { opacity: 0; transform: translate(var(--dx), var(--dy)) scale(0.5); }
-      }
-      .px-pop-tag {
-        position: fixed;
-        pointer-events: none;
-        z-index: 99996;
-        padding: 1px 7px;
-        border-radius: 5px;
-        background: #67D5B5;
-        border: 2px solid #3D2621;
-        box-shadow: 0 0 0 1.5px #FFFFFF;
-        font-family: 'VT323', monospace;
-        font-size: 18px;
-        font-weight: 700;
-        color: #E84A5F;
-        text-shadow: 1px 1px 0 #FFFFFF;
-        animation: pxTagRise 0.85s steps(6, end) forwards;
-      }
-      @keyframes pxTagRise {
-        0%   { opacity: 1; transform: translate(-50%, 0); }
-        100% { opacity: 0; transform: translate(-50%, -34px); }
-      }
-
-      /* === 4. MODAL BẢNG ĐIỀU KHIỂN PIXEL STUDIO (#pxStudioModal) === */
-      #pxStudioModal {
-        position: fixed;
-        inset: 0;
-        background: rgba(34, 24, 18, 0.62);
-        z-index: 10050;
-        display: none;
-        align-items: center;
-        justify-content: center;
-        padding: 14px;
-        color-scheme: light;
-      }
-      #pxStudioModal.open { display: flex; }
-      .px-studio-box {
-        width: 100%;
-        max-width: 470px;
-        max-height: 90vh;
-        max-height: 90dvh;
-        overflow-y: auto;
-        -webkit-overflow-scrolling: touch;
-        background-color: #FFE47A;
-        background-image: ${SVG_HONEY_DIAMOND};
-        background-size: 24px 24px;
-        color: #3D2621;
-        border: 3px solid #3D2621;
-        border-radius: 14px;
-        box-shadow: 0 0 0 3px #FFFFFF, 0 6px 0 3px #3D2621;
-        padding: 15px;
-        font-family: 'Chakra Petch', 'Quicksand', sans-serif;
-      }
-      .px-studio-head {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        padding: 8px 12px;
-        margin: -4px -4px 12px -4px;
-        border-radius: 10px;
-        border: 2.5px solid #3D2621;
-        background-color: #FF9E44;
-        background-image: ${SVG_TANGERINE_DOCK};
-        background-size: 16px 16px;
-        box-shadow: 0 0 0 2px #FFFFFF;
-      }
-      .px-studio-title {
-        margin: 0;
-        font-family: 'VT323', monospace !important;
-        font-size: 26px !important;
-        line-height: 1;
-        letter-spacing: 0.6px;
-        color: #FFFFFF !important;
-        text-shadow: 2px 2px 0 #3D2621, -1px -1px 0 #3D2621;
-      }
-      .px-studio-close {
-        width: 32px;
-        height: 32px;
-        border-radius: 7px;
-        border: 2.5px solid #3D2621;
-        background: #F25C54;
-        color: #FFFFFF;
-        font-weight: 900;
-        cursor: pointer;
-        box-shadow: inset 0 2px 0 #FF948C, 0 0 0 1.5px #FFFFFF;
-      }
-      .px-mode-grid {
-        display: grid;
-        grid-template-columns: 1fr;
-        gap: 10px;
-        margin-bottom: 13px;
-      }
-      .px-mode-card {
-        display: flex;
-        align-items: center;
-        gap: 11px;
-        padding: 10px 11px;
-        border-radius: 10px;
-        border: 2.5px solid #3D2621;
-        background: #FFF9E6;
-        color: #3D2621;
-        cursor: pointer;
-        text-align: left;
-        box-shadow: inset 0 -3px 0 #EEDDB8, 0 0 0 2px #FFFFFF, 0 3px 0 2px #3D2621;
-        transition: transform 0.08s ease;
-      }
-      .px-mode-card:hover { transform: translateY(-1px); }
-      .px-mode-card.active {
-        background: #86C64E;
-        color: #FFFFFF;
-        box-shadow: inset 0 3px 0 #B5E673, inset 0 -3px 0 #5E9A32, 0 0 0 2.5px #FFFFFF, 0 4px 0 2.5px #3D2621;
-      }
-      .px-mode-card.active .px-mode-card-title {
-        color: #FFFFFF !important;
-        text-shadow: 1.5px 1.5px 0 #3D2621;
-      }
-      .px-mode-card.active .px-mode-card-desc { color: #FFFDE7; }
-      .px-mode-thumb {
-        width: 58px;
-        height: 58px;
-        border-radius: 8px;
-        border: 2.5px solid #3D2621;
-        background: #FFFDF6;
-        box-shadow: 0 0 0 1.5px #FFFFFF;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        flex-shrink: 0;
-        font-size: 26px;
-        overflow: hidden;
-      }
-      .px-mode-card-title {
-        font-family: 'VT323', monospace !important;
-        font-size: 21px !important;
-        font-weight: 700;
-        line-height: 1.1;
-        display: flex;
-        align-items: center;
-        gap: 6px;
-        flex-wrap: wrap;
-      }
-      .px-mode-card-desc {
-        font-size: 12px;
-        color: #6B4C3E;
-        line-height: 1.35;
-        margin-top: 3px;
-      }
-      .px-pill-tag {
-        font-family: 'Chakra Petch', sans-serif !important;
-        font-size: 10px !important;
-        font-weight: 700;
-        padding: 1px 7px;
-        border-radius: 5px;
-        border: 1.8px solid #3D2621;
-        background: #FFE47A;
-        color: #3D2621;
-        text-shadow: none !important;
-      }
-      .px-opt-panel {
-        background: #FFF9E6;
-        border-radius: 10px;
-        border: 2.5px solid #3D2621;
-        box-shadow: 0 0 0 2px #FFFFFF;
-        padding: 11px;
-        margin-bottom: 10px;
-      }
-      .px-opt-row {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 8px;
-        padding: 6px 0;
-        border-bottom: 2px dashed rgba(61, 38, 33, 0.2);
-        font-size: 13px;
-        font-weight: 700;
-      }
-      .px-opt-row:last-child { border-bottom: none; padding-bottom: 0; }
-      .px-switch {
-        min-width: 60px;
-        padding: 4px 10px;
-        border-radius: 7px;
-        border: 2.2px solid #3D2621;
-        background: #E6D7C3;
-        color: #3D2621;
-        font-family: 'VT323', monospace !important;
-        font-size: 17px !important;
-        font-weight: 700;
-        cursor: pointer;
-        box-shadow: inset 0 -2px 0 #C9B6A1, 0 0 0 1.5px #FFFFFF;
-      }
-      .px-switch.on {
-        background: #86C64E;
-        color: #FFFFFF;
-        text-shadow: 1px 1px 0 #3D2621;
-        box-shadow: inset 0 2px 0 #B5E673, inset 0 -2px 0 #5E9A32, 0 0 0 1.5px #FFFFFF;
-      }
-      .px-res-row { display: flex; gap: 6px; margin-top: 6px; }
-      .px-res-btn {
-        flex: 1;
-        padding: 5px 6px;
-        border-radius: 7px;
-        border: 2px solid #3D2621;
-        background: #FFFFFF;
-        color: #3D2621;
-        font-family: 'VT323', monospace !important;
-        font-size: 15.5px !important;
-        cursor: pointer;
-        box-shadow: 0 2px 0 #3D2621;
-      }
-      .px-res-btn.active {
-        background: #FF9E44;
-        color: #FFFFFF;
-        text-shadow: 1px 1px 0 #3D2621;
-      }
-      .px-status-foot {
-        font-size: 11.5px;
-        font-weight: 700;
-        color: #1B4236;
-        text-align: center;
-        border-radius: 8px;
-        background: #67D5B5;
-        border: 2.2px solid #3D2621;
-        box-shadow: inset 0 2px 0 #A2F0D8, 0 0 0 2px #FFFFFF;
-        padding: 7px 9px;
-      }
-
-      /* ==============================================================
-         5. FIX CHUẨN LỊCH TRÊN ĐIỆN THOẠI (KHỚP THẲNG CỘT THỨ & NGÀY)
-         ============================================================== */
-      .calendar-card {
-        overflow-x: hidden !important;
-        box-sizing: border-box !important;
-      }
-      .px-cal-weekdays-fixed,
-      .px-cal-days-fixed {
-        display: grid !important;
-        grid-template-columns: repeat(7, minmax(0, 1fr)) !important;
-        width: 100% !important;
-        max-width: 100% !important;
-        box-sizing: border-box !important;
-        padding-left: 0 !important;
-        padding-right: 0 !important;
-        margin-left: 0 !important;
-        margin-right: 0 !important;
-        column-gap: 3px !important;
-        justify-items: stretch !important;
-        align-items: stretch !important;
-      }
-      .px-cal-weekdays-fixed > *,
-      .px-cal-days-fixed > * {
-        min-width: 0 !important;
-        width: 100% !important;
-        max-width: 100% !important;
-        box-sizing: border-box !important;
-        margin-left: 0 !important;
-        margin-right: 0 !important;
-        padding-left: 1px !important;
-        padding-right: 1px !important;
-        text-align: center !important;
-        display: flex !important;
-        flex-direction: column !important;
-        align-items: center !important;
-        justify-content: flex-start !important;
-        overflow: hidden !important;
-      }
-      .px-cal-days-fixed > * > * {
-        max-width: 100% !important;
-        box-sizing: border-box !important;
-      }
-
-      @media (max-width: 540px) {
-        .calendar-card {
-          padding-left: 10px !important;
-          padding-right: 10px !important;
-        }
-        .px-cal-weekdays-fixed,
-        .px-cal-days-fixed {
-          column-gap: 2px !important;
-          row-gap: 4px !important;
-        }
-        .px-cal-weekdays-fixed > * {
-          font-size: 12px !important;
-          padding-top: 2px !important;
-          padding-bottom: 4px !important;
-        }
-        .px-cal-days-fixed > * {
-          min-height: 46px !important;
-          padding-top: 4px !important;
-          padding-bottom: 4px !important;
-          gap: 1px !important;
-        }
-        #inkdayCountdownBox .cd-head {
-          flex-wrap: nowrap !important;
-          gap: 6px !important;
-        }
-        #inkdayCountdownBox .cd-title {
-          font-size: 12.5px !important;
-          white-space: nowrap !important;
-          overflow: hidden !important;
-          text-overflow: ellipsis !important;
-          min-width: 0 !important;
-          flex: 1 1 auto !important;
-        }
-        #inkdayCountdownBox .cd-head-actions {
-          flex-shrink: 0 !important;
-          gap: 4px !important;
-        }
-        #inkdayCountdownBox .cd-mini-btn {
-          white-space: nowrap !important;
-          padding: 3px 7px !important;
-          font-size: 11px !important;
-        }
-        html.px-mode .px-cal-weekdays-fixed > *,
-        html.px-mode .px-cal-days-fixed > * {
-          font-size: 14px !important;
-        }
-        html.px-mode .pz-tabs { gap: 4px !important; }
-        html.px-mode .pz-tab {
-          font-size: 12.5px !important;
-          padding: 5px 2px !important;
-          line-height: 1.08 !important;
-          letter-spacing: 0 !important;
-        }
-        html.px-mode .pz-btn {
-          font-size: 14px !important;
-          padding: 6px 7px !important;
-        }
-        html.px-mode .bottom-dock .sketch-btn {
-          font-size: 14.5px !important;
-          padding: 7px 6px !important;
-          white-space: nowrap !important;
-        }
-        html.px-mode #inkdayUtilityTray.collapsed {
-          bottom: calc(84px + env(safe-area-inset-bottom)) !important;
-        }
-        html.px-mode #inkdayCountdownBox .cd-title {
-          font-size: 15px !important;
-        }
-      }
-    `;
-    document.head.appendChild(style);
+  function applySeasonBg(s) {
+    const m = META[s];
+    if (isPixel) {
+      root.style.backgroundColor = m.pxBg;
+      root.style.backgroundImage = `radial-gradient(${m.pxDot} 2px, transparent 2px)`;
+    } else {
+      root.style.backgroundImage = 'none';
+      root.style.backgroundColor = m.bg;
+    }
   }
 
-  /* ==========================================================================
-     PHẦN 3: ÂM THANH CHIPTUNE 8-BIT ẤM (BỌC window.playSound AN TOÀN)
-     ========================================================================== */
-  let chipAudio = null;
+  function loadSeasonMedia(s) {
+    const urls = isPixel
+      ? [
+          `${s}-pixel.gif`,
+          `seasons/${s}-pixel.gif`,
+          `${s}.gif`,
+          `seasons/${s}.gif`,
+          `https://nguyenngocminhanhhh21-afk.github.io/inkday-v2/seasons/${s}.gif`,
+        ]
+      : [
+          `${s}.gif`,
+          `seasons/${s}.gif`,
+          `https://nguyenngocminhanhhh21-afk.github.io/inkday-v2/seasons/${s}.gif`,
+        ];
 
-  function play8BitSfx(type) {
-    if (typeof state !== 'undefined' && state && state.sound === false) return;
-    try {
-      const AC = window.AudioContext || window.webkitAudioContext;
-      if (!AC) return;
-      if (!chipAudio) chipAudio = new AC();
-      if (chipAudio.state === 'suspended') chipAudio.resume();
-      const now = chipAudio.currentTime;
+    let idx = 0;
+    imgEl.onload = function () {
+      const currentUrl = urls[idx] || '';
+      frameEl.classList.toggle('idv2-native-px', currentUrl.includes('-pixel.gif'));
+    };
+    imgEl.onerror = function () {
+      idx += 1;
+      if (idx < urls.length) imgEl.src = urls[idx];
+    };
+    imgEl.src = urls[0];
+    badgeEl.textContent = META[s].label;
+    applySeasonBg(s);
+  }
 
-      const beep = function (freq, start, dur, wave, vol) {
-        const osc = chipAudio.createOscillator();
-        const gain = chipAudio.createGain();
-        osc.type = wave || 'triangle';
-        osc.frequency.setValueAtTime(freq, now + start);
-        gain.gain.setValueAtTime(vol || 0.055, now + start);
-        gain.gain.exponentialRampToValueAtTime(0.001, now + start + dur);
-        osc.connect(gain);
-        gain.connect(chipAudio.destination);
-        osc.start(now + start);
-        osc.stop(now + start + dur + 0.01);
-      };
+  let particles = [];
+  function resetParticles(s) {
+    particles = [];
+    const rand = (a, b) => a + Math.random() * (b - a);
+    const count = s === 'winter' ? 40 : s === 'summer' ? 24 : 28;
+    for (let i = 0; i < count; i++) {
+      particles.push({
+        x: rand(0, 640),
+        y: rand(0, 360),
+        vx: s === 'summer' ? rand(-12, 12) : rand(-24, -8),
+        vy: s === 'summer' ? rand(-10, 10) : rand(16, 36),
+        r: s === 'winter' ? rand(2, 4.5) : rand(3.5, 6.5),
+        phase: rand(0, Math.PI * 2),
+        color:
+          s === 'spring'
+            ? ['#FFC2D1', '#FF8FA8', '#FFF1F2'][i % 3]
+            : s === 'autumn'
+            ? ['#E84A5F', '#FF9E44', '#FFD447'][i % 3]
+            : s === 'winter'
+            ? '#FFFFFF'
+            : '#FFF3A1',
+      });
+    }
+  }
 
-      if (type === 'boss') {
-        beep(523.25, 0.00, 0.08, 'triangle', 0.075);
-        beep(659.25, 0.08, 0.08, 'triangle', 0.075);
-        beep(783.99, 0.16, 0.08, 'triangle', 0.075);
-        beep(1046.5, 0.24, 0.14, 'square', 0.055);
-        beep(783.99, 0.39, 0.08, 'triangle', 0.07);
-        beep(1046.5, 0.48, 0.26, 'square', 0.055);
-      } else if (type === 'check') {
-        beep(987.77, 0.00, 0.07, 'triangle', 0.07);
-        beep(1318.51, 0.07, 0.18, 'triangle', 0.07);
-      } else if (type === 'switch') {
-        beep(523.25, 0.00, 0.05, 'triangle', 0.075);
-        beep(659.25, 0.05, 0.05, 'triangle', 0.07);
-        beep(987.77, 0.10, 0.12, 'triangle', 0.065);
-      } else if (type === 'poke') {
-        beep(660, 0.00, 0.05, 'triangle', 0.065);
-        beep(990, 0.05, 0.08, 'triangle', 0.065);
+  let lastTs = performance.now();
+  let t = 0;
+  function animate(now) {
+    const dt = Math.min(0.05, (now - lastTs) / 1000);
+    lastTs = now;
+    t += dt;
+    ctx.clearRect(0, 0, 640, 360);
+
+    for (const p of particles) {
+      if (currentSeason === 'summer') {
+        p.x += (p.vx + Math.sin(t * 1.8 + p.phase) * 14) * dt;
+        p.y += (p.vy + Math.cos(t * 1.4 + p.phase) * 10) * dt;
+        if (p.x < 10) p.x = 630;
+        if (p.x > 630) p.x = 10;
+        if (p.y < 10) p.y = 350;
+        if (p.y > 350) p.y = 10;
+
+        const glow = 0.25 + 0.75 * (0.5 + 0.5 * Math.sin(t * 3.5 + p.phase));
+        if (isPixel) {
+          const px = Math.round(p.x / 4) * 4;
+          const py = Math.round(p.y / 4) * 4;
+          ctx.fillStyle = `rgba(255, 212, 71, ${glow * 0.45})`;
+          ctx.fillRect(px - 4, py - 4, 12, 12);
+          ctx.fillStyle = `rgba(255, 243, 161, ${glow})`;
+          ctx.fillRect(px, py, 4, 4);
+        } else {
+          const g = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.r * 3);
+          g.addColorStop(0, `rgba(254, 249, 195, ${glow})`);
+          g.addColorStop(1, 'rgba(250, 204, 21, 0)');
+          ctx.fillStyle = g;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.r * 3, 0, Math.PI * 2);
+          ctx.fill();
+        }
       } else {
-        beep(760, 0.00, 0.045, 'triangle', 0.05);
+        p.x += (p.vx + Math.sin(t * 1.6 + p.phase) * 12) * dt;
+        p.y += p.vy * dt;
+        if (p.y > 370) {
+          p.y = -10;
+          p.x = Math.random() * 680;
+        }
+        if (p.x < -15) p.x = 650;
+
+        if (isPixel) {
+          const px = Math.round(p.x / 4) * 4;
+          const py = Math.round(p.y / 4) * 4;
+          const sz = currentSeason === 'winter' ? 4 : 6;
+          if (currentSeason !== 'winter') {
+            ctx.fillStyle = '#3D2621';
+            ctx.fillRect(px - 1, py - 1, sz + 2, sz + 2);
+          }
+          ctx.fillStyle = p.color;
+          ctx.fillRect(px, py, sz, sz);
+        } else {
+          ctx.save();
+          ctx.globalAlpha = 0.82;
+          ctx.fillStyle = p.color;
+          ctx.beginPath();
+          if (currentSeason === 'winter') {
+            ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+          } else {
+            ctx.ellipse(p.x, p.y, p.r, p.r * 0.55, t * 2 + p.phase, 0, Math.PI * 2);
+          }
+          ctx.fill();
+          ctx.restore();
+        }
       }
+    }
+    rafId = requestAnimationFrame(animate);
+  }
+
+  function playIntroSfx(type) {
+    try {
+      if (typeof window.playSound === 'function') window.playSound(type);
     } catch (_) {}
   }
 
-  function install8BitSoundHook() {
-    if (typeof window.playSound !== 'function' || window.playSound._pxWrapped) return;
-    const origPlaySound = window.playSound;
-    window.playSound = function (type) {
-      if (isPixelActive() && cfg.sfx8bit) {
-        play8BitSfx(type || 'tap');
-        return;
-      }
-      return origPlaySound.apply(this, arguments);
-    };
-    window.playSound._pxWrapped = true;
+  function onKeyDown(e) {
+    if (e.key === 'Enter' || e.key === ' ' || e.key === 'Escape') closeIntro();
   }
 
-  /* ==========================================================================
-     PHẦN 4: HƯỚNG 1 — BỘ ÉP PIXEL TỰ ĐỘNG 100% TỦ ĐỒ (CACHE + DIE-CUT STICKER)
-     ========================================================================== */
-  let globalRasterSeq = 0;
-
-  function resolveCssVarsInString(svgStr) {
-    const cs = getComputedStyle(document.documentElement);
-    return svgStr.replace(/var\(\s*(--[a-zA-Z0-9-_]+)(?:\s*,\s*([^)]+))?\s*\)/g, function (_, varName, fallback) {
-      const val = (cs.getPropertyValue(varName) || '').trim();
-      return val || (fallback ? fallback.trim() : '#3D2621');
-    });
+  function closeIntro() {
+    if (closing) return;
+    closing = true;
+    clearInterval(timer);
+    window.removeEventListener('keydown', onKeyDown);
+    if (isPixel && pxCfg.sfx8bit) playIntroSfx('switch');
+    root.classList.add('idv2-hide');
+    setTimeout(() => {
+      cancelAnimationFrame(rafId);
+      root.remove();
+      style.remove();
+    }, 450);
   }
 
-  function rasterizeSvgToPixelCanvas(sourceSvg, targetCanvas, gridW, gridH, withDieCut, onFallback) {
-    if (!sourceSvg || !targetCanvas) return;
+  badgeEl.addEventListener('click', (e) => {
+    e.stopPropagation();
+    manualBrowsing = true;
+    if (isPixel && pxCfg.sfx8bit) playIntroSfx('tap');
+    const nextIdx = (SEASONS.indexOf(currentSeason) + 1) % SEASONS.length;
+    currentSeason = SEASONS[nextIdx];
+    loadSeasonMedia(currentSeason);
+    resetParticles(currentSeason);
+  });
 
-    try {
-      const clone = sourceSvg.cloneNode(true);
-      clone.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
-      if (!clone.getAttribute('viewBox')) clone.setAttribute('viewBox', '0 0 100 100');
-      clone.setAttribute('width', String(gridW * 3));
-      clone.setAttribute('height', String(gridH * 3));
+  root.addEventListener('click', closeIntro);
+  window.addEventListener('keydown', onKeyDown);
 
-      let serialized = new XMLSerializer().serializeToString(clone);
-      serialized = resolveCssVarsInString(serialized);
+  loadSeasonMedia(currentSeason);
+  resetParticles(currentSeason);
+  rafId = requestAnimationFrame(animate);
 
-      const cacheKey = gridW + 'x' + gridH + ':' + (withDieCut ? '1' : '0') + ':' + serialized.length + ':' + serialized.slice(0, 180) + ':' + serialized.slice(-120);
-      if (targetCanvas._pxCacheKey === cacheKey) return;
-      targetCanvas._pxCacheKey = cacheKey;
-
-      const myToken = ++globalRasterSeq;
-      targetCanvas._pxToken = myToken;
-
-      const dataUrl = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(serialized);
-      const img = new Image();
-
-      img.onload = function () {
-        if (myToken !== targetCanvas._pxToken) return;
-        try {
-          const pad = withDieCut ? 1 : 0;
-          const outW = gridW + pad * 2;
-          const outH = gridH + pad * 2;
-          const tiny = document.createElement('canvas');
-          tiny.width = outW;
-          tiny.height = outH;
-          const tctx = tiny.getContext('2d', { willReadFrequently: true });
-          tctx.imageSmoothingEnabled = false;
-          tctx.clearRect(0, 0, outW, outH);
-          tctx.drawImage(img, pad, pad, gridW, gridH);
-
-          const imgData = tctx.getImageData(0, 0, outW, outH);
-          const d = imgData.data;
-          for (let i = 0; i < d.length; i += 4) {
-            if (d[i + 3] < 85) {
-              d[i + 3] = 0;
-            } else {
-              d[i + 3] = 255;
-              if (d[i] < 48 && d[i + 1] < 42 && d[i + 2] < 52) {
-                d[i] = 61; d[i + 1] = 38; d[i + 2] = 33;
-              }
-            }
-          }
-
-          if (withDieCut) {
-            const alphaSnap = new Uint8Array(outW * outH);
-            for (let p = 0; p < outW * outH; p++) alphaSnap[p] = d[p * 4 + 3];
-            for (let y = 0; y < outH; y++) {
-              for (let x = 0; x < outW; x++) {
-                const idx = y * outW + x;
-                if (alphaSnap[idx] > 0) continue;
-                const touch =
-                  (x > 0 && alphaSnap[idx - 1] > 0) ||
-                  (x + 1 < outW && alphaSnap[idx + 1] > 0) ||
-                  (y > 0 && alphaSnap[idx - outW] > 0) ||
-                  (y + 1 < outH && alphaSnap[idx + outW] > 0);
-                if (touch) {
-                  const o = idx * 4;
-                  d[o] = 255; d[o + 1] = 255; d[o + 2] = 255; d[o + 3] = 255;
-                }
-              }
-            }
-          }
-
-          tctx.putImageData(imgData, 0, 0);
-
-          targetCanvas.width = outW;
-          targetCanvas.height = outH;
-          const ctx = targetCanvas.getContext('2d');
-          ctx.imageSmoothingEnabled = false;
-          ctx.clearRect(0, 0, outW, outH);
-          ctx.drawImage(tiny, 0, 0);
-        } catch (_) {
-          targetCanvas._pxCacheKey = '';
-          if (onFallback) onFallback();
-        }
-      };
-
-      img.onerror = function () {
-        targetCanvas._pxCacheKey = '';
-        if (onFallback) onFallback();
-      };
-      img.src = dataUrl;
-    } catch (_) {
-      targetCanvas._pxCacheKey = '';
-      if (onFallback) onFallback();
+  let progress = 0;
+  const timer = setInterval(() => {
+    progress = Math.min(100, progress + 4);
+    fillEl.style.width = `${progress}%`;
+    if (progress >= 100) {
+      clearInterval(timer);
+      if (!manualBrowsing) setTimeout(closeIntro, 650);
     }
-  }
-
-  function renderAutoPixelMascot() {
-    const host = document.getElementById('bunnySvgHost');
-    const layer = ensureMascotLayer();
-    if (!host || !layer) return;
-
-    const svg = host.querySelector('svg');
-    if (!svg) return;
-
-    host.classList.remove('px-fallback-visible');
-    let canvas = layer.querySelector('#pxAutoCanvas');
-    if (!canvas) {
-      layer.innerHTML = '<canvas id="pxAutoCanvas"></canvas>';
-      canvas = layer.querySelector('#pxAutoCanvas');
-    }
-    const res = Number(cfg.autoRes) || 48;
-
-    rasterizeSvgToPixelCanvas(svg, canvas, res, res, true, function () {
-      host.classList.add('px-fallback-visible');
-    });
-  }
-
-  /* ==========================================================================
-     PHẦN 5: HƯỚNG 2 — KHO SPRITE 16-BIT COZY 24×24 (FOOD TRUCK PUP STYLE)
-     ========================================================================== */
-  const PALETTE = {
-    ".": null,
-    "K": "#3D2621",
-    "k": "#6B4436",
-    "Z": "#B8845A",
-    "W": "#FFFFFF",
-    "C": "#FFF6E5",
-    "S": "#E6D7C3",
-    "s": "#C9B6A1",
-    "P": "#FFC2D1",
-    "p": "#FF8FA8",
-    "R": "#E84A5F",
-    "r": "#B8293D",
-    "Y": "#FFF3A1",
-    "G": "#FFD447",
-    "g": "#E6A127",
-    "O": "#FF9E44",
-    "o": "#E07428",
-    "H": "#A85626",
-    "A": "#E6F7FF",
-    "B": "#B6E2FA",
-    "b": "#7BBCE6",
-    "d": "#4A8BBD",
-    "M": "#8CE6CB",
-    "m": "#52C7A4",
-    "T": "#2E8F75",
-    "L": "#B2E26C",
-    "l": "#86C64E",
-    "F": "#559430",
-    "U": "#E6D4FF",
-    "V": "#B084F5",
-    "v": "#6F47B8",
-    "N": "#243154"
-  };
-
-  const MASCOT_SPRITES = {
-    "bunny": [
-      [
-        "........................",
-        "......KK........KK......",
-        ".....KWWK......KWWK.....",
-        ".....KWPWK....KWPWK.....",
-        ".....KWPWK....KWPWK.....",
-        ".....KWPWK....KWPWK.....",
-        ".....KWPWK....KWPWK.....",
-        ".....KWWCKKKKKKCWWK.....",
-        "....KWWWWWWWWWWWWWWK....",
-        "...KWWWWWWWWWWWWWWWCK...",
-        "...KWWWWWWWWWWWWWWWCK...",
-        "...KWWWKWWWWWWWWKWWCK...",
-        "...KWWpWWWWWWWWWWpWCK...",
-        "...KWWWWWWWkkWWWWWSCK...",
-        "....KWWWWWWpWWWWWSSK....",
-        "....KKWWWWWWWWWWWWKK....",
-        "...KWWKWWCCCCCCWWKWWK...",
-        "...KWWKWWWWWWWWWWKWWK...",
-        "...KSSKWWWWWWWWWWKSSK...",
-        "....KKKCCWWWWWWCCKKK....",
-        ".....KKCCSKKKKSCCKK.....",
-        "......KKKK....KKKK......",
-        ".....ZZZZZZZZZZZZZZ.....",
-        "........................"
-      ],
-      [
-        ".....KK..........KK.....",
-        "....KWWK........KWWK....",
-        "....KWPWK......KWPWK....",
-        ".....KWPWK....KWPWK.....",
-        ".....KWPWK....KWPWK.....",
-        ".....KWPWK....KWPWK.....",
-        ".....KWWCKKKKKKCWWK.....",
-        "....KWWWWWWWWWWWWWWK....",
-        "...KWWWWWWWWWWWWWWWCK...",
-        "...KWWWWWWWWWWWWWWWCK...",
-        "...KWWWKWWWWWWWWKWWCK...",
-        "...KWWpWWWWWWWWWWpWCK...",
-        "...KWWWWWWWkkWWWWWSCK...",
-        "....KWWWWWWpWWWWWSSK....",
-        "...KKKWWWWWWWWWWWWKKK...",
-        "..KWWWKWWCCCCCCWWKWWWK..",
-        "..KSSWKWWWWWWWWWWKWSSK..",
-        "...KK.KWWWWWWWWWWK.KK...",
-        "......KCCWWWWWWCCK......",
-        ".....KKCCSKKKKSCCKK.....",
-        "......KKKK....KKKK......",
-        "........................",
-        "......ZZZZZZZZZZZZ......",
-        "........................"
-      ]
-    ],
-    "shiba": [
-      [
-        "........................",
-        "........................",
-        "........................",
-        "......KK........KK......",
-        ".....KooK......KooK.....",
-        "....KOOoK......KoOOK....",
-        "....KOoOKKKKKKKKoOOK....",
-        "....KOOOOOOOOOOOOOoK....",
-        "...KOOOOOOOOOOOOOOOoK...",
-        "...KOOOOOOOOOOOOOOOoK...",
-        "...KOOOKOOOOOOOOKOOoK...",
-        "...KOCCWOOOKKOOOWCCoK...",
-        "...KCCWWWWWKKWWWWCCSK...",
-        "....KWWWWWWWRWWWWWCSK...",
-        "....KKWWWWWWWWWWWWKK....",
-        "...KooKWWCCCCCCWWKooK...",
-        "...KOOKWWWWWWWWWWKOOK...",
-        "...KOOKWWWWWWWWWWKOOK...",
-        "...KCCKWWWWWWWWWWKCCK...",
-        "....KKKCCWWWWWWCCKKK....",
-        ".....KKCCSKKKKSCCKK.....",
-        "......KKKK....KKKK......",
-        ".....ZZZZZZZZZZZZZZ.....",
-        "........................"
-      ],
-      [
-        "........................",
-        "........................",
-        ".....KK..........KK.....",
-        "....KooK........KooK....",
-        "...KOOoK........KoOOK...",
-        "....KOoOKKKKKKKKoOOK....",
-        "....KOOOOOOOOOOOOOoK....",
-        "...KOOOOOOOOOOOOOOOoK...",
-        "...KOOOOOOOOOOOOOOOoK...",
-        "...KOOOKOOOOOOOOKOOoK...",
-        "...KOCCWOOOKKOOOWCCoK...",
-        "...KCCWWWWWKKWWWWCCSK...",
-        "....KWWWWWWWRWWWWWCSK...",
-        "....KKWWWWWWWWWWWWKK....",
-        "..KoooKWWCCCCCCWWKoooK..",
-        "..KOOOKWWWWWWWWWWKOOOK..",
-        "..KCCOKWWWWWWWWWWKOCCK..",
-        "...KK.KWWWWWWWWWWK.KK...",
-        "......KCCWWWWWWCCK......",
-        ".....KKCCSKKKKSCCKK.....",
-        "......KKKK....KKKK......",
-        "........................",
-        "......ZZZZZZZZZZZZ......",
-        "........................"
-      ]
-    ],
-    "seal": [
-      [
-        "........................",
-        "........................",
-        "........................",
-        "........................",
-        "........................",
-        ".......KKKKKKKKKK.......",
-        ".....KKAAABBBBBBBKK.....",
-        "....KAABBBBBBBBBBBbK....",
-        "...KAAABBBBBBBBBBBbbK...",
-        "...KABBBBBBBBBBBBBbbK...",
-        "...KBBBKBBBBBBBBKbbbK...",
-        "...KBBpBBWWKKWWBBpbbK...",
-        "...KBBBBWWKWWKWWBBBBK...",
-        "..KKBBBBWWWWWWWWBBBBKK..",
-        ".KbbKBBWWWWWWWWWWBBKbbK.",
-        ".KbdKBBWWWWWWWWWWBBKdbK.",
-        "..KKKBBBWWWWWWWWBBBKKK..",
-        "...KBBBBCCWWWWCCBBBBK...",
-        "...KbbBBBCCCCCCBBBbbK...",
-        "....KbbbBBBBBBBBbbbK....",
-        ".....KKddbbbbbbddKK.....",
-        ".......KKKKKKKKKK.......",
-        ".....ZZZZZZZZZZZZZZ.....",
-        "........................"
-      ],
-      [
-        "........................",
-        "........................",
-        "........................",
-        "........................",
-        ".......KKKKKKKKKK.......",
-        ".....KKAAABBBBBBBKK.....",
-        "....KAABBBBBBBBBBBbK....",
-        "...KAAABBBBBBBBBBBbbK...",
-        "...KABBBBBBBBBBBBBbbK...",
-        "...KBBBKBBBBBBBBKbbbK...",
-        "...KBBpBBWWKKWWBBpbbK...",
-        "..KKBBBBWWKWWKWWBBBBKK..",
-        ".KbbKBBBWWWWWWWWBBBKbbK.",
-        ".KbdKBBWWWWWWWWWWBBKdbK.",
-        "..KKKBBWWWWWWWWWWBBKKK..",
-        "...KBBBBWWWWWWWWBBBBK...",
-        "...KBBBBCCWWWWCCBBBBK...",
-        "....KbbBBCCCCCCBBbbK....",
-        ".....KKddbbbbbbddKK.....",
-        ".......KKKKKKKKKK.......",
-        "...................A....",
-        "..................ABA...",
-        "......ZZZZZZZZZZZZ......",
-        "........................"
-      ]
-    ],
-    "swan": [
-      [
-        "........................",
-        "........................",
-        "........KKKKKK..........",
-        ".......KWWWWWWK.........",
-        "......KWWWKWWWWK........",
-        ".....KOOWpWWWWCK........",
-        ".....KooK.KWWWCK........",
-        "......KK..KWWWCK.....K..",
-        "..........KWWWCK....KWK.",
-        ".........KWWWWCK...KWWWK",
-        ".........KWWWWCKKKKWWWWK",
-        "........KWWWWWWWWWWWWCCK",
-        ".......KWWWWWCWWWWWWWCCK",
-        "......KWWWWWWSSWWWWWSSCK",
-        "......KWWWWWWWWWWSSWWSSK",
-        ".......KWWWWWWSSSSWWSSK.",
-        "........KCCCCCCCCCCCCK..",
-        ".........KKKKKKKKKKKK...",
-        "....MMM..MMMMMM..MMM....",
-        "..MM..MMMM....MMMM..MM..",
-        ".....bb..bbbbbb..bb.....",
-        "........................",
-        "........................",
-        "........................"
-      ],
-      [
-        "........................",
-        "........KKKKKK..........",
-        ".......KWWWWWWK.........",
-        "......KWWWKWWWWK........",
-        ".....KOOWpWWWWCK....Y...",
-        ".....KooK.KWWWCK...K....",
-        "......KK..KWWWCK..KWK...",
-        "..........KWWWCK.KWWWK..",
-        ".........KWWWWCKKWWWWWK.",
-        ".........KWWWWWWWWWWWWCK",
-        "........KWWWWWCWWWWWWWCK",
-        ".......KWWWWWWSSWWWWWSCK",
-        "......KWWWWWWWWWWSSWWSSK",
-        ".......KWWWWWWSSSSWWSSK.",
-        "........KCCCCCCCCCCCCK..",
-        ".........KKKKKKKKKKKK...",
-        "........................",
-        "...MMMM..MMMMMM..MMMM...",
-        ".MM....MMMM..MMMM....MM.",
-        "....bbbb....bbbb........",
-        "........................",
-        "........................",
-        "........................",
-        "........................"
-      ]
-    ]
-  };
-
-  const ACCESSORY_SPRITES = {
-    "chef": [
-      ".........KKKKKK.........",
-      ".......KKWWWWWWKK.......",
-      "......KWWWWWWWWWWK......",
-      "......KWWCWWWWCWWK......",
-      ".......KCCCCCCCCK.......",
-      ".......KSSSSSSSSK.......",
-      "........KKKKKKKK........",
-      "........................",
-      "........................",
-      "........................",
-      "........................",
-      "........................",
-      "........................",
-      "........................",
-      ".......KRRKKKKRRK.......",
-      "......KRRpRRRRpRRK......",
-      ".......KKKKKKKKKK.......",
-      "........................",
-      "........................",
-      "........................",
-      "........................",
-      "........................",
-      "........................",
-      "........................"
-    ],
-    "crown": [
-      ".........K....K.........",
-      "........KGYGGYGK........",
-      ".......KGYRGGYRGK.......",
-      ".......KGGgGGgGGK.......",
-      "........KKKKKKKK........",
-      "........................",
-      "........................",
-      "........................",
-      "........................",
-      "........................",
-      "........................",
-      "........................",
-      "........................",
-      "........................",
-      "......KRRKKKKKKRRK......",
-      ".....KRRrRRRRRRrRRK.....",
-      "......KKKKKKKKKKKK......",
-      "........................",
-      "........................",
-      "........................",
-      "........................",
-      "........................",
-      "........................",
-      "........................"
-    ],
-    "tarot": [
-      "..........GGGG..........",
-      ".........GYY..Y.........",
-      ".........GG.............",
-      "..........GGGG..........",
-      "........................",
-      "........................",
-      ".GGGG..............GGGG.",
-      ".GNNG..............GNNG.",
-      ".GNYG..............GNGG.",
-      ".GNNG..............GNNG.",
-      ".GGGG..............GGGG.",
-      "........................",
-      "........................",
-      "........................",
-      ".....GNNNNNNNNNNNNG.....",
-      "....GNNNNNNGGNNNNNNG....",
-      ".....GGGGGGGGGGGGGG.....",
-      "........................",
-      "........................",
-      "........................",
-      "........................",
-      "........................",
-      "........................",
-      "........................"
-    ],
-    "witch": [
-      "...........KK...........",
-      "..........KllK..........",
-      ".........KlllFK.........",
-      "........KllllFFK........",
-      ".......KlRRGRRFFK.......",
-      ".....KKllllllllFFKK.....",
-      "......KKKKKKKKKKKK......",
-      "........................",
-      "........................",
-      "........................",
-      "........................",
-      "........................",
-      "........................",
-      "........................",
-      "......KllllllllllK......",
-      ".......KLLWWWWLLK.......",
-      "........KKKKKKKK........",
-      "........................",
-      "........................",
-      "........................",
-      "........................",
-      "........................",
-      "........................",
-      "........................"
-    ],
-    "celestial": [
-      "....Y......VV......Y....",
-      "........KVVMMVVK........",
-      ".......KVVVVVVvVK.......",
-      "........KKKKKKKK........",
-      "..G..................G..",
-      "........................",
-      "........................",
-      "........................",
-      "........................",
-      "........................",
-      "........................",
-      "........................",
-      "........................",
-      "........................",
-      "......UVVVVVVVVVVU......",
-      ".....UVVYVVVVMMVvVU.....",
-      "......UUUUUUUUUUUU......",
-      "........................",
-      "........................",
-      "........................",
-      "........................",
-      "........................",
-      "........................",
-      "........................"
-    ],
-    "ribbon": [
-      "........................",
-      "........................",
-      "........................",
-      "......KKKK....KKKK......",
-      ".....KRRRRK..KRRRRK.....",
-      ".....KpRRRRKKRRRRpK.....",
-      "......KKRRRRRRRRKK......",
-      "........KKRrRRKK........",
-      "........................",
-      "........................",
-      "........................",
-      "........................",
-      "........................",
-      "........................",
-      ".......KPPKKKKPPK.......",
-      "......KpRRRRRRRRpK......",
-      ".......KKKKKKKKKK.......",
-      "........................",
-      "........................",
-      "........................",
-      "........................",
-      "........................",
-      "........................",
-      "........................"
-    ],
-    "sakura": [
-      "........................",
-      "...............PP.......",
-      "..............PPYP......",
-      "...............PP.......",
-      "................p.......",
-      "........................",
-      ".P......................",
-      "........................",
-      ".....................P..",
-      "........................",
-      "........................",
-      "........................",
-      "........................",
-      "........................",
-      ".....KPPWWWWWWWWPPK.....",
-      "....KPPPPpRRRRpPPPPK....",
-      ".....KKKKKKKKKKKKKK.....",
-      "........................",
-      "........................",
-      "........................",
-      "........................",
-      "........................",
-      "........................",
-      "........................"
-    ],
-    "angel": [
-      ".......GGGGGGGGGG.......",
-      "......GYggggggggYG......",
-      ".......GGGGGGGGGG.......",
-      "........................",
-      "........................",
-      "........................",
-      "........................",
-      "........................",
-      "........................",
-      ".KK..................KK.",
-      "KWWK................KWWK",
-      "KWWCK..............KCWWK",
-      ".KSCK..............KCSK.",
-      "..KK..................KK",
-      ".......GGGGGGGGGG.......",
-      ".........GGYYGG.........",
-      "..........GGGG..........",
-      "........................",
-      "........................",
-      "........................",
-      "........................",
-      "........................",
-      "........................",
-      "........................"
-    ],
-    "glasses": [
-      "........................",
-      "........................",
-      "........................",
-      "........................",
-      "........................",
-      "........................",
-      "........................",
-      "........................",
-      "........................",
-      "....KKKKKK....KKKKKK....",
-      "...KRRRRRRK..KMMMMMMK...",
-      "...KRWRRRRKKKKMWMMMMK...",
-      "....KKKKKK....KKKKKK....",
-      "........................",
-      "........................",
-      "........................",
-      "........................",
-      "........................",
-      "........................",
-      "........................",
-      "........................",
-      "........................",
-      "........................",
-      "........................"
-    ],
-    "dragon": [
-      ".....KK..........KK.....",
-      "....KGGK........KGGK....",
-      ".....KGYK......KYGK.....",
-      "......KK........KK......",
-      "........................",
-      "........................",
-      "........................",
-      "........................",
-      "........................",
-      ".MM..................YY.",
-      ".Mm..................YG.",
-      "........................",
-      "........................",
-      "........................",
-      "........................",
-      "........................",
-      "........................",
-      "...MM..MM..MM..MM.......",
-      "..MMMM.MMM.MMM.MMMM.....",
-      "........................",
-      "........................",
-      "........................",
-      "........................",
-      "........................"
-    ],
-    "rose": [
-      "........................",
-      ".......KK..KK..KK.......",
-      "......KRRKGGGGKRRK......",
-      ".......KK..KK..KK.......",
-      "........................",
-      "........................",
-      "........................",
-      "........................",
-      "........................",
-      "........................",
-      "........................",
-      "........................",
-      "........................",
-      "........................",
-      ".....GRRRRRRRRRRRRG.....",
-      "....GRRRRGGGGGGGRRRG....",
-      ".....GGGGGGGGGGGGGG.....",
-      "........................",
-      "........................",
-      "........................",
-      "........................",
-      "........................",
-      "........................",
-      "........................"
-    ]
-  };
-
-  const FLOWER_SPRITES = {
-    "clover": [
-      "................",
-      "......KKKK......",
-      ".....KLLLLK.....",
-      "...KKLllllLKK...",
-      "..KLLllYYllLLK..",
-      "...KKLFFFFLKK...",
-      ".....KllllK.....",
-      "......KFFK......",
-      ".......FF.......",
-      ".......FF.......",
-      "....KKKKKKKK....",
-      "....KCCCCCCK....",
-      "....KAAFFAAK....",
-      "...KAAAFFAAAK...",
-      "...KACAAAAAbK...",
-      "...KACbbbbAbK...",
-      "....KbbbbbbK....",
-      ".....KKKKKK....."
-    ],
-    "strawberry": [
-      "................",
-      ".......KK.......",
-      "......KWWK......",
-      ".....KWYYWK.....",
-      "....KKKWWKKK....",
-      "...KLLK..KLLK...",
-      "..KRRRK..KRRRK..",
-      "..KRYrK..KRYrK..",
-      "...KrrK..KrrK...",
-      "....KK.FF.KK....",
-      "....KKKKKKKK....",
-      "....KCCCCCCK....",
-      "....KAAFFAAK....",
-      "...KAAAFFAAAK...",
-      "...KACAAAAAbK...",
-      "...KACbbbbAbK...",
-      "....KbbbbbbK....",
-      ".....KKKKKK....."
-    ],
-    "hydrangea": [
-      "................",
-      ".....KKKKKK.....",
-      "...KKMMUUMMKK...",
-      "..KMMUUYYPPMMK..",
-      "..KUUMMPPMMPPK..",
-      "..KMMUUMMUUMMK..",
-      "...KKmmmmmmKK...",
-      "....KLLFFLLK....",
-      ".....KKFFKK.....",
-      ".......FF.......",
-      "....KKKKKKKK....",
-      "....KCCCCCCK....",
-      "....KAAFFAAK....",
-      "...KAAAFFAAAK...",
-      "...KACAAAAAbK...",
-      "...KACbbbbAbK...",
-      "....KbbbbbbK....",
-      ".....KKKKKK....."
-    ],
-    "sakura": [
-      "................",
-      "....KK....KK....",
-      "...KPPK..KPPK...",
-      "..KPpPPKKPpPPK..",
-      "...KPPKHHKPPK...",
-      "....KK.HH.KK....",
-      "......KHHK......",
-      ".......HH.......",
-      ".......HH.......",
-      ".......HH.......",
-      "....KKKKKKKK....",
-      "....KCCCCCCK....",
-      "....KAAHHAAK....",
-      "...KAAAHHAAAK...",
-      "...KACAAAAAbK...",
-      "...KACbbbbAbK...",
-      "....KbbbbbbK....",
-      ".....KKKKKK....."
-    ],
-    "mushroom": [
-      "................",
-      ".....KKKKKK.....",
-      "...KKRRRRRRKK...",
-      "..KRRWRRRRWRrK..",
-      "..KRRRRWWRRRrK..",
-      "..KRRRRRRRRrrK..",
-      "...KKKKKKKKKK...",
-      ".....KCCCCK.....",
-      ".....KCCSSK.....",
-      ".....KCCSSK.....",
-      "....KKKKKKKK....",
-      "....KCCCCCCK....",
-      "....KAACCAAK....",
-      "...KAAACCAAAK...",
-      "...KACAAAAAbK...",
-      "...KACbbbbAbK...",
-      "....KbbbbbbK....",
-      ".....KKKKKK....."
-    ],
-    "moonflower": [
-      "................",
-      "......GGGG......",
-      "....GGWWWWGG....",
-      "...GWWGGGGWWG...",
-      "..GWWGYYYYGWWG..",
-      "...GWWGGGGWWG...",
-      "....GGWWWWGG....",
-      ".....GTTTTG.....",
-      ".......TT.......",
-      ".......TT.......",
-      "....KKKKKKKK....",
-      "....KCCCCCCK....",
-      "....KAATTAAK....",
-      "...KAAATTAAAK...",
-      "...KACAAAAAbK...",
-      "...KACbbbbAbK...",
-      "....KbbbbbbK....",
-      ".....KKKKKK....."
-    ],
-    "sunflower": [
-      "................",
-      ".....GGGGGG.....",
-      "...GGOYYYYOGG...",
-      "..GOYKKKKKKYOG..",
-      "..GYKKHKKHKKYG..",
-      "..GOYKKKKKKYOG..",
-      "...GGOYYYYOGG...",
-      ".....GGFFGG.....",
-      "....KLLFFLLK....",
-      ".......FF.......",
-      "....KKKKKKKK....",
-      "....KCCCCCCK....",
-      "....KAAFFAAK....",
-      "...KAAAFFAAAK...",
-      "...KACAAAAAbK...",
-      "...KACbbbbAbK...",
-      "....KbbbbbbK....",
-      ".....KKKKKK....."
-    ],
-    "tulip": [
-      "................",
-      "....KK.KK.KK....",
-      "...KPPKPPKPPK...",
-      "...KPpRRRRpPK...",
-      "...KPPPppPPPK...",
-      "....KPPPPPPK....",
-      ".....KKFFKK.....",
-      "....KLLFFLLK....",
-      ".....KKFFKK.....",
-      ".......FF.......",
-      "....KKKKKKKK....",
-      "....KCCCCCCK....",
-      "....KAAFFAAK....",
-      "...KAAAFFAAAK...",
-      "...KACAAAAAbK...",
-      "...KACbbbbAbK...",
-      "....KbbbbbbK....",
-      ".....KKKKKK....."
-    ],
-    "lavender": [
-      "................",
-      ".......VV.......",
-      "......UVVU......",
-      ".....UVVVVU.....",
-      "....KVVUUVVK....",
-      ".....UVVVVU.....",
-      "....KVVUUVVK....",
-      ".....KTTTTK.....",
-      "......KTTK......",
-      ".......TT.......",
-      "....KKKKKKKK....",
-      "....KCCCCCCK....",
-      "....KAATTAAK....",
-      "...KAAATTAAAK...",
-      "...KACAAAAAbK...",
-      "...KACbbbbAbK...",
-      "....KbbbbbbK....",
-      ".....KKKKKK....."
-    ],
-    "lotus": [
-      "................",
-      ".......KK.......",
-      "......KPPK......",
-      "...KKKPpRPKKK...",
-      "..KPPPRYYRPPPK..",
-      "..KWWPPPPPWWWK..",
-      "...KKPPPPPPKK...",
-      "..KKLLFFFFLLKK..",
-      "....KKKKKKKK....",
-      ".......FF.......",
-      "....KKKKKKKK....",
-      "....KCCCCCCK....",
-      "....KAAFFAAK....",
-      "...KAAAFFAAAK...",
-      "...KACAAAAAbK...",
-      "...KACbbbbAbK...",
-      "....KbbbbbbK....",
-      ".....KKKKKK....."
-    ],
-    "velvetrose": [
-      "................",
-      ".....KKKKKK.....",
-      "...KKRRRRRRKK...",
-      "..KRRrRRRRrRRK..",
-      "..KRRRRrrRRRRK..",
-      "...KKrrRRrrKK...",
-      "....GKKFFKKG....",
-      ".....KFFFFK.....",
-      "....Y..FF..Y....",
-      ".......FF.......",
-      "....KKKKKKKK....",
-      "....KCCCCCCK....",
-      "....KAAFFAAK....",
-      "...KAAAFFAAAK...",
-      "...KACAAAAAbK...",
-      "...KACbbbbAbK...",
-      "....KbbbbbbK....",
-      ".....KKKKKK....."
-    ],
-    "crystalspider": [
-      "....M......M....",
-      "..M..M.WW.M..M..",
-      "...MWMMWWMMWM...",
-      "..MMWWAAAAWWMM..",
-      "...MWWMMMMWWM...",
-      "....MMAAAAAM....",
-      ".....MMTTTM.....",
-      "....Y..TT..Y....",
-      ".......TT.......",
-      ".......TT.......",
-      "....KKKKKKKK....",
-      "....KCCCCCCK....",
-      "....KAATTAAK....",
-      "...KAAATTAAAK...",
-      "...KACAAAAAbK...",
-      "...KACbbbbAbK...",
-      "....KbbbbbbK....",
-      ".....KKKKKK....."
-    ]
-  };
-
-  const ACCESSORY_NAMES = {
-    chef: '👩‍🍳 Mũ Đầu Bếp Tiệm Bánh Crepe',
-    crown: '👑 Vương Miện Hoàng Gia',
-    tarot: '🔮 Tiên Tri Tarot Nhũ Vàng',
-    witch: '🧙 Mũ Phù Thủy Matcha',
-    celestial: '🌌 Vương Miện Tinh Vân',
-    ribbon: '🎀 Nơ Lolita Công Chúa',
-    sakura: '🌸 Trâm Hoa Anh Đào',
-    angel: '😇 Vòng Thiên Thần & Cánh',
-    glasses: '🕶️ Kính Siêu Sao 16-Bit',
-    dragon: '🐉 Sừng Tiểu Long Vương',
-    rose: '🌹 Hồng Nhung Dát Vàng',
-    none: '✨ Nguyên bản đáng yêu'
-  };
-
-  /* Bảng neo phụ kiện 3 vùng (Đầu / Mắt / Cổ) chính xác từng pixel cho 4 bé */
-  const ACC_ANCHORS = {
-    bunny: { headX: 0,  headY: 1,  midX: 0,  midY: 0,  neckX: 0,  neckY: 1  },
-    shiba: { headX: 0,  headY: 0,  midX: 0,  midY: -1, neckX: 0,  neckY: 0  },
-    seal:  { headX: 0,  headY: 1,  midX: 0,  midY: -1, neckX: 0,  neckY: 0  },
-    swan:  { headX: -1, headY: -1, midX: -1, midY: -6, neckX: 0,  neckY: -6 }
-  };
-
-  function gridSliceToRects(rows, yStart, yEnd) {
-    let out = '';
-    const start = Math.max(0, yStart || 0);
-    const end = Math.min(rows.length, typeof yEnd === 'number' ? yEnd : rows.length);
-    for (let y = start; y < end; y++) {
-      const row = rows[y];
-      let x = 0;
-      while (x < row.length) {
-        const ch = row[x];
-        const col = PALETTE[ch];
-        if (!col) { x++; continue; }
-        let w = 1;
-        while (x + w < row.length && row[x + w] === ch) w++;
-        out += '<rect x="' + x + '" y="' + y + '" width="' + w + '" height="1" fill="' + col + '"/>';
-        x += w;
-      }
-    }
-    return out;
-  }
-
-  function resolvePixelAccessoryKey() {
-    if (cfg.accPin === 'chef') return 'chef';
-    if (cfg.accPin === 'angel') return 'angel';
-    if (typeof state === 'undefined' || !state) return cfg.shibaMode ? 'chef' : 'none';
-    const m = state.activeMascot || 'bunny';
-    const rawId = String(
-      m === 'swan' ? (state.swanEquipped || '')
-      : m === 'seal' ? (state.sealEquipped || '')
-      : (state.equippedAccessory || '')
-    ).toLowerCase();
-
-    if (!rawId || rawId === 'none' || rawId.endsWith('-none')) {
-      return cfg.shibaMode ? 'chef' : 'none';
-    }
-    if (/(chef|cook|bake|crepe|cafe)/.test(rawId)) return 'chef';
-    if (/(tarot|oracle|moon|mystic|wizard)/.test(rawId)) return 'tarot';
-    if (/(witch|matcha|hat|mage|beret)/.test(rawId)) return 'witch';
-    if (/(empress|emperor|royal|queen|king|crown|tiara|vip)/.test(rawId)) return 'crown';
-    if (/(celestial|galaxy|star|constellation|nebula|cosmic)/.test(rawId)) return 'celestial';
-    if (/(sakura|cherry|blossom|kimono|shrine|flower)/.test(rawId)) return 'sakura';
-    if (/(angel|seraph|eclipse|wing|halo)/.test(rawId)) return 'angel';
-    if (/(idol|glass|shade|cool|sunglass|cyber|neon)/.test(rawId)) return 'glasses';
-    if (/(dragon|ocean|sea|wave)/.test(rawId)) return 'dragon';
-    if (/(rose|gilded|red|velvet)/.test(rawId)) return 'rose';
-    return 'ribbon';
-  }
-
-  let tamaFrame = 0;
-  let tamaBlink = false;
-  let tamaMood = 'normal';
-  let tamaTimerId = null;
-  let tamaBlinkCounter = 0;
-
-  function buildTamagotchiSvg(mascotKey, frameIdx, accKey, isBlinking) {
-    const useKey = cfg.shibaMode ? 'shiba' : mascotKey;
-    const frames = MASCOT_SPRITES[useKey] || MASCOT_SPRITES.bunny;
-    const baseGrid = frames[frameIdx % frames.length];
-    let rects = gridSliceToRects(baseGrid, 0, 24);
-
-    if (isBlinking) {
-      if (useKey === 'bunny') {
-        const ey = frameIdx === 0 ? 11 : 10;
-        rects += '<rect x="6" y="' + ey + '" width="2" height="1" fill="#3D2621"/><rect x="16" y="' + ey + '" width="2" height="1" fill="#3D2621"/>';
-      } else if (useKey === 'shiba') {
-        const ey = frameIdx === 0 ? 10 : 9;
-        rects += '<rect x="6" y="' + ey + '" width="2" height="1" fill="#3D2621"/><rect x="16" y="' + ey + '" width="2" height="1" fill="#3D2621"/>';
-      } else if (useKey === 'seal') {
-        const ey = frameIdx === 0 ? 10 : 9;
-        rects += '<rect x="6" y="' + ey + '" width="2" height="1" fill="#3D2621"/><rect x="16" y="' + ey + '" width="2" height="1" fill="#3D2621"/>';
-      } else if (useKey === 'swan') {
-        const ey = frameIdx === 0 ? 4 : 3;
-        rects += '<rect x="9" y="' + ey + '" width="2" height="1" fill="#3D2621"/>';
-      }
-    }
-
-    if (accKey && accKey !== 'none' && ACCESSORY_SPRITES[accKey]) {
-      const grid = ACCESSORY_SPRITES[accKey];
-      const anc = ACC_ANCHORS[useKey] || ACC_ANCHORS.bunny;
-      const bounceY = frameIdx === 1 ? -1 : 0;
-
-      const headPart = gridSliceToRects(grid, 0, 9);
-      const midPart  = gridSliceToRects(grid, 9, 14);
-      const neckPart = gridSliceToRects(grid, 14, 24);
-
-      if (headPart) {
-        rects += '<g transform="translate(' + anc.headX + ', ' + (anc.headY + bounceY) + ')">' + headPart + '</g>';
-      }
-      if (midPart && !(useKey === 'swan' && accKey === 'glasses')) {
-        rects += '<g transform="translate(' + anc.midX + ', ' + (anc.midY + bounceY) + ')">' + midPart + '</g>';
-      }
-      if (neckPart && useKey !== 'swan') {
-        rects += '<g transform="translate(' + anc.neckX + ', ' + (anc.neckY + bounceY) + ')">' + neckPart + '</g>';
-      }
-    }
-
-    return '<svg class="px-tama-svg" viewBox="0 0 24 24" shape-rendering="crispEdges">' + rects + '</svg>';
-  }
-
-  function renderTamagotchiMascot() {
-    const host = document.getElementById('bunnySvgHost');
-    const layer = ensureMascotLayer();
-    if (!layer) return;
-    if (host) host.classList.remove('px-fallback-visible');
-
-    const mascotKey = (typeof state !== 'undefined' && state && state.activeMascot) || 'bunny';
-    const accKey = resolvePixelAccessoryKey();
-    const moodTag = tamaMood === 'happy' ? 'GOOD!' : (tamaMood === 'sulk' ? '💢' : (tamaMood === 'tired' ? 'zZ' : ''));
-
-    layer.innerHTML =
-      (moodTag ? '<span class="px-tama-mood-pop">' + moodTag + '</span>' : '') +
-      buildTamagotchiSvg(mascotKey, tamaFrame, accKey, tamaBlink);
-  }
-
-  function startTamagotchiLoop() {
-    stopTamagotchiLoop();
-    if (cfg.mode !== 'tamagotchi') return;
-    tamaTimerId = setInterval(function () {
-      if (cfg.mode !== 'tamagotchi') { stopTamagotchiLoop(); return; }
-      if (document.hidden) return;
-      const stModal = document.getElementById('pxStudioModal');
-      if (stModal && stModal.classList.contains('open')) return;
-
-      tamaFrame = (tamaFrame + 1) % 2;
-      tamaBlinkCounter++;
-      tamaBlink = (tamaBlinkCounter % 6 === 0);
-      renderTamagotchiMascot();
-    }, 620);
-  }
-
-  function stopTamagotchiLoop() {
-    if (tamaTimerId) { clearInterval(tamaTimerId); tamaTimerId = null; }
-  }
-
-  let isSyncingVase = false;
-  function syncPixelFlowerVase() {
-    if (isSyncingVase) return;
-    const vase = document.getElementById('ghMascotVase');
-    if (!vase) return;
-
-    const fid = (function () {
-      try { return localStorage.getItem(DISPLAY_FLOWER_KEY) || ''; } catch (_) { return ''; }
-    })();
-
-    const origSvg = vase.querySelector('svg:not(.px-flower-svg)');
-    const existingPx = vase.querySelector('.px-vase-overlay');
-
-    if (!isPixelActive()) {
-      if (existingPx) existingPx.remove();
-      if (origSvg) origSvg.style.display = '';
-      return;
-    }
-
-    isSyncingVase = true;
-    try {
-      if (cfg.mode === 'tamagotchi' && fid && FLOWER_SPRITES[fid]) {
-        if (origSvg) origSvg.style.display = 'none';
-        let ov = existingPx;
-        if (!ov) {
-          ov = document.createElement('div');
-          ov.className = 'px-vase-overlay';
-          ov.style.cssText = 'width:100%;height:100%;display:flex;align-items:center;justify-content:center;';
-          vase.appendChild(ov);
-        }
-        if (ov.getAttribute('data-px-fid') !== fid) {
-          ov.setAttribute('data-px-fid', fid);
-          ov.innerHTML = '<svg class="px-flower-svg" viewBox="0 0 16 18" shape-rendering="crispEdges">' + gridSliceToRects(FLOWER_SPRITES[fid], 0, 18) + '</svg>';
-        }
-      } else if (origSvg) {
-        origSvg.style.display = 'none';
-        let ov = existingPx;
-        if (!ov) {
-          ov = document.createElement('div');
-          ov.className = 'px-vase-overlay';
-          ov.style.cssText = 'width:100%;height:100%;display:flex;align-items:center;justify-content:center;';
-          vase.appendChild(ov);
-        }
-        let c = ov.querySelector('canvas.px-vase-canvas');
-        if (!c) {
-          ov.removeAttribute('data-px-fid');
-          ov.innerHTML = '<canvas class="px-vase-canvas" style="width:100%;height:100%;image-rendering:pixelated;"></canvas>';
-          c = ov.querySelector('canvas.px-vase-canvas');
-        }
-        rasterizeSvgToPixelCanvas(origSvg, c, 28, 30, false, function () {
-          origSvg.style.display = '';
-          ov.remove();
-        });
-      }
-    } finally {
-      isSyncingVase = false;
-    }
-  }
-
-  function ensureMascotLayer() {
-    const stage = document.getElementById('bunnyStage');
-    if (!stage) return null;
-    let layer = document.getElementById('pxMascotLayer');
-    if (!layer) {
-      layer = document.createElement('div');
-      layer.id = 'pxMascotLayer';
-      stage.appendChild(layer);
-    }
-    return layer;
-  }
-
-  function refreshMascotVisual() {
-    if (cfg.mode === 'auto') {
-      stopTamagotchiLoop();
-      renderAutoPixelMascot();
-    } else if (cfg.mode === 'tamagotchi') {
-      renderTamagotchiMascot();
-      startTamagotchiLoop();
-    } else {
-      stopTamagotchiLoop();
-      const host = document.getElementById('bunnySvgHost');
-      if (host) host.classList.remove('px-fallback-visible');
-      const layer = document.getElementById('pxMascotLayer');
-      if (layer) layer.innerHTML = '';
-    }
-    syncPixelFlowerVase();
-  }
-
-  /* ==========================================================================
-     PHẦN 6: HIỆU ỨNG MÀN HÌNH CRT, BỤI PIXEL VUÔNG & NHÃN PHẢN ỨNG GOOD!
-     ========================================================================== */
-  function ensureCrtOverlay() {
-    if (document.getElementById('px-overlay-crt')) return;
-    const el = document.createElement('div');
-    el.id = 'px-overlay-crt';
-    document.body.appendChild(el);
-  }
-
-  function spawnPixelSparks(x, y, count) {
-    if (!isPixelActive() || !cfg.sparks) return;
-    const n = count || 6;
-    const colors = ['#FFD447', '#86C64E', '#67D5B5', '#FF9E44', '#E84A5F', '#FFFFFF'];
-    for (let i = 0; i < n; i++) {
-      const bit = document.createElement('span');
-      bit.className = 'px-spark-bit';
-      const angle = (Math.PI * 2 * i) / n + (Math.random() - 0.5) * 0.5;
-      const dist = 18 + Math.random() * 24;
-      bit.style.left = (x - 3) + 'px';
-      bit.style.top = (y - 3) + 'px';
-      bit.style.background = colors[i % colors.length];
-      bit.style.setProperty('--dx', Math.round(Math.cos(angle) * dist) + 'px');
-      bit.style.setProperty('--dy', Math.round(Math.sin(angle) * dist - 8) + 'px');
-      document.body.appendChild(bit);
-      setTimeout(function () { if (bit.parentNode) bit.parentNode.removeChild(bit); }, 520);
-    }
-  }
-
-  const POP_WORDS = ['GOOD!', 'AWES!', 'YAY! ★', 'NICE! ♥'];
-  let popIdx = 0;
-  function spawnPixelPopTag(x, y, text) {
-    if (!isPixelActive() || !cfg.sparks) return;
-    const tag = document.createElement('span');
-    tag.className = 'px-pop-tag';
-    tag.textContent = text || POP_WORDS[popIdx++ % POP_WORDS.length];
-    tag.style.left = Math.max(40, Math.min((window.innerWidth || 360) - 40, x)) + 'px';
-    tag.style.top = Math.max(40, y - 16) + 'px';
-    document.body.appendChild(tag);
-    setTimeout(function () { if (tag.parentNode) tag.parentNode.removeChild(tag); }, 880);
-  }
-
-  function installClickSparks() {
-    if (document.body.dataset.pxSparksBound) return;
-    document.body.dataset.pxSparksBound = '1';
-    document.addEventListener('pointerdown', function (e) {
-      if (!isPixelActive() || !cfg.sparks) return;
-      if (e.target && e.target.closest && e.target.closest('button, .cal-day, .day-cell, .cal-cell, .task-item, #bunnyStage, .gh-jar, .px-mode-card')) {
-        spawnPixelSparks(e.clientX, e.clientY, 6);
-      }
-      if (e.target && e.target.closest && e.target.closest('.task-check')) {
-        spawnPixelPopTag(e.clientX, e.clientY);
-      }
-    }, { passive: true });
-  }
-
-  /* ==========================================================================
-     PHẦN 7: NÚT CHUYỂN CHẾ ĐỘ TRÊN TOP BAR & BẢNG ĐIỀU KHIỂN PIXEL STUDIO
-     ========================================================================== */
-  function updateModeButtonLabel() {
-    const btn = document.getElementById('pxModeBtn');
-    if (!btn) return;
-    if (cfg.mode === 'auto') {
-      btn.innerHTML = '👾 Pixel 100%';
-      btn.title = 'Đang bật Pixel 100% Tủ Đồ (Bấm để đổi chế độ)';
-    } else if (cfg.mode === 'tamagotchi') {
-      btn.innerHTML = '🐾 Cozy 16-Bit';
-      btn.title = 'Đang bật Cozy Pixel 16-Bit (Bấm để đổi chế độ)';
-    } else {
-      btn.innerHTML = '🕹️ Pixel';
-      btn.title = 'Mở Pixel Studio — Chuyển qua lại Nét vẽ & Đồ họa 16-Bit';
-    }
-  }
-
-  function mountModeButton() {
-    if (document.getElementById('pxModeBtn')) {
-      updateModeButtonLabel();
-      return;
-    }
-
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.id = 'pxModeBtn';
-    btn.addEventListener('click', function () {
-      if (typeof window.playSound === 'function') window.playSound('tap');
-      openPixelStudio();
-    });
-
-    const topBar = document.querySelector('.top-bar');
-    if (topBar) {
-      const iconBtn = topBar.querySelector('button');
-      if (iconBtn && iconBtn.parentElement && iconBtn.parentElement !== topBar) {
-        iconBtn.parentElement.prepend(btn);
-      } else {
-        topBar.appendChild(btn);
-      }
-    } else {
-      const strip = document.querySelector('.control-strip');
-      if (strip) strip.appendChild(btn);
-      else document.body.appendChild(btn);
-    }
-
-    updateModeButtonLabel();
-  }
-
-  function buildStudioModalHtml() {
-    const mascotKey = (typeof state !== 'undefined' && state && state.activeMascot) || 'bunny';
-    const accKey = resolvePixelAccessoryKey();
-    const accLabel = ACCESSORY_NAMES[accKey] || ACCESSORY_NAMES.none;
-    const tamaPreview = buildTamagotchiSvg(mascotKey, 0, accKey, false);
-
-    return (
-      '<div class="px-studio-box" role="dialog" aria-label="InkDay Cozy Pixel Studio">' +
-        '<div class="px-studio-head">' +
-          '<h3 class="px-studio-title">🐾 INKDAY COZY 16-BIT PIXEL</h3>' +
-          '<button type="button" class="px-studio-close" id="pxStudioCloseBtn">✕</button>' +
-        '</div>' +
-
-        '<div class="px-mode-grid">' +
-          '<button type="button" class="px-mode-card ' + (cfg.mode === 'sketch' ? 'active' : '') + '" data-px-mode="sketch">' +
-            '<div class="px-mode-thumb" style="background:#FFF0F6;">✏️</div>' +
-            '<div style="flex:1;min-width:0;">' +
-              '<div class="px-mode-card-title">1. Nét Vẽ Gốc ' + (cfg.mode === 'sketch' ? '<span class="px-pill-tag">Đang bật</span>' : '') + '</div>' +
-              '<div class="px-mode-card-desc">Giao diện sổ tay vẽ tay bo tròn nguyên bản của InkDay.</div>' +
-            '</div>' +
-          '</button>' +
-
-          '<button type="button" class="px-mode-card ' + (cfg.mode === 'auto' ? 'active' : '') + '" data-px-mode="auto">' +
-            '<div class="px-mode-thumb" style="background:#FFE47A;">👾</div>' +
-            '<div style="flex:1;min-width:0;">' +
-              '<div class="px-mode-card-title">2. Pixel 100% Tủ Đồ ' + (cfg.mode === 'auto' ? '<span class="px-pill-tag">Đang bật</span>' : '') + '</div>' +
-              '<div class="px-mode-card-desc"><b>Hướng 1:</b> Giữ 100% màu theme của sổ chính, chuyển khung viền/font sang 16-bit &amp; ép pixel đủ mọi đồ tủ gốc.</div>' +
-            '</div>' +
-          '</button>' +
-
-          '<button type="button" class="px-mode-card ' + (cfg.mode === 'tamagotchi' ? 'active' : '') + '" data-px-mode="tamagotchi">' +
-            '<div class="px-mode-thumb" style="background:#F3D86B;padding:3px;">' + tamaPreview + '</div>' +
-            '<div style="flex:1;min-width:0;">' +
-              '<div class="px-mode-card-title">3. Cozy Pixel 16-Bit ' + (cfg.mode === 'tamagotchi' ? '<span class="px-pill-tag">Đang bật</span>' : '') + '</div>' +
-              '<div class="px-mode-card-desc"><b>Hướng 2:</b> Sprite 24×24 viền nâu ấm, 3 bối cảnh sân khấu &amp; phụ kiện (' + accLabel + '), vẫn giữ màu theme chính.</div>' +
-            '</div>' +
-          '</button>' +
-        '</div>' +
-
-        '<div class="px-opt-panel">' +
-          '<div style="font-family:\'VT323\',monospace;font-size:19px;font-weight:700;margin-bottom:4px;">⚙️ TÙY CHỈNH COZY 16-BIT</div>' +
-
-          '<div style="padding:6px 0 9px;border-bottom:2px dashed rgba(61,38,33,0.2);">' +
-            '<div style="font-size:12.5px;font-weight:700;">🖼️ Bối cảnh sân khấu Linh Vật:</div>' +
-            '<div class="px-res-row">' +
-              '<button type="button" class="px-res-btn ' + (cfg.scene === 'crepe' ? 'active' : '') + '" data-px-scene="crepe">🍳 Tiệm Crepe</button>' +
-              '<button type="button" class="px-res-btn ' + (cfg.scene === 'meadow' ? 'active' : '') + '" data-px-scene="meadow">🌼 Đồng Cỏ</button>' +
-              '<button type="button" class="px-res-btn ' + (cfg.scene === 'island' ? 'active' : '') + '" data-px-scene="island">🏝️ Đảo Biển</button>' +
-            '</div>' +
-          '</div>' +
-
-          (cfg.mode === 'tamagotchi' ? (
-            '<div style="padding:6px 0 9px;border-bottom:2px dashed rgba(61,38,33,0.2);">' +
-              '<div style="font-size:12.5px;font-weight:700;">🎩 Phụ kiện Cozy nhanh (Chế độ 3):</div>' +
-              '<div class="px-res-row">' +
-                '<button type="button" class="px-res-btn ' + (cfg.accPin === 'auto' ? 'active' : '') + '" data-px-acc="auto">✨ Theo Tủ Đồ</button>' +
-                '<button type="button" class="px-res-btn ' + (cfg.accPin === 'chef' ? 'active' : '') + '" data-px-acc="chef">👩‍🍳 Mũ Bếp</button>' +
-                '<button type="button" class="px-res-btn ' + (cfg.accPin === 'angel' ? 'active' : '') + '" data-px-acc="angel">😇 Vòng Vàng</button>' +
-              '</div>' +
-            '</div>'
-          ) : '') +
-
-          (cfg.mode === 'auto' ? (
-            '<div style="padding:6px 0 9px;border-bottom:2px dashed rgba(61,38,33,0.2);">' +
-              '<div style="font-size:12.5px;font-weight:700;">🔲 Độ mịn ô Pixel (Hướng 1 — 100% Tủ Đồ):</div>' +
-              '<div class="px-res-row">' +
-                '<button type="button" class="px-res-btn ' + (cfg.autoRes === 36 ? 'active' : '') + '" data-px-res="36">36px Siêu Retro</button>' +
-                '<button type="button" class="px-res-btn ' + (cfg.autoRes === 48 ? 'active' : '') + '" data-px-res="48">48px Cân Bằng</button>' +
-                '<button type="button" class="px-res-btn ' + (cfg.autoRes === 60 ? 'active' : '') + '" data-px-res="60">60px Sắc Nét</button>' +
-              '</div>' +
-            '</div>'
-          ) : '') +
-
-          '<div class="px-opt-row">' +
-            '<span>🐕 Hóa thân Cún Shiba Đầu Bếp (Chế độ 3)</span>' +
-            '<button type="button" class="px-switch ' + (cfg.shibaMode ? 'on' : '') + '" data-px-opt="shibaMode">' + (cfg.shibaMode ? 'BẬT' : 'TẮT') + '</button>' +
-          '</div>' +
-          '<div class="px-opt-row">' +
-            '<span>🔊 Âm thanh Chiptune 8-bit ấm</span>' +
-            '<button type="button" class="px-switch ' + (cfg.sfx8bit ? 'on' : '') + '" data-px-opt="sfx8bit">' + (cfg.sfx8bit ? 'BẬT' : 'TẮT') + '</button>' +
-          '</div>' +
-          '<div class="px-opt-row">' +
-            '<span>📺 Sọc màn hình CRT cổ điển</span>' +
-            '<button type="button" class="px-switch ' + (cfg.crt ? 'on' : '') + '" data-px-opt="crt">' + (cfg.crt ? 'BẬT' : 'TẮT') + '</button>' +
-          '</div>' +
-          '<div class="px-opt-row">' +
-            '<span>✨ Bụi ô vuông 16-bit &amp; nhãn GOOD!</span>' +
-            '<button type="button" class="px-switch ' + (cfg.sparks ? 'on' : '') + '" data-px-opt="sparks">' + (cfg.sparks ? 'BẬT' : 'TẮT') + '</button>' +
-          '</div>' +
-          '<div class="px-opt-row">' +
-            '<span>🔤 Font Full Retro (VT323 toàn tập)</span>' +
-            '<button type="button" class="px-switch ' + (cfg.fullRetroFont ? 'on' : '') + '" data-px-opt="fullRetroFont">' + (cfg.fullRetroFont ? 'BẬT' : 'TẮT') + '</button>' +
-          '</div>' +
-        '</div>' +
-
-        '<div class="px-status-foot">' +
-          '💡 Đồng bộ trọn màu Theme gốc của InkDay — dữ liệu Lịch, Xu, Tarot &amp; Tủ Đồ luôn giữ nguyên 100%!' +
-        '</div>' +
-      '</div>'
-    );
-  }
-
-  function openPixelStudio() {
-    let modal = document.getElementById('pxStudioModal');
-    let prevScroll = 0;
-    if (!modal) {
-      modal = document.createElement('div');
-      modal.id = 'pxStudioModal';
-      modal.className = 'modal-backdrop px-studio-backdrop';
-      modal.addEventListener('click', function (e) {
-        if (e.target === modal) modal.classList.remove('open');
-      });
-      document.body.appendChild(modal);
-    } else {
-      const oldBox = modal.querySelector('.px-studio-box');
-      if (oldBox) prevScroll = oldBox.scrollTop;
-    }
-
-    modal.innerHTML = buildStudioModalHtml();
-    modal.classList.add('open');
-
-    const newBox = modal.querySelector('.px-studio-box');
-    if (newBox && prevScroll > 0) newBox.scrollTop = prevScroll;
-
-    modal.querySelector('#pxStudioCloseBtn').addEventListener('click', function () {
-      modal.classList.remove('open');
-    });
-
-    modal.querySelectorAll('[data-px-mode]').forEach(function (btn) {
-      btn.addEventListener('click', function () {
-        const nextMode = btn.dataset.pxMode;
-        setPixelMode(nextMode);
-        if (nextMode !== 'sketch' && cfg.sfx8bit) play8BitSfx('switch');
-        else if (typeof window.playSound === 'function') window.playSound('check');
-        openPixelStudio();
-      });
-    });
-
-    modal.querySelectorAll('[data-px-scene]').forEach(function (btn) {
-      btn.addEventListener('click', function () {
-        cfg.scene = btn.dataset.pxScene || 'crepe';
-        saveCfg();
-        applyPixelClasses();
-        if (isPixelActive() && cfg.sfx8bit) play8BitSfx('tap');
-        openPixelStudio();
-      });
-    });
-
-    modal.querySelectorAll('[data-px-acc]').forEach(function (btn) {
-      btn.addEventListener('click', function () {
-        cfg.accPin = btn.dataset.pxAcc || 'auto';
-        saveCfg();
-        refreshMascotVisual();
-        if (isPixelActive() && cfg.sfx8bit) play8BitSfx('tap');
-        openPixelStudio();
-      });
-    });
-
-    modal.querySelectorAll('[data-px-res]').forEach(function (btn) {
-      btn.addEventListener('click', function () {
-        cfg.autoRes = Number(btn.dataset.pxRes) || 48;
-        saveCfg();
-        const cv = document.getElementById('pxAutoCanvas');
-        if (cv) cv._pxCacheKey = '';
-        refreshMascotVisual();
-        if (cfg.sfx8bit) play8BitSfx('tap');
-        openPixelStudio();
-      });
-    });
-
-    modal.querySelectorAll('[data-px-opt]').forEach(function (btn) {
-      btn.addEventListener('click', function () {
-        const key = btn.dataset.pxOpt;
-        cfg[key] = !cfg[key];
-        saveCfg();
-        applyPixelClasses();
-        refreshMascotVisual();
-        if (isPixelActive() && cfg.sfx8bit) play8BitSfx('tap');
-        openPixelStudio();
-      });
-    });
-  }
-
-  /* ==========================================================================
-     PHẦN 8: ÁP DỤNG TRẠNG THÁI, HOOK ZERO-LAG & KHỞI CHẠY
-     ========================================================================== */
-  function applyPixelClasses() {
-    const html = document.documentElement;
-    html.classList.toggle('px-mode', isPixelActive());
-    html.classList.toggle('px-auto', cfg.mode === 'auto');
-    html.classList.toggle('px-tama', cfg.mode === 'tamagotchi');
-    html.classList.toggle('px-crt-on', isPixelActive() && cfg.crt);
-    html.classList.toggle('px-full-retro', isPixelActive() && cfg.fullRetroFont);
-    html.setAttribute('data-px-scene', cfg.scene || 'crepe');
-    updateModeButtonLabel();
-  }
-
-  function setPixelMode(mode) {
-    if (['sketch', 'auto', 'tamagotchi'].indexOf(mode) === -1) return;
-    cfg.mode = mode;
-    saveCfg();
-    applyPixelClasses();
-    refreshMascotVisual();
-
-    if (typeof showToast === 'function') {
-      if (mode === 'auto') showToast('👾 Đã bật Pixel 100% Tủ Đồ!');
-      else if (mode === 'tamagotchi') showToast('🐾 Đã bật Cozy Pixel 16-Bit!');
-      else showToast('✏️ Đã trở về giao diện Nét Vẽ gốc!');
-    }
-  }
-
-  let debouncedRefresh = null;
-  function scheduleMascotRefresh() {
-    if (!isPixelActive()) return;
-    clearTimeout(debouncedRefresh);
-    debouncedRefresh = setTimeout(refreshMascotVisual, 70);
-  }
-
-  function installMascotHooks() {
-    if (typeof window.renderBunnyMascot === 'function' && !window.renderBunnyMascot._pxWrapped) {
-      const origRenderMascot = window.renderBunnyMascot;
-      window.renderBunnyMascot = function (forcedMood) {
-        origRenderMascot.apply(this, arguments);
-        tamaMood = forcedMood ? forcedMood : 'normal';
-        scheduleMascotRefresh();
-      };
-      window.renderBunnyMascot._pxWrapped = true;
-    }
-
-    if (typeof window.renderStatsAndTheme === 'function' && !window.renderStatsAndTheme._pxWrapped) {
-      const origStats = window.renderStatsAndTheme;
-      window.renderStatsAndTheme = function () {
-        origStats.apply(this, arguments);
-        if (cfg.mode === 'auto') {
-          const cv = document.getElementById('pxAutoCanvas');
-          if (cv) cv._pxCacheKey = '';
-          scheduleMascotRefresh();
-        }
-      };
-      window.renderStatsAndTheme._pxWrapped = true;
-    }
-
-    const stage = document.getElementById('bunnyStage');
-    if (stage && !stage.dataset.pxPokeBound) {
-      stage.dataset.pxPokeBound = '1';
-      stage.addEventListener('click', function (e) {
-        if (!isPixelActive()) return;
-        if (cfg.sfx8bit) play8BitSfx('poke');
-        spawnPixelSparks(e.clientX, e.clientY, 10);
-        spawnPixelPopTag(e.clientX, e.clientY);
-        if (cfg.mode === 'tamagotchi') {
-          tamaMood = 'happy';
-          renderTamagotchiMascot();
-          setTimeout(function () {
-            tamaMood = 'normal';
-            if (cfg.mode === 'tamagotchi') renderTamagotchiMascot();
-          }, 2600);
-        }
-      });
-    }
-
-    if (stage && !stage.dataset.pxObserved) {
-      stage.dataset.pxObserved = '1';
-      const obs = new MutationObserver(function (muts) {
-        if (!isPixelActive() || isSyncingVase) return;
-        const touchedSource = muts.some(function (m) {
-          const el = m.target && m.target.nodeType === 1 ? m.target : (m.target && m.target.parentElement);
-          if (!el) return false;
-          if (el.closest('#pxMascotLayer, .px-vase-overlay')) return false;
-          if (el.id === 'bunnyStage') {
-            return Array.from(m.addedNodes).some(function (n) {
-              return n.nodeType === 1 && n.id !== 'pxMascotLayer' && !n.classList.contains('px-vase-overlay');
-            });
-          }
-          return true;
-        });
-        if (touchedSource) scheduleMascotRefresh();
-      });
-      obs.observe(stage, { childList: true, subtree: true });
-    }
-  }
-
-  let isFixingCal = false;
-  let calFixRaf = null;
-  function fixMobileCalendarGrid() {
-    if (isFixingCal) return;
-    isFixingCal = true;
-    try {
-      const card = document.querySelector('.calendar-card') || document.body;
-      const containers = Array.from(card.querySelectorAll('div, ul, section, ol'));
-
-      containers.forEach(function (el) {
-        if (el.classList.contains('px-cal-weekdays-fixed') || el.classList.contains('px-cal-days-fixed')) return;
-        const kids = Array.from(el.children);
-
-        if (kids.length === 7) {
-          const texts = kids.map(function (k) { return (k.textContent || '').trim().toUpperCase(); });
-          const weekdayHits = texts.filter(function (t) { return /^(T[2-7]|CN|MON|TUE|WED|THU|FRI|SAT|SUN)$/.test(t); }).length;
-          if (weekdayHits >= 6) {
-            el.classList.add('px-cal-weekdays-fixed');
-            return;
-          }
-        }
-
-        if (kids.length >= 28 && kids.length <= 42) {
-          let dayHits = 0;
-          for (let i = 0; i < kids.length; i++) {
-            const raw = (kids[i].textContent || '').trim();
-            const num = parseInt(raw, 10);
-            if (!isNaN(num) && num >= 1 && num <= 31) dayHits++;
-          }
-          if (dayHits >= 25) {
-            el.classList.add('px-cal-days-fixed');
-          }
-        }
-      });
-    } finally {
-      isFixingCal = false;
-    }
-  }
-
-  function scheduleCalendarFix() {
-    if (calFixRaf) return;
-    calFixRaf = window.requestAnimationFrame(function () {
-      calFixRaf = null;
-      fixMobileCalendarGrid();
-    });
-  }
-
-  function installCalendarFixHook() {
-    fixMobileCalendarGrid();
-
-    if (typeof window.renderAll === 'function' && !window.renderAll._pxCalWrapped) {
-      const origRenderAll = window.renderAll;
-      window.renderAll = function () {
-        origRenderAll.apply(this, arguments);
-        scheduleCalendarFix();
-      };
-      window.renderAll._pxCalWrapped = true;
-    }
-
-    if (typeof window.renderCalendar === 'function' && !window.renderCalendar._pxCalWrapped) {
-      const origRenderCal = window.renderCalendar;
-      window.renderCalendar = function () {
-        origRenderCal.apply(this, arguments);
-        scheduleCalendarFix();
-      };
-      window.renderCalendar._pxCalWrapped = true;
-    }
-
-    const card = document.querySelector('.calendar-card');
-    if (card && !card.dataset.pxCalObserved) {
-      card.dataset.pxCalObserved = '1';
-      const calObs = new MutationObserver(function () {
-        if (!isFixingCal) scheduleCalendarFix();
-      });
-      calObs.observe(card, { childList: true, subtree: true });
-    }
-  }
-
-  function installGlobalSyncListeners() {
-    document.addEventListener('keydown', function (e) {
-      if (e.key === 'Escape') {
-        const m = document.getElementById('pxStudioModal');
-        if (m && m.classList.contains('open')) m.classList.remove('open');
-      }
-    });
-
-    document.addEventListener('visibilitychange', function () {
-      if (!document.hidden && isPixelActive()) {
-        refreshMascotVisual();
-      }
-    });
-  }
-
-  function bootPixelEngine() {
-    injectPixelFonts();
-    injectPixelStyles();
-    ensureCrtOverlay();
-    install8BitSoundHook();
-    installClickSparks();
-    mountModeButton();
-    installMascotHooks();
-    installCalendarFixHook();
-    installGlobalSyncListeners();
-    applyPixelClasses();
-    refreshMascotVisual();
-
-    setTimeout(function () {
-      install8BitSoundHook();
-      installMascotHooks();
-      installCalendarFixHook();
-      mountModeButton();
-      if (isPixelActive()) refreshMascotVisual();
-    }, 500);
-  }
-
-  window.InkDayPixel = {
-    version: '2.1-theme-sync',
-    getMode: function () { return cfg.mode; },
-    setMode: setPixelMode,
-    openStudio: openPixelStudio,
-    refresh: refreshMascotVisual
-  };
-
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', bootPixelEngine);
-  } else {
-    bootPixelEngine();
-  }
+  }, 130);
 })();
