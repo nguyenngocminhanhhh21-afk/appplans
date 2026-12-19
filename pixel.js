@@ -1,18 +1,18 @@
 /* ============================================================================
    INKDAY PIXEL ENGINE v2.0 (pixel.js — Đồ Họa 16-Bit Cozy "Food Truck Pup" Style)
-   Bản nâng cấp & vá lỗi hoàn chỉnh (giữ nguyên tên file pixel.js & phiên bản v2.0):
-     - Viền nâu cà phê ấm (#3D2621) + viền sticker trắng cắt khối pixel (#FFFFFF)
-     - Họa tiết ca-rô bạc hà (Mint Gingham), ô quả trám vàng mật ong (Honey Diamond),
-       thanh đáy cam quýt chấm sao (Tangerine Polka Dock) & nút cỏ xanh nổi khối 3D
-     - 3 Bối cảnh sân khấu Cozy 16-Bit ngay sau linh vật:
-         🍳 Tiệm Bánh Crepe (kèm phiên bản Đèn Lồng Đêm cho theme tối)
-         🌼 Đồng Cỏ Hoa Nắng
-         🏝️ Đảo Nghỉ Dưỡng Biển Ngọc
-     - Bộ Sprite 24×24 căn trục đối xứng chuẩn từng pixel (Thỏ, Hải Cẩu, Thiên Nga +
-       Cún Shiba Đầu Bếp), 11 phụ kiện khớp 3 vùng Đầu/Mắt/Cổ & 12 bình hoa 16-bit
-     - Vá sạch 100%: chống lặp MutationObserver gây lag, sửa tương phản chữ theme tối,
-       tự nghỉ vòng lặp khi ẩn tab/bật SEKAI (tiết kiệm pin iPhone), giữ nguyên vị trí
-       cuộn khi bấm nút trong Studio, khóa chống nạp trùng & tối ưu cache Hướng 1
+   Bản vá & nâng cấp (giữ nguyên tên file pixel.js & phiên bản v2.0):
+     - VÁ LỖI MẤT NÚT: nút chuyển chế độ tự gắn lại khi app render lại top bar,
+       tự nổi (floating) nếu top bar không tồn tại / bị đẩy ra ngoài màn hình,
+       rút gọn thành icon trên màn hình hẹp để không bị tràn mất.
+     - Hướng 1 (Pixel 100% Tủ Đồ): lấy mẫu siêu phân giải 4x + chọn MÀU CHỦ ĐẠO mỗi ô
+       (không còn bị lem màu), giữ nét viền mảnh, ép về bảng màu Cozy 16-bit, viền sticker trắng.
+     - Hướng 2 (Cozy 16-Bit): sprite 24×24 có đổ bóng viền dưới tự động, viền sticker trắng,
+       biểu cảm theo tâm trạng (vui ^ ^, buồn ngủ, dỗi) + tim bay, phụ kiện khớp 3 vùng.
+     - Sân khấu có hiệu ứng động nhẹ: mây trôi (Đảo/Đồng Cỏ), sao lấp lánh (Tiệm Crepe),
+       đom đóm (theme tối) — tự tắt khi bật "giảm chuyển động" của hệ điều hành.
+     - Pixel Studio có khung XEM TRƯỚC trực tiếp theo bối cảnh đang chọn.
+     - Vẫn giữ: chống lặp MutationObserver, nghỉ vòng lặp khi ẩn tab / bật SEKAI,
+       giữ vị trí cuộn trong Studio, khóa chống nạp trùng, cache Hướng 1.
    ============================================================================ */
 (function () {
   'use strict';
@@ -46,6 +46,7 @@
       const merged = Object.assign({}, DEFAULT_CFG, parsed && typeof parsed === 'object' ? parsed : {});
       if (['sketch', 'auto', 'tamagotchi'].indexOf(merged.mode) === -1) merged.mode = 'sketch';
       if ([36, 48, 60].indexOf(Number(merged.autoRes)) === -1) merged.autoRes = 48;
+      else merged.autoRes = Number(merged.autoRes);
       if (['crepe', 'meadow', 'island'].indexOf(merged.scene) === -1) merged.scene = 'crepe';
       if (['auto', 'chef', 'angel'].indexOf(merged.accPin) === -1) merged.accPin = 'auto';
       merged.shibaMode = Boolean(merged.shibaMode);
@@ -76,6 +77,16 @@
      ========================================================================== */
   function injectPixelFonts() {
     if (document.getElementById('px-google-fonts')) return;
+    const pre1 = document.createElement('link');
+    pre1.rel = 'preconnect';
+    pre1.href = 'https://fonts.googleapis.com';
+    document.head.appendChild(pre1);
+    const pre2 = document.createElement('link');
+    pre2.rel = 'preconnect';
+    pre2.href = 'https://fonts.gstatic.com';
+    pre2.crossOrigin = 'anonymous';
+    document.head.appendChild(pre2);
+
     const link = document.createElement('link');
     link.id = 'px-google-fonts';
     link.rel = 'stylesheet';
@@ -242,6 +253,42 @@
       "<rect x='51' y='36' width='4' height='6' fill='%23FFF3A1'/>" +
     "</svg>\")";
 
+  /* Lớp hiệu ứng động nhẹ phủ trên sân khấu: mây trôi / sao lấp lánh / đom đóm */
+  const SVG_FX_CLOUDS =
+    "url(\"data:image/svg+xml;utf8," +
+    "<svg xmlns='http://www.w3.org/2000/svg' width='96' height='24' viewBox='0 0 96 24' shape-rendering='crispEdges'>" +
+      "<rect x='12' y='6' width='8' height='4' fill='%23FFFFFF'/>" +
+      "<rect x='8' y='10' width='20' height='4' fill='%23FFFFFF'/>" +
+      "<rect x='8' y='14' width='20' height='2' fill='%23D4ECF7'/>" +
+      "<rect x='64' y='2' width='6' height='4' fill='%23FFFFFF'/>" +
+      "<rect x='60' y='6' width='16' height='4' fill='%23FFFFFF'/>" +
+      "<rect x='60' y='10' width='16' height='2' fill='%23D4ECF7'/>" +
+    "</svg>\")";
+
+  const SVG_FX_STARS =
+    "url(\"data:image/svg+xml;utf8," +
+    "<svg xmlns='http://www.w3.org/2000/svg' width='64' height='24' viewBox='0 0 64 24' shape-rendering='crispEdges'>" +
+      "<rect x='11' y='4' width='2' height='8' fill='%23FFFFFF'/>" +
+      "<rect x='8' y='7' width='8' height='2' fill='%23FFFFFF'/>" +
+      "<rect x='11' y='7' width='2' height='2' fill='%23FFD447'/>" +
+      "<rect x='43' y='13' width='2' height='6' fill='%23FFFFFF'/>" +
+      "<rect x='41' y='15' width='6' height='2' fill='%23FFFFFF'/>" +
+      "<rect x='43' y='15' width='2' height='2' fill='%23FFD447'/>" +
+    "</svg>\")";
+
+  const SVG_FX_FIREFLY =
+    "url(\"data:image/svg+xml;utf8," +
+    "<svg xmlns='http://www.w3.org/2000/svg' width='64' height='64' viewBox='0 0 64 64' shape-rendering='crispEdges'>" +
+      "<rect x='9' y='13' width='4' height='4' fill='%23FFD447' opacity='0.28'/>" +
+      "<rect x='10' y='14' width='2' height='2' fill='%23FFF3A1'/>" +
+      "<rect x='41' y='25' width='4' height='4' fill='%23FFD447' opacity='0.28'/>" +
+      "<rect x='42' y='26' width='2' height='2' fill='%23FFF3A1'/>" +
+      "<rect x='23' y='45' width='4' height='4' fill='%23FFD447' opacity='0.28'/>" +
+      "<rect x='24' y='46' width='2' height='2' fill='%23FFF3A1'/>" +
+      "<rect x='53' y='52' width='4' height='4' fill='%23FFD447' opacity='0.28'/>" +
+      "<rect x='54' y='53' width='2' height='2' fill='%23FFF3A1'/>" +
+    "</svg>\")";
+
   function injectPixelStyles() {
     if (document.getElementById('px-engine-styles')) return;
     const style = document.createElement('style');
@@ -254,6 +301,8 @@
         justify-content: center;
         gap: 4px;
         height: 36px;
+        min-width: 36px;
+        max-width: 52vw;
         padding: 0 11px;
         border-radius: 999px;
         border: 2px solid var(--ink, #3D2621);
@@ -266,10 +315,22 @@
         box-shadow: 2px 2px 0px var(--shadow-color, #3D2621);
         white-space: nowrap;
         flex-shrink: 0;
+        position: relative;
+        z-index: 5;
         transition: transform 0.1s ease, box-shadow 0.1s ease;
       }
       #pxModeBtn:hover { transform: translateY(-1px); }
       #pxModeBtn:active { transform: translate(1.5px, 1.5px); box-shadow: none; }
+      #pxModeBtn .px-mb-ico { font-size: 1.05em; line-height: 1; }
+      #pxModeBtn .px-mb-txt { overflow: hidden; text-overflow: ellipsis; }
+
+      /* Nút nổi dự phòng: luôn có đường chuyển chế độ dù top bar biến mất */
+      #pxModeBtn.px-floating {
+        position: fixed;
+        top: calc(env(safe-area-inset-top, 0px) + 8px);
+        right: 8px;
+        z-index: 9500;
+      }
 
       html.px-mode:not(.sekai-active) #pxModeBtn {
         border-radius: 6px !important;
@@ -283,6 +344,13 @@
         font-size: 19px !important;
         letter-spacing: 0.5px;
         padding: 0 11px !important;
+      }
+
+      /* Màn hình hẹp: chỉ hiện icon để nút không bị tràn khỏi top bar */
+      @media (max-width: 430px) {
+        #pxModeBtn .px-mb-txt { display: none; }
+        #pxModeBtn { padding: 0 8px; }
+        html.px-mode:not(.sekai-active) #pxModeBtn { padding: 0 8px !important; }
       }
 
       /* === 2. LỚP HIỂN THỊ PIXEL TRÊN KHUNG LINH VẬT (#bunnyStage) === */
@@ -313,6 +381,41 @@
         100% { transform: translateY(-3px); }
       }
 
+      /* Lớp hiệu ứng nền động (mây / sao / đom đóm) */
+      #pxSceneFx {
+        display: none;
+        position: absolute;
+        left: 0;
+        right: 0;
+        top: 0;
+        height: 40%;
+        pointer-events: none;
+        z-index: 1;
+        background-repeat: repeat-x;
+        image-rendering: pixelated;
+      }
+      html.px-mode:not(.sekai-active) #pxSceneFx { display: block; }
+      html.px-mode:not(.sekai-active)[data-px-scene="island"] #pxSceneFx,
+      html.px-mode:not(.sekai-active)[data-px-scene="meadow"] #pxSceneFx {
+        background-image: ${SVG_FX_CLOUDS};
+        background-size: 192px 48px;
+        animation: pxCloudDrift 48s steps(48, end) infinite;
+      }
+      html.px-mode:not(.sekai-active)[data-px-scene="crepe"] #pxSceneFx {
+        height: 34%;
+        background-image: ${SVG_FX_STARS};
+        background-size: 128px 48px;
+        animation: pxTwinkle 1.4s steps(2, end) infinite alternate;
+      }
+      @keyframes pxCloudDrift {
+        from { background-position-x: 0; }
+        to   { background-position-x: -192px; }
+      }
+      @keyframes pxTwinkle {
+        from { opacity: 0.25; }
+        to   { opacity: 1; }
+      }
+
       /* 3 Bối cảnh sân khấu Cozy 16-Bit cho #bunnyStage */
       html.px-mode:not(.sekai-active) #bunnyStage {
         border-radius: 8px !important;
@@ -336,13 +439,23 @@
         background-image: ${SVG_STAGE_NIGHT_LAMP} !important;
         box-shadow: inset 0 0 0 2px rgba(255, 212, 71, 0.35), 0 0 0 2.5px #FFE47A, 0 4px 0 2.5px #1E130F !important;
       }
+      /* Theme tối: đom đóm thay cho mây / sao */
+      html.px-mode:not(.sekai-active)[data-theme="electric-tundra"] #pxSceneFx,
+      html.px-mode:not(.sekai-active) [data-theme="electric-tundra"] #pxSceneFx,
+      html.px-mode:not(.sekai-active)[data-theme="ink-cream"] #pxSceneFx,
+      html.px-mode:not(.sekai-active) [data-theme="ink-cream"] #pxSceneFx {
+        height: 100%;
+        background-image: ${SVG_FX_FIREFLY};
+        background-size: 128px 128px;
+        background-repeat: repeat;
+        animation: pxTwinkle 1.8s steps(2, end) infinite alternate;
+      }
 
       .px-tama-svg {
-        width: 94%;
-        height: 94%;
+        width: 100%;
+        height: 100%;
         shape-rendering: crispEdges;
         image-rendering: pixelated;
-        filter: drop-shadow(0 0 1px #FFFFFF);
       }
       .px-tama-mood-pop {
         position: absolute;
@@ -798,6 +911,47 @@
         cursor: pointer;
         box-shadow: inset 0 2px 0 #FF948C, 0 0 0 1.5px #FFFFFF;
       }
+
+      /* Khung xem trước sân khấu + linh vật */
+      .px-preview {
+        position: relative;
+        height: 128px;
+        margin-bottom: 12px;
+        border-radius: 10px;
+        border: 3px solid #3D2621;
+        box-shadow: 0 0 0 2.5px #FFFFFF, 0 4px 0 2.5px #3D2621;
+        background-color: #F4E7C1;
+        background-size: cover;
+        background-position: center;
+        image-rendering: pixelated;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        overflow: hidden;
+      }
+      .px-preview[data-s="crepe"]  { background-image: ${SVG_STAGE_CREPE_SHOP}; }
+      .px-preview[data-s="meadow"] { background-image: ${SVG_STAGE_MEADOW}; }
+      .px-preview[data-s="island"] { background-image: ${SVG_STAGE_ISLAND}; }
+      .px-preview .px-tama-svg {
+        width: 116px;
+        height: 116px;
+        animation: pxStepHop 0.85s steps(2, end) infinite;
+      }
+      .px-preview-tag {
+        position: absolute;
+        left: 6px;
+        bottom: 5px;
+        padding: 0 6px;
+        border-radius: 4px;
+        border: 2px solid #3D2621;
+        background: #FFE47A;
+        color: #3D2621;
+        font-family: 'VT323', monospace;
+        font-size: 15px;
+        line-height: 1.2;
+        box-shadow: 0 0 0 1.5px #FFFFFF;
+      }
+
       .px-mode-grid {
         display: grid;
         grid-template-columns: 1fr;
@@ -1051,6 +1205,16 @@
           font-size: 15px !important;
         }
       }
+
+      /* Tôn trọng cài đặt "giảm chuyển động" của hệ điều hành / tiết kiệm pin */
+      @media (prefers-reduced-motion: reduce) {
+        #pxAutoCanvas,
+        .px-tama-mood-pop,
+        .px-preview .px-tama-svg,
+        #pxSceneFx {
+          animation: none !important;
+        }
+      }
     `;
     document.head.appendChild(style);
   }
@@ -1119,9 +1283,67 @@
   }
 
   /* ==========================================================================
-     PHẦN 4: HƯỚNG 1 — BỘ ÉP PIXEL TỰ ĐỘNG 100% TỦ ĐỒ (CACHE + DIE-CUT STICKER)
+     PHẦN 4: HƯỚNG 1 — BỘ ÉP PIXEL TỰ ĐỘNG 100% TỦ ĐỒ
+     (Siêu lấy mẫu 4x + màu chủ đạo mỗi ô + bảng màu Cozy + viền sticker trắng)
      ========================================================================== */
   let globalRasterSeq = 0;
+
+  const SUPERSAMPLE = 4;
+  const INK_RGB = [61, 38, 33];
+  const EXTRA_SNAP_COLORS = [
+    '#F3D86B', '#E7C552', '#86C64E', '#559430', '#B2E26C', '#FFE47A', '#FF9E44',
+    '#F25C54', '#67D5B5', '#86D3EC', '#F4E7C1', '#EEDBB3', '#D94B57', '#C88B52',
+    '#FFB566', '#8A3340', '#FFF7E0', '#EC6D78'
+  ];
+  let snapColorsCache = null;
+  const quantCache = new Map();
+
+  function hexToRgbArr(hex) {
+    const h = String(hex).replace('#', '');
+    return [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)];
+  }
+
+  function getSnapColors() {
+    if (snapColorsCache) return snapColorsCache;
+    const list = [];
+    Object.keys(PALETTE).forEach(function (k) {
+      if (PALETTE[k]) list.push(hexToRgbArr(PALETTE[k]));
+    });
+    EXTRA_SNAP_COLORS.forEach(function (h) { list.push(hexToRgbArr(h)); });
+    snapColorsCache = list;
+    return list;
+  }
+
+  function isInkish(r, g, b) {
+    return r < 56 && g < 50 && b < 60;
+  }
+
+  /* Ép màu về bảng màu Cozy: gần màu nào trong bảng thì dính vào màu đó, còn lại giảm xuống 8 mức/kênh */
+  function quantizeToCozy(r, g, b) {
+    const key = (r << 16) | (g << 8) | b;
+    const hit = quantCache.get(key);
+    if (hit) return hit;
+
+    const snap = getSnapColors();
+    let best = -1;
+    let bestD = 1e9;
+    for (let i = 0; i < snap.length; i++) {
+      const c = snap[i];
+      const dr = r - c[0], dg = g - c[1], db = b - c[2];
+      const d = dr * dr + dg * dg + db * db;
+      if (d < bestD) { bestD = d; best = i; }
+    }
+    let out;
+    if (bestD <= 2600) {
+      out = snap[best];
+    } else {
+      const q = function (v) { return Math.max(0, Math.min(255, Math.round(v / 34) * 34)); };
+      out = [q(r), q(g), q(b)];
+    }
+    if (quantCache.size > 4096) quantCache.clear();
+    quantCache.set(key, out);
+    return out;
+  }
 
   function resolveCssVarsInString(svgStr) {
     const cs = getComputedStyle(document.documentElement);
@@ -1131,20 +1353,82 @@
     });
   }
 
+  /* Mỗi ô pixel đích = khối SS×SS điểm ảnh nguồn → chọn màu xuất hiện nhiều nhất (giữ nét viền mảnh) */
+  function downsampleDominant(src, bigW, gridW, gridH, SS) {
+    const out = new Uint8ClampedArray(gridW * gridH * 4);
+    const total = SS * SS;
+    const minCover = Math.max(3, Math.ceil(total * 0.3));
+    const inkNeed = Math.max(3, Math.ceil(total * 0.25));
+
+    const keys = new Array(total);
+    const cnt = new Array(total);
+    const sr = new Array(total);
+    const sg = new Array(total);
+    const sb = new Array(total);
+
+    for (let cy = 0; cy < gridH; cy++) {
+      for (let cx = 0; cx < gridW; cx++) {
+        let n = 0;
+        let opaque = 0;
+        let dark = 0;
+
+        for (let sy = 0; sy < SS; sy++) {
+          for (let sx = 0; sx < SS; sx++) {
+            const i = (((cy * SS + sy) * bigW) + (cx * SS + sx)) * 4;
+            if (src[i + 3] < 110) continue;
+            opaque++;
+            const r = src[i], g = src[i + 1], b = src[i + 2];
+            if (isInkish(r, g, b)) dark++;
+            const key = ((r >> 4) << 8) | ((g >> 4) << 4) | (b >> 4);
+            let f = -1;
+            for (let k = 0; k < n; k++) { if (keys[k] === key) { f = k; break; } }
+            if (f < 0) {
+              f = n++;
+              keys[f] = key; cnt[f] = 0; sr[f] = 0; sg[f] = 0; sb[f] = 0;
+            }
+            cnt[f]++; sr[f] += r; sg[f] += g; sb[f] += b;
+          }
+        }
+
+        if (opaque < minCover) continue;
+
+        let rgb;
+        if (dark >= inkNeed) {
+          rgb = INK_RGB;
+        } else {
+          let bi = 0;
+          for (let k = 1; k < n; k++) { if (cnt[k] > cnt[bi]) bi = k; }
+          rgb = quantizeToCozy(
+            Math.round(sr[bi] / cnt[bi]),
+            Math.round(sg[bi] / cnt[bi]),
+            Math.round(sb[bi] / cnt[bi])
+          );
+        }
+
+        const o = (cy * gridW + cx) * 4;
+        out[o] = rgb[0]; out[o + 1] = rgb[1]; out[o + 2] = rgb[2]; out[o + 3] = 255;
+      }
+    }
+    return out;
+  }
+
   function rasterizeSvgToPixelCanvas(sourceSvg, targetCanvas, gridW, gridH, withDieCut, onFallback) {
     if (!sourceSvg || !targetCanvas) return;
 
     try {
+      const bigW = gridW * SUPERSAMPLE;
+      const bigH = gridH * SUPERSAMPLE;
+
       const clone = sourceSvg.cloneNode(true);
       clone.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
       if (!clone.getAttribute('viewBox')) clone.setAttribute('viewBox', '0 0 100 100');
-      clone.setAttribute('width', String(gridW * 3));
-      clone.setAttribute('height', String(gridH * 3));
+      clone.setAttribute('width', String(bigW));
+      clone.setAttribute('height', String(bigH));
 
       let serialized = new XMLSerializer().serializeToString(clone);
       serialized = resolveCssVarsInString(serialized);
 
-      const cacheKey = gridW + 'x' + gridH + ':' + (withDieCut ? '1' : '0') + ':' + serialized.length + ':' + serialized.slice(0, 180) + ':' + serialized.slice(-120);
+      const cacheKey = 'v3:' + gridW + 'x' + gridH + ':' + (withDieCut ? '1' : '0') + ':' + serialized.length + ':' + serialized.slice(0, 180) + ':' + serialized.slice(-120);
       if (targetCanvas._pxCacheKey === cacheKey) return;
       targetCanvas._pxCacheKey = cacheKey;
 
@@ -1157,27 +1441,24 @@
       img.onload = function () {
         if (myToken !== targetCanvas._pxToken) return;
         try {
+          const big = document.createElement('canvas');
+          big.width = bigW;
+          big.height = bigH;
+          const bctx = big.getContext('2d', { willReadFrequently: true });
+          bctx.clearRect(0, 0, bigW, bigH);
+          bctx.drawImage(img, 0, 0, bigW, bigH);
+          const cells = downsampleDominant(bctx.getImageData(0, 0, bigW, bigH).data, bigW, gridW, gridH, SUPERSAMPLE);
+
           const pad = withDieCut ? 1 : 0;
           const outW = gridW + pad * 2;
           const outH = gridH + pad * 2;
-          const tiny = document.createElement('canvas');
-          tiny.width = outW;
-          tiny.height = outH;
-          const tctx = tiny.getContext('2d', { willReadFrequently: true });
-          tctx.imageSmoothingEnabled = false;
-          tctx.clearRect(0, 0, outW, outH);
-          tctx.drawImage(img, pad, pad, gridW, gridH);
+          const d = new Uint8ClampedArray(outW * outH * 4);
 
-          const imgData = tctx.getImageData(0, 0, outW, outH);
-          const d = imgData.data;
-          for (let i = 0; i < d.length; i += 4) {
-            if (d[i + 3] < 85) {
-              d[i + 3] = 0;
-            } else {
-              d[i + 3] = 255;
-              if (d[i] < 48 && d[i + 1] < 42 && d[i + 2] < 52) {
-                d[i] = 61; d[i + 1] = 38; d[i + 2] = 33;
-              }
+          for (let y = 0; y < gridH; y++) {
+            for (let x = 0; x < gridW; x++) {
+              const s = (y * gridW + x) * 4;
+              const t = ((y + pad) * outW + (x + pad)) * 4;
+              d[t] = cells[s]; d[t + 1] = cells[s + 1]; d[t + 2] = cells[s + 2]; d[t + 3] = cells[s + 3];
             }
           }
 
@@ -1201,14 +1482,19 @@
             }
           }
 
-          tctx.putImageData(imgData, 0, 0);
+          const tiny = document.createElement('canvas');
+          tiny.width = outW;
+          tiny.height = outH;
+          const tctx = tiny.getContext('2d');
+          const imgData = tctx.createImageData(outW, outH);
+          imgData.data.set(d);
 
           targetCanvas.width = outW;
           targetCanvas.height = outH;
           const ctx = targetCanvas.getContext('2d');
           ctx.imageSmoothingEnabled = false;
           ctx.clearRect(0, 0, outW, outH);
-          ctx.drawImage(tiny, 0, 0);
+          ctx.putImageData(imgData, 0, 0);
         } catch (_) {
           targetCanvas._pxCacheKey = '';
           if (onFallback) onFallback();
@@ -1284,758 +1570,758 @@
     "V": "#B084F5",
     "v": "#6F47B8",
     "N": "#243154"
-};
+  };
 
   const MASCOT_SPRITES = {
     "bunny": [
-        [
-            "........................",
-            "......KK........KK......",
-            ".....KWWK......KWWK.....",
-            ".....KWPWK....KWPWK.....",
-            ".....KWPWK....KWPWK.....",
-            ".....KWPWK....KWPWK.....",
-            ".....KWPWK....KWPWK.....",
-            ".....KWWCKKKKKKCWWK.....",
-            "....KWWWWWWWWWWWWWWK....",
-            "...KWWWWWWWWWWWWWWWCK...",
-            "...KWWWWWWWWWWWWWWWCK...",
-            "...KWWWKWWWWWWWWKWWCK...",
-            "...KWWpWWWWWWWWWWpWCK...",
-            "...KWWWWWWWkkWWWWWSCK...",
-            "....KWWWWWWpWWWWWSSK....",
-            "....KKWWWWWWWWWWWWKK....",
-            "...KWWKWWCCCCCCWWKWWK...",
-            "...KWWKWWWWWWWWWWKWWK...",
-            "...KSSKWWWWWWWWWWKSSK...",
-            "....KKKCCWWWWWWCCKKK....",
-            ".....KKCCSKKKKSCCKK.....",
-            "......KKKK....KKKK......",
-            ".....ZZZZZZZZZZZZZZ.....",
-            "........................"
-        ],
-        [
-            ".....KK..........KK.....",
-            "....KWWK........KWWK....",
-            "....KWPWK......KWPWK....",
-            ".....KWPWK....KWPWK.....",
-            ".....KWPWK....KWPWK.....",
-            ".....KWPWK....KWPWK.....",
-            ".....KWWCKKKKKKCWWK.....",
-            "....KWWWWWWWWWWWWWWK....",
-            "...KWWWWWWWWWWWWWWWCK...",
-            "...KWWWWWWWWWWWWWWWCK...",
-            "...KWWWKWWWWWWWWKWWCK...",
-            "...KWWpWWWWWWWWWWpWCK...",
-            "...KWWWWWWWkkWWWWWSCK...",
-            "....KWWWWWWpWWWWWSSK....",
-            "...KKKWWWWWWWWWWWWKKK...",
-            "..KWWWKWWCCCCCCWWKWWWK..",
-            "..KSSWKWWWWWWWWWWKWSSK..",
-            "...KK.KWWWWWWWWWWK.KK...",
-            "......KCCWWWWWWCCK......",
-            ".....KKCCSKKKKSCCKK.....",
-            "......KKKK....KKKK......",
-            "........................",
-            "......ZZZZZZZZZZZZ......",
-            "........................"
-        ]
+      [
+        "........................",
+        "......KK........KK......",
+        ".....KWWK......KWWK.....",
+        ".....KWPWK....KWPWK.....",
+        ".....KWPWK....KWPWK.....",
+        ".....KWPWK....KWPWK.....",
+        ".....KWPWK....KWPWK.....",
+        ".....KWWCKKKKKKCWWK.....",
+        "....KWWWWWWWWWWWWWWK....",
+        "...KWWWWWWWWWWWWWWWCK...",
+        "...KWWWWWWWWWWWWWWWCK...",
+        "...KWWWKWWWWWWWWKWWCK...",
+        "...KWWpWWWWWWWWWWpWCK...",
+        "...KWWWWWWWkkWWWWWSCK...",
+        "....KWWWWWWpWWWWWSSK....",
+        "....KKWWWWWWWWWWWWKK....",
+        "...KWWKWWCCCCCCWWKWWK...",
+        "...KWWKWWWWWWWWWWKWWK...",
+        "...KSSKWWWWWWWWWWKSSK...",
+        "....KKKCCWWWWWWCCKKK....",
+        ".....KKCCSKKKKSCCKK.....",
+        "......KKKK....KKKK......",
+        ".....ZZZZZZZZZZZZZZ.....",
+        "........................"
+      ],
+      [
+        ".....KK..........KK.....",
+        "....KWWK........KWWK....",
+        "....KWPWK......KWPWK....",
+        ".....KWPWK....KWPWK.....",
+        ".....KWPWK....KWPWK.....",
+        ".....KWPWK....KWPWK.....",
+        ".....KWWCKKKKKKCWWK.....",
+        "....KWWWWWWWWWWWWWWK....",
+        "...KWWWWWWWWWWWWWWWCK...",
+        "...KWWWWWWWWWWWWWWWCK...",
+        "...KWWWKWWWWWWWWKWWCK...",
+        "...KWWpWWWWWWWWWWpWCK...",
+        "...KWWWWWWWkkWWWWWSCK...",
+        "....KWWWWWWpWWWWWSSK....",
+        "...KKKWWWWWWWWWWWWKKK...",
+        "..KWWWKWWCCCCCCWWKWWWK..",
+        "..KSSWKWWWWWWWWWWKWSSK..",
+        "...KK.KWWWWWWWWWWK.KK...",
+        "......KCCWWWWWWCCK......",
+        ".....KKCCSKKKKSCCKK.....",
+        "......KKKK....KKKK......",
+        "........................",
+        "......ZZZZZZZZZZZZ......",
+        "........................"
+      ]
     ],
     "shiba": [
-        [
-            "........................",
-            "........................",
-            "........................",
-            "......KK........KK......",
-            ".....KooK......KooK.....",
-            "....KOOoK......KoOOK....",
-            "....KOoOKKKKKKKKoOOK....",
-            "....KOOOOOOOOOOOOOoK....",
-            "...KOOOOOOOOOOOOOOOoK...",
-            "...KOOOOOOOOOOOOOOOoK...",
-            "...KOOOKOOOOOOOOKOOoK...",
-            "...KOCCWOOOKKOOOWCCoK...",
-            "...KCCWWWWWKKWWWWCCSK...",
-            "....KWWWWWWWRWWWWWCSK...",
-            "....KKWWWWWWWWWWWWKK....",
-            "...KooKWWCCCCCCWWKooK...",
-            "...KOOKWWWWWWWWWWKOOK...",
-            "...KOOKWWWWWWWWWWKOOK...",
-            "...KCCKWWWWWWWWWWKCCK...",
-            "....KKKCCWWWWWWCCKKK....",
-            ".....KKCCSKKKKSCCKK.....",
-            "......KKKK....KKKK......",
-            ".....ZZZZZZZZZZZZZZ.....",
-            "........................"
-        ],
-        [
-            "........................",
-            "........................",
-            ".....KK..........KK.....",
-            "....KooK........KooK....",
-            "...KOOoK........KoOOK...",
-            "....KOoOKKKKKKKKoOOK....",
-            "....KOOOOOOOOOOOOOoK....",
-            "...KOOOOOOOOOOOOOOOoK...",
-            "...KOOOOOOOOOOOOOOOoK...",
-            "...KOOOKOOOOOOOOKOOoK...",
-            "...KOCCWOOOKKOOOWCCoK...",
-            "...KCCWWWWWKKWWWWCCSK...",
-            "....KWWWWWWWRWWWWWCSK...",
-            "....KKWWWWWWWWWWWWKK....",
-            "..KoooKWWCCCCCCWWKoooK..",
-            "..KOOOKWWWWWWWWWWKOOOK..",
-            "..KCCOKWWWWWWWWWWKOCCK..",
-            "...KK.KWWWWWWWWWWK.KK...",
-            "......KCCWWWWWWCCK......",
-            ".....KKCCSKKKKSCCKK.....",
-            "......KKKK....KKKK......",
-            "........................",
-            "......ZZZZZZZZZZZZ......",
-            "........................"
-        ]
+      [
+        "........................",
+        "........................",
+        "........................",
+        "......KK........KK......",
+        ".....KooK......KooK.....",
+        "....KOOoK......KoOOK....",
+        "....KOoOKKKKKKKKoOOK....",
+        "....KOOOOOOOOOOOOOoK....",
+        "...KOOOOOOOOOOOOOOOoK...",
+        "...KOOOOOOOOOOOOOOOoK...",
+        "...KOOOKOOOOOOOOKOOoK...",
+        "...KOCCWOOOKKOOOWCCoK...",
+        "...KCCWWWWWKKWWWWCCSK...",
+        "....KWWWWWWWRWWWWWCSK...",
+        "....KKWWWWWWWWWWWWKK....",
+        "...KooKWWCCCCCCWWKooK...",
+        "...KOOKWWWWWWWWWWKOOK...",
+        "...KOOKWWWWWWWWWWKOOK...",
+        "...KCCKWWWWWWWWWWKCCK...",
+        "....KKKCCWWWWWWCCKKK....",
+        ".....KKCCSKKKKSCCKK.....",
+        "......KKKK....KKKK......",
+        ".....ZZZZZZZZZZZZZZ.....",
+        "........................"
+      ],
+      [
+        "........................",
+        "........................",
+        ".....KK..........KK.....",
+        "....KooK........KooK....",
+        "...KOOoK........KoOOK...",
+        "....KOoOKKKKKKKKoOOK....",
+        "....KOOOOOOOOOOOOOoK....",
+        "...KOOOOOOOOOOOOOOOoK...",
+        "...KOOOOOOOOOOOOOOOoK...",
+        "...KOOOKOOOOOOOOKOOoK...",
+        "...KOCCWOOOKKOOOWCCoK...",
+        "...KCCWWWWWKKWWWWCCSK...",
+        "....KWWWWWWWRWWWWWCSK...",
+        "....KKWWWWWWWWWWWWKK....",
+        "..KoooKWWCCCCCCWWKoooK..",
+        "..KOOOKWWWWWWWWWWKOOOK..",
+        "..KCCOKWWWWWWWWWWKOCCK..",
+        "...KK.KWWWWWWWWWWK.KK...",
+        "......KCCWWWWWWCCK......",
+        ".....KKCCSKKKKSCCKK.....",
+        "......KKKK....KKKK......",
+        "........................",
+        "......ZZZZZZZZZZZZ......",
+        "........................"
+      ]
     ],
     "seal": [
-        [
-            "........................",
-            "........................",
-            "........................",
-            "........................",
-            "........................",
-            ".......KKKKKKKKKK.......",
-            ".....KKAAABBBBBBBKK.....",
-            "....KAABBBBBBBBBBBbK....",
-            "...KAAABBBBBBBBBBBbbK...",
-            "...KABBBBBBBBBBBBBbbK...",
-            "...KBBBKBBBBBBBBKbbbK...",
-            "...KBBpBBWWKKWWBBpbbK...",
-            "...KBBBBWWKWWKWWBBBBK...",
-            "..KKBBBBWWWWWWWWBBBBKK..",
-            ".KbbKBBWWWWWWWWWWBBKbbK.",
-            ".KbdKBBWWWWWWWWWWBBKdbK.",
-            "..KKKBBBWWWWWWWWBBBKKK..",
-            "...KBBBBCCWWWWCCBBBBK...",
-            "...KbbBBBCCCCCCBBBbbK...",
-            "....KbbbBBBBBBBBbbbK....",
-            ".....KKddbbbbbbddKK.....",
-            ".......KKKKKKKKKK.......",
-            ".....ZZZZZZZZZZZZZZ.....",
-            "........................"
-        ],
-        [
-            "........................",
-            "........................",
-            "........................",
-            "........................",
-            ".......KKKKKKKKKK.......",
-            ".....KKAAABBBBBBBKK.....",
-            "....KAABBBBBBBBBBBbK....",
-            "...KAAABBBBBBBBBBBbbK...",
-            "...KABBBBBBBBBBBBBbbK...",
-            "...KBBBKBBBBBBBBKbbbK...",
-            "...KBBpBBWWKKWWBBpbbK...",
-            "..KKBBBBWWKWWKWWBBBBKK..",
-            ".KbbKBBBWWWWWWWWBBBKbbK.",
-            ".KbdKBBWWWWWWWWWWBBKdbK.",
-            "..KKKBBWWWWWWWWWWBBKKK..",
-            "...KBBBBWWWWWWWWBBBBK...",
-            "...KBBBBCCWWWWCCBBBBK...",
-            "....KbbBBCCCCCCBBbbK....",
-            ".....KKddbbbbbbddKK.....",
-            ".......KKKKKKKKKK.......",
-            "...................A....",
-            "..................ABA...",
-            "......ZZZZZZZZZZZZ......",
-            "........................"
-        ]
+      [
+        "........................",
+        "........................",
+        "........................",
+        "........................",
+        "........................",
+        ".......KKKKKKKKKK.......",
+        ".....KKAAABBBBBBBKK.....",
+        "....KAABBBBBBBBBBBbK....",
+        "...KAAABBBBBBBBBBBbbK...",
+        "...KABBBBBBBBBBBBBbbK...",
+        "...KBBBKBBBBBBBBKbbbK...",
+        "...KBBpBBWWKKWWBBpbbK...",
+        "...KBBBBWWKWWKWWBBBBK...",
+        "..KKBBBBWWWWWWWWBBBBKK..",
+        ".KbbKBBWWWWWWWWWWBBKbbK.",
+        ".KbdKBBWWWWWWWWWWBBKdbK.",
+        "..KKKBBBWWWWWWWWBBBKKK..",
+        "...KBBBBCCWWWWCCBBBBK...",
+        "...KbbBBBCCCCCCBBBbbK...",
+        "....KbbbBBBBBBBBbbbK....",
+        ".....KKddbbbbbbddKK.....",
+        ".......KKKKKKKKKK.......",
+        ".....ZZZZZZZZZZZZZZ.....",
+        "........................"
+      ],
+      [
+        "........................",
+        "........................",
+        "........................",
+        "........................",
+        ".......KKKKKKKKKK.......",
+        ".....KKAAABBBBBBBKK.....",
+        "....KAABBBBBBBBBBBbK....",
+        "...KAAABBBBBBBBBBBbbK...",
+        "...KABBBBBBBBBBBBBbbK...",
+        "...KBBBKBBBBBBBBKbbbK...",
+        "...KBBpBBWWKKWWBBpbbK...",
+        "..KKBBBBWWKWWKWWBBBBKK..",
+        ".KbbKBBBWWWWWWWWBBBKbbK.",
+        ".KbdKBBWWWWWWWWWWBBKdbK.",
+        "..KKKBBWWWWWWWWWWBBKKK..",
+        "...KBBBBWWWWWWWWBBBBK...",
+        "...KBBBBCCWWWWCCBBBBK...",
+        "....KbbBBCCCCCCBBbbK....",
+        ".....KKddbbbbbbddKK.....",
+        ".......KKKKKKKKKK.......",
+        "...................A....",
+        "..................ABA...",
+        "......ZZZZZZZZZZZZ......",
+        "........................"
+      ]
     ],
     "swan": [
-        [
-            "........................",
-            "........................",
-            "........KKKKKK..........",
-            ".......KWWWWWWK.........",
-            "......KWWWKWWWWK........",
-            ".....KOOWpWWWWCK........",
-            ".....KooK.KWWWCK........",
-            "......KK..KWWWCK.....K..",
-            "..........KWWWCK....KWK.",
-            ".........KWWWWCK...KWWWK",
-            ".........KWWWWCKKKKWWWWK",
-            "........KWWWWWWWWWWWWCCK",
-            ".......KWWWWWCWWWWWWWCCK",
-            "......KWWWWWWSSWWWWWSSCK",
-            "......KWWWWWWWWWWSSWWSSK",
-            ".......KWWWWWWSSSSWWSSK.",
-            "........KCCCCCCCCCCCCK..",
-            ".........KKKKKKKKKKKK...",
-            "....MMM..MMMMMM..MMM....",
-            "..MM..MMMM....MMMM..MM..",
-            ".....bb..bbbbbb..bb.....",
-            "........................",
-            "........................",
-            "........................"
-        ],
-        [
-            "........................",
-            "........KKKKKK..........",
-            ".......KWWWWWWK.........",
-            "......KWWWKWWWWK........",
-            ".....KOOWpWWWWCK....Y...",
-            ".....KooK.KWWWCK...K....",
-            "......KK..KWWWCK..KWK...",
-            "..........KWWWCK.KWWWK..",
-            ".........KWWWWCKKWWWWWK.",
-            ".........KWWWWWWWWWWWWCK",
-            "........KWWWWWCWWWWWWWCK",
-            ".......KWWWWWWSSWWWWWSCK",
-            "......KWWWWWWWWWWSSWWSSK",
-            ".......KWWWWWWSSSSWWSSK.",
-            "........KCCCCCCCCCCCCK..",
-            ".........KKKKKKKKKKKK...",
-            "........................",
-            "...MMMM..MMMMMM..MMMM...",
-            ".MM....MMMM..MMMM....MM.",
-            "....bbbb....bbbb........",
-            "........................",
-            "........................",
-            "........................",
-            "........................"
-        ]
+      [
+        "........................",
+        "........................",
+        "........KKKKKK..........",
+        ".......KWWWWWWK.........",
+        "......KWWWKWWWWK........",
+        ".....KOOWpWWWWCK........",
+        ".....KooK.KWWWCK........",
+        "......KK..KWWWCK.....K..",
+        "..........KWWWCK....KWK.",
+        ".........KWWWWCK...KWWWK",
+        ".........KWWWWCKKKKWWWWK",
+        "........KWWWWWWWWWWWWCCK",
+        ".......KWWWWWCWWWWWWWCCK",
+        "......KWWWWWWSSWWWWWSSCK",
+        "......KWWWWWWWWWWSSWWSSK",
+        ".......KWWWWWWSSSSWWSSK.",
+        "........KCCCCCCCCCCCCK..",
+        ".........KKKKKKKKKKKK...",
+        "....MMM..MMMMMM..MMM....",
+        "..MM..MMMM....MMMM..MM..",
+        ".....bb..bbbbbb..bb.....",
+        "........................",
+        "........................",
+        "........................"
+      ],
+      [
+        "........................",
+        "........KKKKKK..........",
+        ".......KWWWWWWK.........",
+        "......KWWWKWWWWK........",
+        ".....KOOWpWWWWCK....Y...",
+        ".....KooK.KWWWCK...K....",
+        "......KK..KWWWCK..KWK...",
+        "..........KWWWCK.KWWWK..",
+        ".........KWWWWCKKWWWWWK.",
+        ".........KWWWWWWWWWWWWCK",
+        "........KWWWWWCWWWWWWWCK",
+        ".......KWWWWWWSSWWWWWSCK",
+        "......KWWWWWWWWWWSSWWSSK",
+        ".......KWWWWWWSSSSWWSSK.",
+        "........KCCCCCCCCCCCCK..",
+        ".........KKKKKKKKKKKK...",
+        "........................",
+        "...MMMM..MMMMMM..MMMM...",
+        ".MM....MMMM..MMMM....MM.",
+        "....bbbb....bbbb........",
+        "........................",
+        "........................",
+        "........................",
+        "........................"
+      ]
     ]
-};
+  };
 
   const ACCESSORY_SPRITES = {
     "chef": [
-        ".........KKKKKK.........",
-        ".......KKWWWWWWKK.......",
-        "......KWWWWWWWWWWK......",
-        "......KWWCWWWWCWWK......",
-        ".......KCCCCCCCCK.......",
-        ".......KSSSSSSSSK.......",
-        "........KKKKKKKK........",
-        "........................",
-        "........................",
-        "........................",
-        "........................",
-        "........................",
-        "........................",
-        "........................",
-        ".......KRRKKKKRRK.......",
-        "......KRRpRRRRpRRK......",
-        ".......KKKKKKKKKK.......",
-        "........................",
-        "........................",
-        "........................",
-        "........................",
-        "........................",
-        "........................",
-        "........................"
+      ".........KKKKKK.........",
+      ".......KKWWWWWWKK.......",
+      "......KWWWWWWWWWWK......",
+      "......KWWCWWWWCWWK......",
+      ".......KCCCCCCCCK.......",
+      ".......KSSSSSSSSK.......",
+      "........KKKKKKKK........",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      ".......KRRKKKKRRK.......",
+      "......KRRpRRRRpRRK......",
+      ".......KKKKKKKKKK.......",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................"
     ],
     "crown": [
-        ".........K....K.........",
-        "........KGYGGYGK........",
-        ".......KGYRGGYRGK.......",
-        ".......KGGgGGgGGK.......",
-        "........KKKKKKKK........",
-        "........................",
-        "........................",
-        "........................",
-        "........................",
-        "........................",
-        "........................",
-        "........................",
-        "........................",
-        "........................",
-        "......KRRKKKKKKRRK......",
-        ".....KRRrRRRRRRrRRK.....",
-        "......KKKKKKKKKKKK......",
-        "........................",
-        "........................",
-        "........................",
-        "........................",
-        "........................",
-        "........................",
-        "........................"
+      ".........K....K.........",
+      "........KGYGGYGK........",
+      ".......KGYRGGYRGK.......",
+      ".......KGGgGGgGGK.......",
+      "........KKKKKKKK........",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "......KRRKKKKKKRRK......",
+      ".....KRRrRRRRRRrRRK.....",
+      "......KKKKKKKKKKKK......",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................"
     ],
     "tarot": [
-        "..........GGGG..........",
-        ".........GYY..Y.........",
-        ".........GG.............",
-        "..........GGGG..........",
-        "........................",
-        "........................",
-        ".GGGG..............GGGG.",
-        ".GNNG..............GNNG.",
-        ".GNYG..............GNGG.",
-        ".GNNG..............GNNG.",
-        ".GGGG..............GGGG.",
-        "........................",
-        "........................",
-        "........................",
-        ".....GNNNNNNNNNNNNG.....",
-        "....GNNNNNNGGNNNNNNG....",
-        ".....GGGGGGGGGGGGGG.....",
-        "........................",
-        "........................",
-        "........................",
-        "........................",
-        "........................",
-        "........................",
-        "........................"
+      "..........GGGG..........",
+      ".........GYY..Y.........",
+      ".........GG.............",
+      "..........GGGG..........",
+      "........................",
+      "........................",
+      ".GGGG..............GGGG.",
+      ".GNNG..............GNNG.",
+      ".GNYG..............GNGG.",
+      ".GNNG..............GNNG.",
+      ".GGGG..............GGGG.",
+      "........................",
+      "........................",
+      "........................",
+      ".....GNNNNNNNNNNNNG.....",
+      "....GNNNNNNGGNNNNNNG....",
+      ".....GGGGGGGGGGGGGG.....",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................"
     ],
     "witch": [
-        "...........KK...........",
-        "..........KllK..........",
-        ".........KlllFK.........",
-        "........KllllFFK........",
-        ".......KlRRGRRFFK.......",
-        ".....KKllllllllFFKK.....",
-        "......KKKKKKKKKKKK......",
-        "........................",
-        "........................",
-        "........................",
-        "........................",
-        "........................",
-        "........................",
-        "........................",
-        "......KllllllllllK......",
-        ".......KLLWWWWLLK.......",
-        "........KKKKKKKK........",
-        "........................",
-        "........................",
-        "........................",
-        "........................",
-        "........................",
-        "........................",
-        "........................"
+      "...........KK...........",
+      "..........KllK..........",
+      ".........KlllFK.........",
+      "........KllllFFK........",
+      ".......KlRRGRRFFK.......",
+      ".....KKllllllllFFKK.....",
+      "......KKKKKKKKKKKK......",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "......KllllllllllK......",
+      ".......KLLWWWWLLK.......",
+      "........KKKKKKKK........",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................"
     ],
     "celestial": [
-        "....Y......VV......Y....",
-        "........KVVMMVVK........",
-        ".......KVVVVVVvVK.......",
-        "........KKKKKKKK........",
-        "..G..................G..",
-        "........................",
-        "........................",
-        "........................",
-        "........................",
-        "........................",
-        "........................",
-        "........................",
-        "........................",
-        "........................",
-        "......UVVVVVVVVVVU......",
-        ".....UVVYVVVVMMVvVU.....",
-        "......UUUUUUUUUUUU......",
-        "........................",
-        "........................",
-        "........................",
-        "........................",
-        "........................",
-        "........................",
-        "........................"
+      "....Y......VV......Y....",
+      "........KVVMMVVK........",
+      ".......KVVVVVVvVK.......",
+      "........KKKKKKKK........",
+      "..G..................G..",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "......UVVVVVVVVVVU......",
+      ".....UVVYVVVVMMVvVU.....",
+      "......UUUUUUUUUUUU......",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................"
     ],
     "ribbon": [
-        "........................",
-        "........................",
-        "........................",
-        "......KKKK....KKKK......",
-        ".....KRRRRK..KRRRRK.....",
-        ".....KpRRRRKKRRRRpK.....",
-        "......KKRRRRRRRRKK......",
-        "........KKRrRRKK........",
-        "........................",
-        "........................",
-        "........................",
-        "........................",
-        "........................",
-        "........................",
-        ".......KPPKKKKPPK.......",
-        "......KpRRRRRRRRpK......",
-        ".......KKKKKKKKKK.......",
-        "........................",
-        "........................",
-        "........................",
-        "........................",
-        "........................",
-        "........................",
-        "........................"
+      "........................",
+      "........................",
+      "........................",
+      "......KKKK....KKKK......",
+      ".....KRRRRK..KRRRRK.....",
+      ".....KpRRRRKKRRRRpK.....",
+      "......KKRRRRRRRRKK......",
+      "........KKRrRRKK........",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      ".......KPPKKKKPPK.......",
+      "......KpRRRRRRRRpK......",
+      ".......KKKKKKKKKK.......",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................"
     ],
     "sakura": [
-        "........................",
-        "...............PP.......",
-        "..............PPYP......",
-        "...............PP.......",
-        "................p.......",
-        "........................",
-        ".P......................",
-        "........................",
-        ".....................P..",
-        "........................",
-        "........................",
-        "........................",
-        "........................",
-        "........................",
-        ".....KPPWWWWWWWWPPK.....",
-        "....KPPPPpRRRRpPPPPK....",
-        ".....KKKKKKKKKKKKKK.....",
-        "........................",
-        "........................",
-        "........................",
-        "........................",
-        "........................",
-        "........................",
-        "........................"
+      "........................",
+      "...............PP.......",
+      "..............PPYP......",
+      "...............PP.......",
+      "................p.......",
+      "........................",
+      ".P......................",
+      "........................",
+      ".....................P..",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      ".....KPPWWWWWWWWPPK.....",
+      "....KPPPPpRRRRpPPPPK....",
+      ".....KKKKKKKKKKKKKK.....",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................"
     ],
     "angel": [
-        ".......GGGGGGGGGG.......",
-        "......GYggggggggYG......",
-        ".......GGGGGGGGGG.......",
-        "........................",
-        "........................",
-        "........................",
-        "........................",
-        "........................",
-        "........................",
-        ".KK..................KK.",
-        "KWWK................KWWK",
-        "KWWCK..............KCWWK",
-        ".KSCK..............KCSK.",
-        "..KK..................KK",
-        ".......GGGGGGGGGG.......",
-        ".........GGYYGG.........",
-        "..........GGGG..........",
-        "........................",
-        "........................",
-        "........................",
-        "........................",
-        "........................",
-        "........................",
-        "........................"
+      ".......GGGGGGGGGG.......",
+      "......GYggggggggYG......",
+      ".......GGGGGGGGGG.......",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      ".KK..................KK.",
+      "KWWK................KWWK",
+      "KWWCK..............KCWWK",
+      ".KSCK..............KCSK.",
+      "..KK..................KK",
+      ".......GGGGGGGGGG.......",
+      ".........GGYYGG.........",
+      "..........GGGG..........",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................"
     ],
     "glasses": [
-        "........................",
-        "........................",
-        "........................",
-        "........................",
-        "........................",
-        "........................",
-        "........................",
-        "........................",
-        "........................",
-        "....KKKKKK....KKKKKK....",
-        "...KRRRRRRK..KMMMMMMK...",
-        "...KRWRRRRKKKKMWMMMMK...",
-        "....KKKKKK....KKKKKK....",
-        "........................",
-        "........................",
-        "........................",
-        "........................",
-        "........................",
-        "........................",
-        "........................",
-        "........................",
-        "........................",
-        "........................",
-        "........................"
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "....KKKKKK....KKKKKK....",
+      "...KRRRRRRK..KMMMMMMK...",
+      "...KRWRRRRKKKKMWMMMMK...",
+      "....KKKKKK....KKKKKK....",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................"
     ],
     "dragon": [
-        ".....KK..........KK.....",
-        "....KGGK........KGGK....",
-        ".....KGYK......KYGK.....",
-        "......KK........KK......",
-        "........................",
-        "........................",
-        "........................",
-        "........................",
-        "........................",
-        ".MM..................YY.",
-        ".Mm..................YG.",
-        "........................",
-        "........................",
-        "........................",
-        "........................",
-        "........................",
-        "........................",
-        "...MM..MM..MM..MM.......",
-        "..MMMM.MMM.MMM.MMMM.....",
-        "........................",
-        "........................",
-        "........................",
-        "........................",
-        "........................"
+      ".....KK..........KK.....",
+      "....KGGK........KGGK....",
+      ".....KGYK......KYGK.....",
+      "......KK........KK......",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      ".MM..................YY.",
+      ".Mm..................YG.",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "...MM..MM..MM..MM.......",
+      "..MMMM.MMM.MMM.MMMM.....",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................"
     ],
     "rose": [
-        "........................",
-        ".......KK..KK..KK.......",
-        "......KRRKGGGGKRRK......",
-        ".......KK..KK..KK.......",
-        "........................",
-        "........................",
-        "........................",
-        "........................",
-        "........................",
-        "........................",
-        "........................",
-        "........................",
-        "........................",
-        "........................",
-        ".....GRRRRRRRRRRRRG.....",
-        "....GRRRRGGGGGGGRRRG....",
-        ".....GGGGGGGGGGGGGG.....",
-        "........................",
-        "........................",
-        "........................",
-        "........................",
-        "........................",
-        "........................",
-        "........................"
+      "........................",
+      ".......KK..KK..KK.......",
+      "......KRRKGGGGKRRK......",
+      ".......KK..KK..KK.......",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      ".....GRRRRRRRRRRRRG.....",
+      "....GRRRRGGGGGGGRRRG....",
+      ".....GGGGGGGGGGGGGG.....",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................",
+      "........................"
     ]
-};
+  };
 
   const FLOWER_SPRITES = {
     "clover": [
-        "................",
-        "......KKKK......",
-        ".....KLLLLK.....",
-        "...KKLllllLKK...",
-        "..KLLllYYllLLK..",
-        "...KKLFFFFLKK...",
-        ".....KllllK.....",
-        "......KFFK......",
-        ".......FF.......",
-        ".......FF.......",
-        "....KKKKKKKK....",
-        "....KCCCCCCK....",
-        "....KAAFFAAK....",
-        "...KAAAFFAAAK...",
-        "...KACAAAAAbK...",
-        "...KACbbbbAbK...",
-        "....KbbbbbbK....",
-        ".....KKKKKK....."
+      "................",
+      "......KKKK......",
+      ".....KLLLLK.....",
+      "...KKLllllLKK...",
+      "..KLLllYYllLLK..",
+      "...KKLFFFFLKK...",
+      ".....KllllK.....",
+      "......KFFK......",
+      ".......FF.......",
+      ".......FF.......",
+      "....KKKKKKKK....",
+      "....KCCCCCCK....",
+      "....KAAFFAAK....",
+      "...KAAAFFAAAK...",
+      "...KACAAAAAbK...",
+      "...KACbbbbAbK...",
+      "....KbbbbbbK....",
+      ".....KKKKKK....."
     ],
     "strawberry": [
-        "................",
-        ".......KK.......",
-        "......KWWK......",
-        ".....KWYYWK.....",
-        "....KKKWWKKK....",
-        "...KLLK..KLLK...",
-        "..KRRRK..KRRRK..",
-        "..KRYrK..KRYrK..",
-        "...KrrK..KrrK...",
-        "....KK.FF.KK....",
-        "....KKKKKKKK....",
-        "....KCCCCCCK....",
-        "....KAAFFAAK....",
-        "...KAAAFFAAAK...",
-        "...KACAAAAAbK...",
-        "...KACbbbbAbK...",
-        "....KbbbbbbK....",
-        ".....KKKKKK....."
+      "................",
+      ".......KK.......",
+      "......KWWK......",
+      ".....KWYYWK.....",
+      "....KKKWWKKK....",
+      "...KLLK..KLLK...",
+      "..KRRRK..KRRRK..",
+      "..KRYrK..KRYrK..",
+      "...KrrK..KrrK...",
+      "....KK.FF.KK....",
+      "....KKKKKKKK....",
+      "....KCCCCCCK....",
+      "....KAAFFAAK....",
+      "...KAAAFFAAAK...",
+      "...KACAAAAAbK...",
+      "...KACbbbbAbK...",
+      "....KbbbbbbK....",
+      ".....KKKKKK....."
     ],
     "hydrangea": [
-        "................",
-        ".....KKKKKK.....",
-        "...KKMMUUMMKK...",
-        "..KMMUUYYPPMMK..",
-        "..KUUMMPPMMPPK..",
-        "..KMMUUMMUUMMK..",
-        "...KKmmmmmmKK...",
-        "....KLLFFLLK....",
-        ".....KKFFKK.....",
-        ".......FF.......",
-        "....KKKKKKKK....",
-        "....KCCCCCCK....",
-        "....KAAFFAAK....",
-        "...KAAAFFAAAK...",
-        "...KACAAAAAbK...",
-        "...KACbbbbAbK...",
-        "....KbbbbbbK....",
-        ".....KKKKKK....."
+      "................",
+      ".....KKKKKK.....",
+      "...KKMMUUMMKK...",
+      "..KMMUUYYPPMMK..",
+      "..KUUMMPPMMPPK..",
+      "..KMMUUMMUUMMK..",
+      "...KKmmmmmmKK...",
+      "....KLLFFLLK....",
+      ".....KKFFKK.....",
+      ".......FF.......",
+      "....KKKKKKKK....",
+      "....KCCCCCCK....",
+      "....KAAFFAAK....",
+      "...KAAAFFAAAK...",
+      "...KACAAAAAbK...",
+      "...KACbbbbAbK...",
+      "....KbbbbbbK....",
+      ".....KKKKKK....."
     ],
     "sakura": [
-        "................",
-        "....KK....KK....",
-        "...KPPK..KPPK...",
-        "..KPpPPKKPpPPK..",
-        "...KPPKHHKPPK...",
-        "....KK.HH.KK....",
-        "......KHHK......",
-        ".......HH.......",
-        ".......HH.......",
-        ".......HH.......",
-        "....KKKKKKKK....",
-        "....KCCCCCCK....",
-        "....KAAHHAAK....",
-        "...KAAAHHAAAK...",
-        "...KACAAAAAbK...",
-        "...KACbbbbAbK...",
-        "....KbbbbbbK....",
-        ".....KKKKKK....."
+      "................",
+      "....KK....KK....",
+      "...KPPK..KPPK...",
+      "..KPpPPKKPpPPK..",
+      "...KPPKHHKPPK...",
+      "....KK.HH.KK....",
+      "......KHHK......",
+      ".......HH.......",
+      ".......HH.......",
+      ".......HH.......",
+      "....KKKKKKKK....",
+      "....KCCCCCCK....",
+      "....KAAHHAAK....",
+      "...KAAAHHAAAK...",
+      "...KACAAAAAbK...",
+      "...KACbbbbAbK...",
+      "....KbbbbbbK....",
+      ".....KKKKKK....."
     ],
     "mushroom": [
-        "................",
-        ".....KKKKKK.....",
-        "...KKRRRRRRKK...",
-        "..KRRWRRRRWRrK..",
-        "..KRRRRWWRRRrK..",
-        "..KRRRRRRRRrrK..",
-        "...KKKKKKKKKK...",
-        ".....KCCCCK.....",
-        ".....KCCSSK.....",
-        ".....KCCSSK.....",
-        "....KKKKKKKK....",
-        "....KCCCCCCK....",
-        "....KAACCAAK....",
-        "...KAAACCAAAK...",
-        "...KACAAAAAbK...",
-        "...KACbbbbAbK...",
-        "....KbbbbbbK....",
-        ".....KKKKKK....."
+      "................",
+      ".....KKKKKK.....",
+      "...KKRRRRRRKK...",
+      "..KRRWRRRRWRrK..",
+      "..KRRRRWWRRRrK..",
+      "..KRRRRRRRRrrK..",
+      "...KKKKKKKKKK...",
+      ".....KCCCCK.....",
+      ".....KCCSSK.....",
+      ".....KCCSSK.....",
+      "....KKKKKKKK....",
+      "....KCCCCCCK....",
+      "....KAACCAAK....",
+      "...KAAACCAAAK...",
+      "...KACAAAAAbK...",
+      "...KACbbbbAbK...",
+      "....KbbbbbbK....",
+      ".....KKKKKK....."
     ],
     "moonflower": [
-        "................",
-        "......GGGG......",
-        "....GGWWWWGG....",
-        "...GWWGGGGWWG...",
-        "..GWWGYYYYGWWG..",
-        "...GWWGGGGWWG...",
-        "....GGWWWWGG....",
-        ".....GTTTTG.....",
-        ".......TT.......",
-        ".......TT.......",
-        "....KKKKKKKK....",
-        "....KCCCCCCK....",
-        "....KAATTAAK....",
-        "...KAAATTAAAK...",
-        "...KACAAAAAbK...",
-        "...KACbbbbAbK...",
-        "....KbbbbbbK....",
-        ".....KKKKKK....."
+      "................",
+      "......GGGG......",
+      "....GGWWWWGG....",
+      "...GWWGGGGWWG...",
+      "..GWWGYYYYGWWG..",
+      "...GWWGGGGWWG...",
+      "....GGWWWWGG....",
+      ".....GTTTTG.....",
+      ".......TT.......",
+      ".......TT.......",
+      "....KKKKKKKK....",
+      "....KCCCCCCK....",
+      "....KAATTAAK....",
+      "...KAAATTAAAK...",
+      "...KACAAAAAbK...",
+      "...KACbbbbAbK...",
+      "....KbbbbbbK....",
+      ".....KKKKKK....."
     ],
     "sunflower": [
-        "................",
-        ".....GGGGGG.....",
-        "...GGOYYYYOGG...",
-        "..GOYKKKKKKYOG..",
-        "..GYKKHKKHKKYG..",
-        "..GOYKKKKKKYOG..",
-        "...GGOYYYYOGG...",
-        ".....GGFFGG.....",
-        "....KLLFFLLK....",
-        ".......FF.......",
-        "....KKKKKKKK....",
-        "....KCCCCCCK....",
-        "....KAAFFAAK....",
-        "...KAAAFFAAAK...",
-        "...KACAAAAAbK...",
-        "...KACbbbbAbK...",
-        "....KbbbbbbK....",
-        ".....KKKKKK....."
+      "................",
+      ".....GGGGGG.....",
+      "...GGOYYYYOGG...",
+      "..GOYKKKKKKYOG..",
+      "..GYKKHKKHKKYG..",
+      "..GOYKKKKKKYOG..",
+      "...GGOYYYYOGG...",
+      ".....GGFFGG.....",
+      "....KLLFFLLK....",
+      ".......FF.......",
+      "....KKKKKKKK....",
+      "....KCCCCCCK....",
+      "....KAAFFAAK....",
+      "...KAAAFFAAAK...",
+      "...KACAAAAAbK...",
+      "...KACbbbbAbK...",
+      "....KbbbbbbK....",
+      ".....KKKKKK....."
     ],
     "tulip": [
-        "................",
-        "....KK.KK.KK....",
-        "...KPPKPPKPPK...",
-        "...KPpRRRRpPK...",
-        "...KPPPppPPPK...",
-        "....KPPPPPPK....",
-        ".....KKFFKK.....",
-        "....KLLFFLLK....",
-        ".....KKFFKK.....",
-        ".......FF.......",
-        "....KKKKKKKK....",
-        "....KCCCCCCK....",
-        "....KAAFFAAK....",
-        "...KAAAFFAAAK...",
-        "...KACAAAAAbK...",
-        "...KACbbbbAbK...",
-        "....KbbbbbbK....",
-        ".....KKKKKK....."
+      "................",
+      "....KK.KK.KK....",
+      "...KPPKPPKPPK...",
+      "...KPpRRRRpPK...",
+      "...KPPPppPPPK...",
+      "....KPPPPPPK....",
+      ".....KKFFKK.....",
+      "....KLLFFLLK....",
+      ".....KKFFKK.....",
+      ".......FF.......",
+      "....KKKKKKKK....",
+      "....KCCCCCCK....",
+      "....KAAFFAAK....",
+      "...KAAAFFAAAK...",
+      "...KACAAAAAbK...",
+      "...KACbbbbAbK...",
+      "....KbbbbbbK....",
+      ".....KKKKKK....."
     ],
     "lavender": [
-        "................",
-        ".......VV.......",
-        "......UVVU......",
-        ".....UVVVVU.....",
-        "....KVVUUVVK....",
-        ".....UVVVVU.....",
-        "....KVVUUVVK....",
-        ".....KTTTTK.....",
-        "......KTTK......",
-        ".......TT.......",
-        "....KKKKKKKK....",
-        "....KCCCCCCK....",
-        "....KAATTAAK....",
-        "...KAAATTAAAK...",
-        "...KACAAAAAbK...",
-        "...KACbbbbAbK...",
-        "....KbbbbbbK....",
-        ".....KKKKKK....."
+      "................",
+      ".......VV.......",
+      "......UVVU......",
+      ".....UVVVVU.....",
+      "....KVVUUVVK....",
+      ".....UVVVVU.....",
+      "....KVVUUVVK....",
+      ".....KTTTTK.....",
+      "......KTTK......",
+      ".......TT.......",
+      "....KKKKKKKK....",
+      "....KCCCCCCK....",
+      "....KAATTAAK....",
+      "...KAAATTAAAK...",
+      "...KACAAAAAbK...",
+      "...KACbbbbAbK...",
+      "....KbbbbbbK....",
+      ".....KKKKKK....."
     ],
     "lotus": [
-        "................",
-        ".......KK.......",
-        "......KPPK......",
-        "...KKKPpRPKKK...",
-        "..KPPPRYYRPPPK..",
-        "..KWWPPPPPWWWK..",
-        "...KKPPPPPPKK...",
-        "..KKLLFFFFLLKK..",
-        "....KKKKKKKK....",
-        ".......FF.......",
-        "....KKKKKKKK....",
-        "....KCCCCCCK....",
-        "....KAAFFAAK....",
-        "...KAAAFFAAAK...",
-        "...KACAAAAAbK...",
-        "...KACbbbbAbK...",
-        "....KbbbbbbK....",
-        ".....KKKKKK....."
+      "................",
+      ".......KK.......",
+      "......KPPK......",
+      "...KKKPpRPKKK...",
+      "..KPPPRYYRPPPK..",
+      "..KWWPPPPPWWWK..",
+      "...KKPPPPPPKK...",
+      "..KKLLFFFFLLKK..",
+      "....KKKKKKKK....",
+      ".......FF.......",
+      "....KKKKKKKK....",
+      "....KCCCCCCK....",
+      "....KAAFFAAK....",
+      "...KAAAFFAAAK...",
+      "...KACAAAAAbK...",
+      "...KACbbbbAbK...",
+      "....KbbbbbbK....",
+      ".....KKKKKK....."
     ],
     "velvetrose": [
-        "................",
-        ".....KKKKKK.....",
-        "...KKRRRRRRKK...",
-        "..KRRrRRRRrRRK..",
-        "..KRRRRrrRRRRK..",
-        "...KKrrRRrrKK...",
-        "....GKKFFKKG....",
-        ".....KFFFFK.....",
-        "....Y..FF..Y....",
-        ".......FF.......",
-        "....KKKKKKKK....",
-        "....KCCCCCCK....",
-        "....KAAFFAAK....",
-        "...KAAAFFAAAK...",
-        "...KACAAAAAbK...",
-        "...KACbbbbAbK...",
-        "....KbbbbbbK....",
-        ".....KKKKKK....."
+      "................",
+      ".....KKKKKK.....",
+      "...KKRRRRRRKK...",
+      "..KRRrRRRRrRRK..",
+      "..KRRRRrrRRRRK..",
+      "...KKrrRRrrKK...",
+      "....GKKFFKKG....",
+      ".....KFFFFK.....",
+      "....Y..FF..Y....",
+      ".......FF.......",
+      "....KKKKKKKK....",
+      "....KCCCCCCK....",
+      "....KAAFFAAK....",
+      "...KAAAFFAAAK...",
+      "...KACAAAAAbK...",
+      "...KACbbbbAbK...",
+      "....KbbbbbbK....",
+      ".....KKKKKK....."
     ],
     "crystalspider": [
-        "....M......M....",
-        "..M..M.WW.M..M..",
-        "...MWMMWWMMWM...",
-        "..MMWWAAAAWWMM..",
-        "...MWWMMMMWWM...",
-        "....MMAAAAAM....",
-        ".....MMTTTM.....",
-        "....Y..TT..Y....",
-        ".......TT.......",
-        ".......TT.......",
-        "....KKKKKKKK....",
-        "....KCCCCCCK....",
-        "....KAATTAAK....",
-        "...KAAATTAAAK...",
-        "...KACAAAAAbK...",
-        "...KACbbbbAbK...",
-        "....KbbbbbbK....",
-        ".....KKKKKK....."
+      "....M......M....",
+      "..M..M.WW.M..M..",
+      "...MWMMWWMMWM...",
+      "..MMWWAAAAWWMM..",
+      "...MWWMMMMWWM...",
+      "....MMAAAAAM....",
+      ".....MMTTTM.....",
+      "....Y..TT..Y....",
+      ".......TT.......",
+      ".......TT.......",
+      "....KKKKKKKK....",
+      "....KCCCCCCK....",
+      "....KAATTAAK....",
+      "...KAAATTAAAK...",
+      "...KACAAAAAbK...",
+      "...KACbbbbAbK...",
+      "....KbbbbbbK....",
+      ".....KKKKKK....."
     ]
-};
+  };
 
   const ACCESSORY_NAMES = {
     chef: '👩‍🍳 Mũ Đầu Bếp Tiệm Bánh Crepe',
@@ -2060,6 +2346,22 @@
     swan:  { headX: -1, headY: -1, midX: -1, midY: -6, neckX: 0,  neckY: -6 }
   };
 
+  /* Tọa độ mắt (khung 0) của từng bé — khung 1 mọi bé đều nhích lên 1 hàng */
+  const EYE_POS = {
+    bunny: [[7, 11], [16, 11]],
+    shiba: [[7, 10], [16, 10]],
+    seal:  [[7, 10], [16, 10]],
+    swan:  [[10, 4]]
+  };
+
+  /* Đổ bóng viền dưới tự động: màu nào → màu tối hơn một nấc */
+  const SHADE_MAP = {
+    W: 'C', C: 'S', S: 's', P: 'p', B: 'b', b: 'd', O: 'o', o: 'H',
+    Y: 'G', G: 'g', L: 'l', l: 'F', M: 'm', m: 'T', R: 'r', V: 'v', U: 'V', A: 'B'
+  };
+
+  const HEART_PATTERN = ['R.R', 'RRR', '.R.'];
+
   function gridSliceToRects(rows, yStart, yEnd) {
     let out = '';
     const start = Math.max(0, yStart || 0);
@@ -2078,6 +2380,144 @@
       }
     }
     return out;
+  }
+
+  /* --- Bộ dựng lưới ghép (composite grid) có viền đệm 1 ô cho viền sticker --- */
+  const SPR = 24;
+  const PAD = 1;
+  const CW = SPR + PAD * 2;
+
+  function emptyGrid() {
+    const g = [];
+    for (let y = 0; y < CW; y++) {
+      const row = [];
+      for (let x = 0; x < CW; x++) row.push('.');
+      g.push(row);
+    }
+    return g;
+  }
+
+  function gridPut(g, x, y, ch) {
+    const gx = x + PAD;
+    const gy = y + PAD;
+    if (gx < 0 || gy < 0 || gx >= CW || gy >= CW) return;
+    g[gy][gx] = ch;
+  }
+
+  function gridGet(g, x, y) {
+    const gx = x + PAD;
+    const gy = y + PAD;
+    if (gx < 0 || gy < 0 || gx >= CW || gy >= CW) return '.';
+    return g[gy][gx];
+  }
+
+  function stampRows(g, rows, ox, oy, yStart, yEnd) {
+    const end = Math.min(rows.length, yEnd);
+    for (let y = Math.max(0, yStart); y < end; y++) {
+      const row = rows[y];
+      for (let x = 0; x < row.length; x++) {
+        const ch = row[x];
+        if (!PALETTE[ch]) continue;
+        gridPut(g, x + ox, y + oy, ch);
+      }
+    }
+  }
+
+  function stampIfEmpty(g, pattern, ox, oy) {
+    for (let y = 0; y < pattern.length; y++) {
+      for (let x = 0; x < pattern[y].length; x++) {
+        const ch = pattern[y][x];
+        if (ch === '.') continue;
+        if (gridGet(g, x + ox, y + oy) === '.') gridPut(g, x + ox, y + oy, ch);
+      }
+    }
+  }
+
+  /* Đổ bóng: ô nào nằm ngay trên rìa viền dưới / khoảng trống sẽ tối đi một nấc */
+  function rimShade(g) {
+    const h = g.length;
+    const w = g[0].length;
+    const at = function (x, y) {
+      return (x < 0 || y < 0 || x >= w || y >= h) ? '.' : g[y][x];
+    };
+    const isEdgeInk = function (x, y) {
+      return at(x, y) === 'K' && (at(x - 1, y) === '.' || at(x + 1, y) === '.' || at(x, y - 1) === '.' || at(x, y + 1) === '.');
+    };
+    const out = g.map(function (r) { return r.slice(); });
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const shade = SHADE_MAP[g[y][x]];
+        if (!shade) continue;
+        const below = at(x, y + 1);
+        if (below === '.' || isEdgeInk(x, y + 1)) out[y][x] = shade;
+      }
+    }
+    return out;
+  }
+
+  function shadeRows(rows) {
+    const g = rows.map(function (r) { return r.split(''); });
+    return rimShade(g).map(function (r) { return r.join(''); });
+  }
+
+  /* Viền sticker trắng cắt khối quanh toàn bộ nhân vật */
+  function addStickerOutline(g) {
+    const h = g.length;
+    const w = g[0].length;
+    const snap = g.map(function (r) { return r.slice(); });
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        if (snap[y][x] !== '.') continue;
+        const touch =
+          (x > 0 && snap[y][x - 1] !== '.') ||
+          (x + 1 < w && snap[y][x + 1] !== '.') ||
+          (y > 0 && snap[y - 1][x] !== '.') ||
+          (y + 1 < h && snap[y + 1][x] !== '.');
+        if (touch) g[y][x] = 'W';
+      }
+    }
+  }
+
+  function isFillCell(ch) {
+    return ch !== '.' && ch !== 'K' && !!PALETTE[ch];
+  }
+
+  function facePut(g, x, y, ch) {
+    if (!isFillCell(gridGet(g, x, y))) return;
+    gridPut(g, x, y, ch);
+  }
+
+  /* Biểu cảm: vui (mắt ^ ^ + má hồng), buồn ngủ (mắt híp), dỗi (lông mày chau), chớp mắt */
+  function drawFace(g, key, fi, mood, blinking) {
+    const eyes = EYE_POS[key] || EYE_POS.bunny;
+    const dy = fi === 1 ? -1 : 0;
+    eyes.forEach(function (e, i) {
+      const ex = e[0];
+      const ey = e[1] + dy;
+      const left = (i === 0);
+      if (mood === 'happy') {
+        facePut(g, ex - 1, ey + 1, 'K');
+        facePut(g, ex + 1, ey + 1, 'K');
+        facePut(g, ex + (left ? -2 : 2), ey + 1, 'p');
+      } else if (mood === 'tired') {
+        facePut(g, ex - 1, ey, 'K');
+        facePut(g, ex + 1, ey, 'K');
+      } else if (mood === 'sulk') {
+        facePut(g, left ? ex - 1 : ex + 1, ey - 2, 'K');
+        facePut(g, ex, ey - 1, 'K');
+        facePut(g, left ? ex + 1 : ex - 1, ey - 1, 'K');
+      } else if (blinking) {
+        facePut(g, left ? ex - 1 : ex + 1, ey, 'K');
+      }
+    });
+  }
+
+  function normalizeMood(m) {
+    const s = String(m || '').toLowerCase();
+    if (/(happy|joy|cheer|love|excite|yay|good|proud|celebr|vui)/.test(s)) return 'happy';
+    if (/(sulk|angry|mad|grump|sad|cry|upset|pout|dỗi)/.test(s)) return 'sulk';
+    if (/(tired|sleep|lazy|yawn|zz|ngủ)/.test(s)) return 'tired';
+    return 'normal';
   }
 
   function resolvePixelAccessoryKey() {
@@ -2113,51 +2553,46 @@
   let tamaTimerId = null;
   let tamaBlinkCounter = 0;
 
-  function buildTamagotchiSvg(mascotKey, frameIdx, accKey, isBlinking) {
-    const useKey = cfg.shibaMode ? 'shiba' : mascotKey;
-    const frames = MASCOT_SPRITES[useKey] || MASCOT_SPRITES.bunny;
-    const baseGrid = frames[frameIdx % frames.length];
-    let rects = gridSliceToRects(baseGrid, 0, 24);
+  function buildTamagotchiSvg(mascotKey, frameIdx, accKey, isBlinking, mood) {
+    let useKey = cfg.shibaMode ? 'shiba' : mascotKey;
+    if (!MASCOT_SPRITES[useKey]) useKey = 'bunny';
+    const frames = MASCOT_SPRITES[useKey];
+    const fi = frameIdx % frames.length;
+    const baseRows = frames[fi];
+    const moodKey = mood || 'normal';
 
-    // Chớp mắt chính xác tới từng tọa độ pixel của cả 4 bé!
-    if (isBlinking) {
-      if (useKey === 'bunny') {
-        const ey = frameIdx === 0 ? 11 : 10;
-        rects += '<rect x="6" y="' + ey + '" width="2" height="1" fill="#3D2621"/><rect x="16" y="' + ey + '" width="2" height="1" fill="#3D2621"/>';
-      } else if (useKey === 'shiba') {
-        const ey = frameIdx === 0 ? 10 : 9;
-        rects += '<rect x="6" y="' + ey + '" width="2" height="1" fill="#3D2621"/><rect x="16" y="' + ey + '" width="2" height="1" fill="#3D2621"/>';
-      } else if (useKey === 'seal') {
-        const ey = frameIdx === 0 ? 10 : 9;
-        rects += '<rect x="6" y="' + ey + '" width="2" height="1" fill="#3D2621"/><rect x="16" y="' + ey + '" width="2" height="1" fill="#3D2621"/>';
-      } else if (useKey === 'swan') {
-        const ey = frameIdx === 0 ? 4 : 3;
-        rects += '<rect x="9" y="' + ey + '" width="2" height="1" fill="#3D2621"/>';
-      }
-    }
+    // 1) Dựng thân + đổ bóng viền dưới
+    const base = emptyGrid();
+    stampRows(base, baseRows, 0, 0, 0, baseRows.length);
+    const g = rimShade(base);
 
-    // Ghép phụ kiện theo 3 vùng neo (Đầu / Mắt-Cánh / Cổ) để luôn vừa vặn từng nhân vật!
+    // 2) Biểu cảm / chớp mắt
+    drawFace(g, useKey, fi, moodKey, isBlinking);
+
+    // 3) Ghép phụ kiện theo 3 vùng neo (Đầu / Mắt-Cánh / Cổ) để luôn vừa vặn từng nhân vật!
     if (accKey && accKey !== 'none' && ACCESSORY_SPRITES[accKey]) {
       const grid = ACCESSORY_SPRITES[accKey];
       const anc = ACC_ANCHORS[useKey] || ACC_ANCHORS.bunny;
-      const bounceY = frameIdx === 1 ? -1 : 0;
+      const bounceY = fi === 1 ? -1 : 0;
 
-      const headPart = gridSliceToRects(grid, 0, 9);
-      const midPart  = gridSliceToRects(grid, 9, 14);
-      const neckPart = gridSliceToRects(grid, 14, 24);
-
-      if (headPart) {
-        rects += '<g transform="translate(' + anc.headX + ', ' + (anc.headY + bounceY) + ')">' + headPart + '</g>';
+      stampRows(g, grid, anc.headX, anc.headY + bounceY, 0, 9);
+      if (!(useKey === 'swan' && accKey === 'glasses')) {
+        stampRows(g, grid, anc.midX, anc.midY + bounceY, 9, 14);
       }
-      if (midPart && !(useKey === 'swan' && accKey === 'glasses')) {
-        rects += '<g transform="translate(' + anc.midX + ', ' + (anc.midY + bounceY) + ')">' + midPart + '</g>';
-      }
-      if (neckPart && useKey !== 'swan') {
-        rects += '<g transform="translate(' + anc.neckX + ', ' + (anc.neckY + bounceY) + ')">' + neckPart + '</g>';
+      if (useKey !== 'swan') {
+        stampRows(g, grid, anc.neckX, anc.neckY + bounceY, 14, 24);
       }
     }
 
-    return '<svg class="px-tama-svg" viewBox="0 0 24 24" shape-rendering="crispEdges">' + rects + '</svg>';
+    // 4) Tim bay khi vui
+    if (moodKey === 'happy') stampIfEmpty(g, HEART_PATTERN, 20, 2 - fi);
+
+    // 5) Viền sticker trắng bao quanh
+    addStickerOutline(g);
+
+    const rows = g.map(function (r) { return r.join(''); });
+    return '<svg class="px-tama-svg" viewBox="0 0 ' + CW + ' ' + CW + '" shape-rendering="crispEdges">' +
+      gridSliceToRects(rows, 0, CW) + '</svg>';
   }
 
   function renderTamagotchiMascot() {
@@ -2173,7 +2608,7 @@
 
     layer.innerHTML =
       (moodTag ? '<span class="px-tama-mood-pop">' + moodTag + '</span>' : '') +
-      buildTamagotchiSvg(mascotKey, tamaFrame, accKey, tamaBlink);
+      buildTamagotchiSvg(mascotKey, tamaFrame, accKey, tamaBlink, tamaMood);
   }
 
   function startTamagotchiLoop() {
@@ -2228,7 +2663,7 @@
         }
         if (ov.getAttribute('data-px-fid') !== fid) {
           ov.setAttribute('data-px-fid', fid);
-          ov.innerHTML = '<svg class="px-flower-svg" viewBox="0 0 16 18" shape-rendering="crispEdges">' + gridSliceToRects(FLOWER_SPRITES[fid], 0, 18) + '</svg>';
+          ov.innerHTML = '<svg class="px-flower-svg" viewBox="0 0 16 18" shape-rendering="crispEdges">' + gridSliceToRects(shadeRows(FLOWER_SPRITES[fid]), 0, 18) + '</svg>';
         }
       } else if (origSvg) {
         origSvg.style.display = 'none';
@@ -2258,6 +2693,13 @@
   function ensureMascotLayer() {
     const stage = document.getElementById('bunnyStage');
     if (!stage) return null;
+
+    if (!document.getElementById('pxSceneFx')) {
+      const fx = document.createElement('div');
+      fx.id = 'pxSceneFx';
+      stage.insertBefore(fx, stage.firstChild);
+    }
+
     let layer = document.getElementById('pxMascotLayer');
     if (!layer) {
       layer = document.createElement('div');
@@ -2268,6 +2710,7 @@
   }
 
   function refreshMascotVisual() {
+    ensureMascotLayer();
     if (cfg.mode === 'auto') {
       stopTamagotchiLoop();
       renderAutoPixelMascot();
@@ -2341,65 +2784,165 @@
   }
 
   /* ==========================================================================
-     PHẦN 7: NÚT CHUYỂN CHẾ ĐỘ TRÊN TOP BAR & BẢNG ĐIỀU KHIỂN PIXEL STUDIO
+     PHẦN 7: NÚT CHUYỂN CHẾ ĐỘ (TỰ PHỤC HỒI) & BẢNG ĐIỀU KHIỂN PIXEL STUDIO
      ========================================================================== */
+  let btnFloatReason = '';      // '' | 'no-bar' | 'hidden'
+  let btnHiddenStrikes = 0;
+  let btnMeasureArmed = false;
+  let ensureRaf = null;
+
+  function setBtnContent(btn, ico, txt, title) {
+    const sig = ico + '|' + txt;
+    if (btn.getAttribute('data-px-sig') === sig) return;
+    btn.setAttribute('data-px-sig', sig);
+    btn.innerHTML = '<span class="px-mb-ico">' + ico + '</span><span class="px-mb-txt">' + txt + '</span>';
+    btn.title = title;
+    btn.setAttribute('aria-label', 'Pixel Studio: ' + txt);
+  }
+
   function updateModeButtonLabel() {
     const btn = document.getElementById('pxModeBtn');
     if (!btn) return;
     if (cfg.mode === 'auto') {
-      btn.innerHTML = '👾 Pixel 100%';
-      btn.title = 'Đang bật Pixel 100% Tủ Đồ (Bấm để đổi chế độ)';
+      setBtnContent(btn, '👾', 'Pixel 100%', 'Đang bật Pixel 100% Tủ Đồ (Bấm để đổi chế độ)');
     } else if (cfg.mode === 'tamagotchi') {
-      btn.innerHTML = '🐾 Cozy 16-Bit';
-      btn.title = 'Đang bật Cozy Pixel 16-Bit kiểu Food Truck Pup (Bấm để đổi chế độ)';
+      setBtnContent(btn, '🐾', 'Cozy 16-Bit', 'Đang bật Cozy Pixel 16-Bit kiểu Food Truck Pup (Bấm để đổi chế độ)');
     } else {
-      btn.innerHTML = '🕹️ Pixel';
-      btn.title = 'Mở Pixel Studio — Chuyển qua lại Nét vẽ & Đồ họa 16-Bit Cozy';
+      setBtnContent(btn, '🕹️', 'Pixel', 'Mở Pixel Studio — Chuyển qua lại Nét vẽ & Đồ họa 16-Bit Cozy');
     }
   }
 
-  function mountModeButton() {
-    if (document.getElementById('pxModeBtn')) {
-      updateModeButtonLabel();
-      return;
-    }
-
+  function createModeButton() {
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.id = 'pxModeBtn';
-    btn.addEventListener('click', function () {
+    btn.addEventListener('click', function (e) {
+      e.stopPropagation();
       if (typeof window.playSound === 'function') window.playSound('tap');
       openPixelStudio();
     });
+    return btn;
+  }
 
-    const topBar = document.querySelector('.top-bar');
-    if (topBar) {
-      const iconBtn = topBar.querySelector('button');
-      if (iconBtn && iconBtn.parentElement && iconBtn.parentElement !== topBar) {
-        iconBtn.parentElement.prepend(btn);
-      } else {
-        topBar.appendChild(btn);
-      }
+  function getTopBar() {
+    return document.querySelector('.top-bar') ||
+           document.querySelector('header.top-bar, .topbar, .app-header, #topBar, #topbar');
+  }
+
+  function placeButtonInBar(btn, bar) {
+    btn.classList.remove('px-floating');
+    btnFloatReason = '';
+    const firstBtn = Array.prototype.filter.call(bar.querySelectorAll('button'), function (b) { return b !== btn; })[0];
+    if (firstBtn && firstBtn.parentElement && firstBtn.parentElement !== bar) {
+      firstBtn.parentElement.prepend(btn);
     } else {
-      const strip = document.querySelector('.control-strip');
-      if (strip) strip.appendChild(btn);
-      else document.body.appendChild(btn);
+      bar.appendChild(btn);
+    }
+  }
+
+  function placeButtonFloating(btn, reason) {
+    btn.classList.add('px-floating');
+    btnFloatReason = reason;
+    document.body.appendChild(btn);
+  }
+
+  /* Chỉ xét theo chiều ngang (trang cuộn dọc không làm nút bị coi là "ẩn") */
+  function isButtonVisibleInBar(btn, bar) {
+    const br = bar.getBoundingClientRect();
+    if (br.width < 4 || br.height < 4) return true; // Top bar bị ẩn có chủ đích -> không can thiệp
+    const r = btn.getBoundingClientRect();
+    if (r.width < 4 || r.height < 4) return false;
+    const vw = window.innerWidth || document.documentElement.clientWidth || 360;
+    return r.right > 2 && r.left < vw - 2;
+  }
+
+  function ensureModeButton(measure) {
+    if (!document.body) return;
+    let btn = document.getElementById('pxModeBtn');
+    const bar = getTopBar();
+
+    if (!btn) {
+      btn = createModeButton();
+      if (bar) placeButtonInBar(btn, bar);
+      else placeButtonFloating(btn, 'no-bar');
+      btnHiddenStrikes = 0;
+    } else if (btn.classList.contains('px-floating')) {
+      if (btnFloatReason === 'no-bar' && bar) {
+        placeButtonInBar(btn, bar);
+        btnHiddenStrikes = 0;
+      }
+    } else if (!bar) {
+      placeButtonFloating(btn, 'no-bar');
+    } else if (!bar.contains(btn)) {
+      placeButtonInBar(btn, bar);
+      btnHiddenStrikes = 0;
+    } else if (measure && btnMeasureArmed) {
+      if (!isButtonVisibleInBar(btn, bar)) {
+        btnHiddenStrikes++;
+        if (btnHiddenStrikes >= 2) placeButtonFloating(btn, 'hidden');
+      } else {
+        btnHiddenStrikes = 0;
+      }
     }
 
     updateModeButtonLabel();
+  }
+
+  function scheduleEnsureButton() {
+    if (ensureRaf) return;
+    ensureRaf = window.requestAnimationFrame(function () {
+      ensureRaf = null;
+      ensureModeButton(false);
+    });
+  }
+
+  function mountModeButton() {
+    ensureModeButton(false);
+  }
+
+  function installButtonWatchdog() {
+    if (window.__INKDAY_PIXEL_BTN_WATCHDOG__) return;
+    window.__INKDAY_PIXEL_BTN_WATCHDOG__ = true;
+
+    // Khi app render lại top bar (innerHTML) làm mất nút -> gắn lại ngay
+    const obs = new MutationObserver(function () {
+      const btn = document.getElementById('pxModeBtn');
+      const bar = getTopBar();
+      if (!btn) { scheduleEnsureButton(); return; }
+      if (btn.classList.contains('px-floating')) {
+        if (btnFloatReason === 'no-bar' && bar) scheduleEnsureButton();
+        return;
+      }
+      if (!bar || !bar.contains(btn)) scheduleEnsureButton();
+    });
+    obs.observe(document.body, { childList: true, subtree: true });
+
+    // Lưới an toàn: kiểm tra định kỳ (chỉ khi tab đang hiển thị)
+    setInterval(function () {
+      if (!document.hidden) ensureModeButton(true);
+    }, 1600);
+
+    const arm = function () { setTimeout(function () { btnMeasureArmed = true; }, 1500); };
+    if (document.readyState === 'complete') arm();
+    else window.addEventListener('load', function () { arm(); ensureModeButton(false); });
   }
 
   function buildStudioModalHtml() {
     const mascotKey = (typeof state !== 'undefined' && state && state.activeMascot) || 'bunny';
     const accKey = resolvePixelAccessoryKey();
     const accLabel = ACCESSORY_NAMES[accKey] || ACCESSORY_NAMES.none;
-    const tamaPreview = buildTamagotchiSvg(mascotKey, 0, accKey, false);
+    const tamaPreview = buildTamagotchiSvg(mascotKey, 0, accKey, false, 'normal');
 
     return (
       '<div class="px-studio-box" role="dialog" aria-label="InkDay Cozy Pixel Studio">' +
         '<div class="px-studio-head">' +
           '<h3 class="px-studio-title">🐾 INKDAY COZY 16-BIT PIXEL</h3>' +
           '<button type="button" class="px-studio-close" id="pxStudioCloseBtn">✕</button>' +
+        '</div>' +
+
+        '<div class="px-preview" data-s="' + cfg.scene + '">' +
+          tamaPreview +
+          '<span class="px-preview-tag">XEM TRƯỚC</span>' +
         '</div>' +
 
         '<div class="px-mode-grid">' +
@@ -2423,7 +2966,7 @@
             '<div class="px-mode-thumb" style="background:#F3D86B;padding:3px;">' + tamaPreview + '</div>' +
             '<div style="flex:1;min-width:0;">' +
               '<div class="px-mode-card-title">3. Cozy Pixel 16-Bit ' + (cfg.mode === 'tamagotchi' ? '<span class="px-pill-tag">Đang bật</span>' : '') + '</div>' +
-              '<div class="px-mode-card-desc"><b>Hướng 2:</b> Chuẩn game <i>Food Truck Pup</i> — Sprite 24×24 viền nâu ấm, 3 bối cảnh sân khấu &amp; phụ kiện (' + accLabel + ').</div>' +
+              '<div class="px-mode-card-desc"><b>Hướng 2:</b> Chuẩn game <i>Food Truck Pup</i> — Sprite 24×24 viền nâu ấm, đổ bóng, biểu cảm, 3 bối cảnh sân khấu &amp; phụ kiện (' + accLabel + ').</div>' +
             '</div>' +
           '</button>' +
         '</div>' +
@@ -2497,7 +3040,7 @@
     if (!modal) {
       modal = document.createElement('div');
       modal.id = 'pxStudioModal';
-      modal.className = 'modal-backdrop px-studio-backdrop';
+      modal.className = 'px-studio-backdrop';
       modal.addEventListener('click', function (e) {
         if (e.target === modal) modal.classList.remove('open');
       });
@@ -2607,13 +3150,44 @@
     debouncedRefresh = setTimeout(refreshMascotVisual, 70);
   }
 
+  let vaseTimer = null;
+  function scheduleVaseSync() {
+    if (!isPixelActive() || isSekaiActive()) return;
+    clearTimeout(vaseTimer);
+    vaseTimer = setTimeout(syncPixelFlowerVase, 70);
+  }
+
+  function installVaseObserver() {
+    const vase = document.getElementById('ghMascotVase');
+    if (!vase || vase.dataset.pxObserved) return;
+    vase.dataset.pxObserved = '1';
+    const isOverlayNode = function (n) {
+      return n && n.nodeType === 1 && n.classList && n.classList.contains('px-vase-overlay');
+    };
+    const vo = new MutationObserver(function (muts) {
+      if (!isPixelActive() || isSekaiActive()) return;
+      const external = muts.some(function (m) {
+        const t = m.target;
+        if (t === vase) {
+          const nodes = Array.from(m.addedNodes).concat(Array.from(m.removedNodes));
+          return nodes.some(function (n) { return n.nodeType === 1 && !isOverlayNode(n); });
+        }
+        const el = t && t.nodeType === 1 ? t : (t && t.parentElement);
+        return !!el && !el.closest('.px-vase-overlay');
+      });
+      if (external) scheduleVaseSync();
+    });
+    vo.observe(vase, { childList: true, subtree: true });
+  }
+
   function installMascotHooks() {
     if (typeof window.renderBunnyMascot === 'function' && !window.renderBunnyMascot._pxWrapped) {
       const origRenderMascot = window.renderBunnyMascot;
       window.renderBunnyMascot = function (forcedMood) {
         origRenderMascot.apply(this, arguments);
-        tamaMood = forcedMood ? forcedMood : 'normal';
+        tamaMood = normalizeMood(forcedMood);
         scheduleMascotRefresh();
+        scheduleEnsureButton();
       };
       window.renderBunnyMascot._pxWrapped = true;
     }
@@ -2627,6 +3201,7 @@
           if (cv) cv._pxCacheKey = '';
           scheduleMascotRefresh();
         }
+        scheduleEnsureButton();
       };
       window.renderStatsAndTheme._pxWrapped = true;
     }
@@ -2657,10 +3232,10 @@
         const touchedSource = muts.some(function (m) {
           const el = m.target && m.target.nodeType === 1 ? m.target : (m.target && m.target.parentElement);
           if (!el) return false;
-          if (el.closest('#pxMascotLayer, .px-vase-overlay')) return false;
+          if (el.closest('#pxMascotLayer, #pxSceneFx, .px-vase-overlay')) return false;
           if (el.id === 'bunnyStage') {
-            return Array.from(m.addedNodes).some(function (n) {
-              return n.nodeType === 1 && n.id !== 'pxMascotLayer' && !n.classList.contains('px-vase-overlay');
+            return Array.from(m.addedNodes).concat(Array.from(m.removedNodes)).some(function (n) {
+              return n.nodeType === 1 && n.id !== 'pxMascotLayer' && n.id !== 'pxSceneFx' && !n.classList.contains('px-vase-overlay');
             });
           }
           return true;
@@ -2669,15 +3244,18 @@
       });
       obs.observe(stage, { childList: true, subtree: true });
     }
+
+    installVaseObserver();
   }
 
   let isFixingCal = false;
   let calFixRaf = null;
   function fixMobileCalendarGrid() {
     if (isFixingCal) return;
+    const card = document.querySelector('.calendar-card');
+    if (!card) return;
     isFixingCal = true;
     try {
-      const card = document.querySelector('.calendar-card') || document.body;
       const containers = Array.from(card.querySelectorAll('div, ul, section, ol'));
 
       containers.forEach(function (el) {
@@ -2726,6 +3304,7 @@
       window.renderAll = function () {
         origRenderAll.apply(this, arguments);
         scheduleCalendarFix();
+        scheduleEnsureButton();
       };
       window.renderAll._pxCalWrapped = true;
     }
@@ -2758,8 +3337,9 @@
     });
 
     document.addEventListener('visibilitychange', function () {
-      if (!document.hidden && isPixelActive() && !isSekaiActive()) {
-        refreshMascotVisual();
+      if (!document.hidden) {
+        scheduleEnsureButton();
+        if (isPixelActive() && !isSekaiActive()) refreshMascotVisual();
       }
     });
 
@@ -2768,6 +3348,7 @@
       const curSekai = isSekaiActive();
       if (curSekai !== prevSekai) {
         prevSekai = curSekai;
+        scheduleEnsureButton();
         if (!curSekai && isPixelActive()) {
           refreshMascotVisual();
         } else if (curSekai) {
@@ -2784,20 +3365,24 @@
     ensureCrtOverlay();
     install8BitSoundHook();
     installClickSparks();
-    mountModeButton();
+    ensureModeButton(false);
+    installButtonWatchdog();
     installMascotHooks();
     installCalendarFixHook();
     installGlobalSyncListeners();
     applyPixelClasses();
     refreshMascotVisual();
 
-    setTimeout(function () {
-      install8BitSoundHook();
-      installMascotHooks();
-      installCalendarFixHook();
-      mountModeButton();
-      if (isPixelActive() && !isSekaiActive()) refreshMascotVisual();
-    }, 500);
+    // Các lần thử lại: app có thể nạp các hàm render & top bar muộn hơn file này
+    [500, 1500, 3500].forEach(function (delay) {
+      setTimeout(function () {
+        install8BitSoundHook();
+        installMascotHooks();
+        installCalendarFixHook();
+        ensureModeButton(false);
+        if (isPixelActive() && !isSekaiActive()) refreshMascotVisual();
+      }, delay);
+    });
   }
 
   window.InkDayPixel = {
@@ -2805,6 +3390,7 @@
     getMode: function () { return cfg.mode; },
     setMode: setPixelMode,
     openStudio: openPixelStudio,
+    mountButton: function () { ensureModeButton(false); },
     refresh: refreshMascotVisual
   };
 
