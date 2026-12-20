@@ -1,18 +1,18 @@
 /* ============================================================================
-   INKDAY PIXEL ENGINE v2.0 (pixel.js — Đồ Họa 16-Bit Cozy "Food Truck Pup" Style)
-   Bản vá & nâng cấp (giữ nguyên tên file pixel.js & phiên bản v2.0):
-     - VÁ LỖI MẤT NÚT: nút chuyển chế độ tự gắn lại khi app render lại top bar,
-       tự nổi (floating) nếu top bar không tồn tại / bị đẩy ra ngoài màn hình,
-       rút gọn thành icon trên màn hình hẹp để không bị tràn mất.
-     - Hướng 1 (Pixel 100% Tủ Đồ): lấy mẫu siêu phân giải 4x + chọn MÀU CHỦ ĐẠO mỗi ô
-       (không còn bị lem màu), giữ nét viền mảnh, ép về bảng màu Cozy 16-bit, viền sticker trắng.
-     - Hướng 2 (Cozy 16-Bit): sprite 24×24 có đổ bóng viền dưới tự động, viền sticker trắng,
-       biểu cảm theo tâm trạng (vui ^ ^, buồn ngủ, dỗi) + tim bay, phụ kiện khớp 3 vùng.
-     - Sân khấu có hiệu ứng động nhẹ: mây trôi (Đảo/Đồng Cỏ), sao lấp lánh (Tiệm Crepe),
-       đom đóm (theme tối) — tự tắt khi bật "giảm chuyển động" của hệ điều hành.
-     - Pixel Studio có khung XEM TRƯỚC trực tiếp theo bối cảnh đang chọn.
-     - Vẫn giữ: chống lặp MutationObserver, nghỉ vòng lặp khi ẩn tab / bật SEKAI,
-       giữ vị trí cuộn trong Studio, khóa chống nạp trùng, cache Hướng 1.
+   INKDAY PIXEL ENGINE v2.0 + THEME BRIDGE v1.0 (pixel.js — Bản gộp 1 file)
+   Đồ họa 16-Bit Cozy "Food Truck Pup" Style + Cầu nối tự động theo màu Theme:
+     - Mặc định (cozy = false): bật Pixel chỉ đổi hình khối, phông chữ & sprite;
+       màu sắc của Studio, viền 3D, bụi pixel, nhãn GOOD!, sân khấu & bình hoa
+       tự động lấy mẫu từ theme đang chọn (không đè màu theme gốc).
+     - Bật công tắc "Bảng màu & bối cảnh Cozy" trong Studio: kích hoạt trọn bộ
+       bảng màu + 3 bối cảnh sân khấu Food Truck Pup (Tiệm Crepe / Đồng Cỏ / Đảo Biển).
+     - Ép pixel nguyên (integer scaling): mọi ô pixel to đều nhau theo thiết bị.
+     - Chống mất nút Pixel: tự gắn lại khi top bar render lại, tự nổi (floating)
+       nếu bị ẩn/tràn, rút gọn còn icon trên màn hình hẹp.
+     - Hướng 1 (Pixel 100% Tủ Đồ): siêu lấy mẫu 4x + chọn màu chủ đạo mỗi ô,
+       tự đổi bảng màu theo Theme hoặc Cozy, viền sticker trắng.
+     - Hướng 2 (Cozy 16-Bit): sprite 24×24 đổ bóng viền dưới tự động, viền sticker
+       trắng, biểu cảm tâm trạng + tim bay, phụ kiện neo khớp 3 vùng.
    ============================================================================ */
 (function () {
   'use strict';
@@ -29,13 +29,14 @@
   const DEFAULT_CFG = {
     mode: 'sketch',      // 'sketch' | 'auto' | 'tamagotchi'
     autoRes: 48,         // Độ mịn Hướng 1: 36 | 48 | 60
-    scene: 'crepe',      // 'crepe' | 'meadow' | 'island'
+    scene: 'crepe',      // 'crepe' | 'meadow' | 'island' (chỉ dùng khi bật cozy)
     accPin: 'auto',      // 'auto' | 'chef' | 'angel'
     sfx8bit: true,       // Âm thanh Chiptune 8-bit ấm
     crt: false,          // Sọc màn hình CRT cổ điển siêu nhẹ
     sparks: true,        // Bụi ô vuông 16-bit khi click/chạm
     fullRetroFont: false,// true = VT323 toàn tập | false = VT323 tiêu đề + Chakra Petch chữ nhỏ
-    shibaMode: false     // Bật Cún Shiba Đầu Bếp (Chế độ 3)
+    shibaMode: false,    // Bật Cún Shiba Đầu Bếp (Chế độ 3)
+    cozy: false          // true = Bảng màu & bối cảnh Cozy ĐÈ LÊN theme | false = pixel chỉ đổi hình khối/phông, giữ màu theme
   };
 
   function loadCfg() {
@@ -49,13 +50,18 @@
       else merged.autoRes = Number(merged.autoRes);
       if (['crepe', 'meadow', 'island'].indexOf(merged.scene) === -1) merged.scene = 'crepe';
       if (['auto', 'chef', 'angel'].indexOf(merged.accPin) === -1) merged.accPin = 'auto';
-      merged.shibaMode = Boolean(merged.shibaMode);
+      const toBool = function (v) { return v === true || v === 'true' || v === 1 || v === '1'; };
+      merged.shibaMode = toBool(merged.shibaMode);
+      merged.cozy = toBool(merged.cozy);
+      merged.sfx8bit = toBool(merged.sfx8bit);
+      merged.crt = toBool(merged.crt);
+      merged.sparks = toBool(merged.sparks);
+      merged.fullRetroFont = toBool(merged.fullRetroFont);
       return merged;
     } catch (_) {
       return Object.assign({}, DEFAULT_CFG);
     }
   }
-
   let cfg = loadCfg();
 
   function saveCfg() {
@@ -289,11 +295,18 @@
       "<rect x='54' y='53' width='2' height='2' fill='%23FFF3A1'/>" +
     "</svg>\")";
 
+  /* Khối CSS nằm giữa hai dòng đánh dấu COZY_START và COZY_END chỉ áp dụng khi <html> có class px-cozy */
+  function scopeCozyCss(css) {
+    return css.replace(/\/\*COZY_START\*\/([\s\S]*?)\/\*COZY_END\*\//g, function (_, block) {
+      return block.split('html.px-mode:not(.sekai-active)').join('html.px-mode.px-cozy:not(.sekai-active)');
+    });
+  }
+
   function injectPixelStyles() {
     if (document.getElementById('px-engine-styles')) return;
     const style = document.createElement('style');
     style.id = 'px-engine-styles';
-    style.textContent = `
+    style.textContent = scopeCozyCss(`
       /* === 1. NÚT CHUYỂN CHẾ ĐỘ TRÊN TOP BAR (PHONG CÁCH HUY HIỆU COZY PIXEL) === */
       #pxModeBtn {
         display: inline-flex;
@@ -332,6 +345,7 @@
         z-index: 9500;
       }
 
+      /*COZY_START*/
       html.px-mode:not(.sekai-active) #pxModeBtn {
         border-radius: 6px !important;
         border: 2.5px solid #3D2621 !important;
@@ -345,6 +359,7 @@
         letter-spacing: 0.5px;
         padding: 0 11px !important;
       }
+      /*COZY_END*/
 
       /* Màn hình hẹp: chỉ hiện icon để nút không bị tràn khỏi top bar */
       @media (max-width: 430px) {
@@ -372,6 +387,8 @@
       #pxAutoCanvas {
         width: 96%;
         height: 96%;
+        position: relative;
+        z-index: 1;
         image-rendering: pixelated;
         image-rendering: crisp-edges;
         animation: pxStepHop 0.85s steps(2, end) infinite;
@@ -381,6 +398,7 @@
         100% { transform: translateY(-3px); }
       }
 
+      /*COZY_START*/
       /* Lớp hiệu ứng nền động (mây / sao / đom đóm) */
       #pxSceneFx {
         display: none;
@@ -450,6 +468,7 @@
         background-repeat: repeat;
         animation: pxTwinkle 1.8s steps(2, end) infinite alternate;
       }
+      /*COZY_END*/
 
       .px-tama-svg {
         width: 100%;
@@ -494,9 +513,7 @@
       /* ==============================================================
          3. BẢNG MÀU & ĐỒ HỌA 16-BIT COZY "FOOD TRUCK PUP" TOÀN APP
          ============================================================== */
-      /* PHẦN A — LUÔN ÁP DỤNG TRONG CHẾ ĐỘ PIXEL: chỉ đổi hình khối & phông chữ, KHÔNG đụng màu theme.
-         Phông nhỏ dùng Chakra Petch (nét sắc, đủ dấu tiếng Việt); VT323 chỉ dùng cho tiêu đề/số lớn
-         vì VT323 ở cỡ chữ nhỏ sẽ bị nhòe. */
+      /* PHẦN A — LUÔN ÁP DỤNG TRONG CHẾ ĐỘ PIXEL: chỉ đổi hình khối & phông chữ, KHÔNG đụng màu theme. */
       html.px-mode:not(.sekai-active) {
         --font-hand: 'Chakra Petch', 'Mali', sans-serif;
         --font-body: 'Chakra Petch', 'Mali', sans-serif;
@@ -568,7 +585,50 @@
         border-radius: 5px !important;
       }
 
-      /*PXP_START*/
+      /* Tiêu đề dùng phông pixel (chỉ đổi phông, màu do theme quyết định) */
+      html.px-mode:not(.sekai-active) h1,
+      html.px-mode:not(.sekai-active) h2,
+      html.px-mode:not(.sekai-active) h3,
+      html.px-mode:not(.sekai-active) .brand-title,
+      html.px-mode:not(.sekai-active) .modal-title,
+      html.px-mode:not(.sekai-active) .pz-title,
+      html.px-mode:not(.sekai-active) .cal-month-title,
+      html.px-mode:not(.sekai-active) .section-title {
+        font-family: 'VT323', monospace !important;
+        letter-spacing: 0.6px !important;
+        font-size: 1.3em;
+        line-height: 1.15;
+      }
+
+      /* Nút Pixel, sân khấu linh vật và vài thành phần: chỉ đổi hình khối, màu theo theme */
+      html.px-mode:not(.px-cozy):not(.sekai-active) #pxModeBtn {
+        border-radius: 6px !important;
+        box-shadow: 0 3px 0 var(--shadow-color, #3D2621) !important;
+        font-family: 'VT323', monospace !important;
+        font-size: 19px !important;
+        letter-spacing: 0.5px;
+      }
+      html.px-mode:not(.px-cozy):not(.sekai-active) #bunnyStage {
+        border-radius: 8px !important;
+        border: 3px solid var(--ink, #3D2621) !important;
+        box-shadow: 0 4px 0 var(--shadow-color, #3D2621) !important;
+      }
+      html.px-mode:not(.px-cozy):not(.sekai-active) .pz-header,
+      html.px-mode:not(.px-cozy):not(.sekai-active) .modal-header {
+        border-radius: 8px !important;
+      }
+      html.px-mode:not(.px-cozy):not(.sekai-active) .mascot-speech,
+      html.px-mode:not(.px-cozy):not(.sekai-active) .speech-bubble,
+      html.px-mode:not(.px-cozy):not(.sekai-active) .pz-tab,
+      html.px-mode:not(.px-cozy):not(.sekai-active) .shop-tab-btn,
+      html.px-mode:not(.px-cozy):not(.sekai-active) .xp-track,
+      html.px-mode:not(.px-cozy):not(.sekai-active) .pz-bar-track,
+      html.px-mode:not(.px-cozy):not(.sekai-active) .energy-track,
+      html.px-mode:not(.px-cozy):not(.sekai-active) .theme-dot {
+        border-radius: 6px !important;
+      }
+
+      /*COZY_START*/
       /* PHẦN C — BẢNG MÀU COZY RIÊNG (chỉ khi bật "Bảng màu Cozy" trong Pixel Studio; đè lên theme) */
       html.px-mode:not(.sekai-active) {
         --px-ink: #3D2621;
@@ -844,6 +904,7 @@
         color: #FFFFFF !important;
         text-shadow: 1px 1px 0 #3D2621 !important;
       }
+      /*COZY_END*/
 
       html.px-mode:not(.sekai-active).px-full-retro body,
       html.px-mode:not(.sekai-active).px-full-retro p,
@@ -1000,18 +1061,22 @@
         justify-content: center;
         overflow: hidden;
       }
+      .px-preview[data-s="none"]   { background-color: var(--surface-soft, #FFF9E6); background-image: none; }
       .px-preview[data-s="crepe"]  { background-image: ${SVG_STAGE_CREPE_SHOP}; }
       .px-preview[data-s="meadow"] { background-image: ${SVG_STAGE_MEADOW}; }
       .px-preview[data-s="island"] { background-image: ${SVG_STAGE_ISLAND}; }
       .px-preview .px-tama-svg {
         width: 116px;
         height: 116px;
+        position: relative;
+        z-index: 1;
         animation: pxStepHop 0.85s steps(2, end) infinite;
       }
       .px-preview-tag {
         position: absolute;
         left: 6px;
         bottom: 5px;
+        z-index: 2;
         padding: 0 6px;
         border-radius: 4px;
         border: 2px solid #3D2621;
@@ -1286,7 +1351,7 @@
           animation: none !important;
         }
       }
-    `;
+    `);
     document.head.appendChild(style);
   }
 
@@ -1355,7 +1420,7 @@
 
   /* ==========================================================================
      PHẦN 4: HƯỚNG 1 — BỘ ÉP PIXEL TỰ ĐỘNG 100% TỦ ĐỒ
-     (Siêu lấy mẫu 4x + màu chủ đạo mỗi ô + bảng màu Cozy + viền sticker trắng)
+     (Siêu lấy mẫu 4x + màu chủ đạo mỗi ô + tách bảng màu Theme/Cozy + viền sticker trắng)
      ========================================================================== */
   let globalRasterSeq = 0;
 
@@ -1424,8 +1489,14 @@
     });
   }
 
+  /* Không bật Cozy: giữ nguyên màu theo theme, chỉ làm tròn nhẹ (8 mức) cho cảm giác pixel */
+  function softQuantize(r, g, b) {
+    const q = function (v) { return Math.max(0, Math.min(255, Math.round(v / 8) * 8)); };
+    return [q(r), q(g), q(b)];
+  }
+
   /* Mỗi ô pixel đích = khối SS×SS điểm ảnh nguồn → chọn màu xuất hiện nhiều nhất (giữ nét viền mảnh) */
-  function downsampleDominant(src, bigW, gridW, gridH, SS) {
+  function downsampleDominant(src, bigW, gridW, gridH, SS, cozy) {
     const out = new Uint8ClampedArray(gridW * gridH * 4);
     const total = SS * SS;
     const minCover = Math.max(3, Math.ceil(total * 0.3));
@@ -1442,6 +1513,7 @@
         let n = 0;
         let opaque = 0;
         let dark = 0;
+        let dR = 0, dG = 0, dB = 0;
 
         for (let sy = 0; sy < SS; sy++) {
           for (let sx = 0; sx < SS; sx++) {
@@ -1449,7 +1521,7 @@
             if (src[i + 3] < 110) continue;
             opaque++;
             const r = src[i], g = src[i + 1], b = src[i + 2];
-            if (isInkish(r, g, b)) dark++;
+            if (isInkish(r, g, b)) { dark++; dR += r; dG += g; dB += b; }
             const key = ((r >> 4) << 8) | ((g >> 4) << 4) | (b >> 4);
             let f = -1;
             for (let k = 0; k < n; k++) { if (keys[k] === key) { f = k; break; } }
@@ -1465,15 +1537,15 @@
 
         let rgb;
         if (dark >= inkNeed) {
-          rgb = INK_RGB;
+          // Viền: bật Cozy -> nâu cà phê cố định; không bật -> giữ màu viền thật của theme/tủ đồ
+          rgb = cozy ? INK_RGB : softQuantize(Math.round(dR / dark), Math.round(dG / dark), Math.round(dB / dark));
         } else {
           let bi = 0;
           for (let k = 1; k < n; k++) { if (cnt[k] > cnt[bi]) bi = k; }
-          rgb = quantizeToCozy(
-            Math.round(sr[bi] / cnt[bi]),
-            Math.round(sg[bi] / cnt[bi]),
-            Math.round(sb[bi] / cnt[bi])
-          );
+          const ar = Math.round(sr[bi] / cnt[bi]);
+          const ag = Math.round(sg[bi] / cnt[bi]);
+          const ab = Math.round(sb[bi] / cnt[bi]);
+          rgb = cozy ? quantizeToCozy(ar, ag, ab) : softQuantize(ar, ag, ab);
         }
 
         const o = (cy * gridW + cx) * 4;
@@ -1499,7 +1571,7 @@
       let serialized = new XMLSerializer().serializeToString(clone);
       serialized = resolveCssVarsInString(serialized);
 
-      const cacheKey = 'v3:' + gridW + 'x' + gridH + ':' + (withDieCut ? '1' : '0') + ':' + serialized.length + ':' + serialized.slice(0, 180) + ':' + serialized.slice(-120);
+      const cacheKey = 'v4:' + (cfg.cozy ? 'c' : 't') + ':' + gridW + 'x' + gridH + ':' + (withDieCut ? '1' : '0') + ':' + serialized.length + ':' + serialized.slice(0, 180) + ':' + serialized.slice(-120);
       if (targetCanvas._pxCacheKey === cacheKey) return;
       targetCanvas._pxCacheKey = cacheKey;
 
@@ -1518,7 +1590,7 @@
           const bctx = big.getContext('2d', { willReadFrequently: true });
           bctx.clearRect(0, 0, bigW, bigH);
           bctx.drawImage(img, 0, 0, bigW, bigH);
-          const cells = downsampleDominant(bctx.getImageData(0, 0, bigW, bigH).data, bigW, gridW, gridH, SUPERSAMPLE);
+          const cells = downsampleDominant(bctx.getImageData(0, 0, bigW, bigH).data, bigW, gridW, gridH, SUPERSAMPLE, !!cfg.cozy);
 
           const pad = withDieCut ? 1 : 0;
           const outW = gridW + pad * 2;
@@ -2811,7 +2883,12 @@
   function spawnPixelSparks(x, y, count) {
     if (!isPixelActive() || !cfg.sparks || isSekaiActive()) return;
     const n = count || 6;
-    const colors = ['#FFD447', '#86C64E', '#67D5B5', '#FF9E44', '#E84A5F', '#FFFFFF'];
+    const themeColors = (!cfg.cozy && window.InkDayPixelTheme && typeof window.InkDayPixelTheme.sparkColors === 'function')
+      ? window.InkDayPixelTheme.sparkColors()
+      : null;
+    const colors = (themeColors && themeColors.length)
+      ? themeColors
+      : ['#FFD447', '#86C64E', '#67D5B5', '#FF9E44', '#E84A5F', '#FFFFFF'];
     for (let i = 0; i < n; i++) {
       const bit = document.createElement('span');
       bit.className = 'px-spark-bit';
@@ -3011,7 +3088,7 @@
           '<button type="button" class="px-studio-close" id="pxStudioCloseBtn">✕</button>' +
         '</div>' +
 
-        '<div class="px-preview" data-s="' + cfg.scene + '">' +
+        '<div class="px-preview" data-s="' + (cfg.cozy ? cfg.scene : 'none') + '">' +
           tamaPreview +
           '<span class="px-preview-tag">XEM TRƯỚC</span>' +
         '</div>' +
@@ -3029,7 +3106,7 @@
             '<div class="px-mode-thumb" style="background:#FFE47A;">👾</div>' +
             '<div style="flex:1;min-width:0;">' +
               '<div class="px-mode-card-title">2. Pixel 100% Tủ Đồ ' + (cfg.mode === 'auto' ? '<span class="px-pill-tag">Đang bật</span>' : '') + '</div>' +
-              '<div class="px-mode-card-desc"><b>Hướng 1:</b> Đồ họa Cozy 16-bit toàn app (nền đồng cỏ, ca-rô mật ong, dock cam quýt) &amp; giữ đủ 100% đồ tủ gốc viền sticker trắng.</div>' +
+              '<div class="px-mode-card-desc"><b>Hướng 1:</b> Biến linh vật &amp; 100% đồ tủ gốc thành pixel sắc nét viền sticker trắng (mặc định giữ nguyên màu theme đang chọn).</div>' +
             '</div>' +
           '</button>' +
 
@@ -3037,7 +3114,7 @@
             '<div class="px-mode-thumb" style="background:#F3D86B;padding:3px;">' + tamaPreview + '</div>' +
             '<div style="flex:1;min-width:0;">' +
               '<div class="px-mode-card-title">3. Cozy Pixel 16-Bit ' + (cfg.mode === 'tamagotchi' ? '<span class="px-pill-tag">Đang bật</span>' : '') + '</div>' +
-              '<div class="px-mode-card-desc"><b>Hướng 2:</b> Chuẩn game <i>Food Truck Pup</i> — Sprite 24×24 viền nâu ấm, đổ bóng, biểu cảm, 3 bối cảnh sân khấu &amp; phụ kiện (' + accLabel + ').</div>' +
+              '<div class="px-mode-card-desc"><b>Hướng 2:</b> Chuẩn game <i>Food Truck Pup</i> — Sprite 24×24 viền nâu ấm, đổ bóng, biểu cảm &amp; phụ kiện (' + accLabel + ').</div>' +
             '</div>' +
           '</button>' +
         '</div>' +
@@ -3045,14 +3122,21 @@
         '<div class="px-opt-panel">' +
           '<div style="font-family:\'VT323\',monospace;font-size:19px;font-weight:700;margin-bottom:4px;">⚙️ TÙY CHỈNH COZY 16-BIT</div>' +
 
-          '<div style="padding:6px 0 9px;border-bottom:2px dashed rgba(61,38,33,0.2);">' +
-            '<div style="font-size:12.5px;font-weight:700;">🖼️ Bối cảnh sân khấu Linh Vật:</div>' +
-            '<div class="px-res-row">' +
-              '<button type="button" class="px-res-btn ' + (cfg.scene === 'crepe' ? 'active' : '') + '" data-px-scene="crepe">🍳 Tiệm Crepe</button>' +
-              '<button type="button" class="px-res-btn ' + (cfg.scene === 'meadow' ? 'active' : '') + '" data-px-scene="meadow">🌼 Đồng Cỏ</button>' +
-              '<button type="button" class="px-res-btn ' + (cfg.scene === 'island' ? 'active' : '') + '" data-px-scene="island">🏝️ Đảo Biển</button>' +
-            '</div>' +
+          '<div class="px-opt-row">' +
+            '<span>🎨 Bảng màu &amp; bối cảnh Cozy (đè lên theme)</span>' +
+            '<button type="button" class="px-switch ' + (cfg.cozy ? 'on' : '') + '" data-px-opt="cozy">' + (cfg.cozy ? 'BẬT' : 'TẮT') + '</button>' +
           '</div>' +
+
+          (cfg.cozy ? (
+            '<div style="padding:6px 0 9px;border-bottom:2px dashed rgba(61,38,33,0.2);">' +
+              '<div style="font-size:12.5px;font-weight:700;">🖼️ Bối cảnh sân khấu Linh Vật:</div>' +
+              '<div class="px-res-row">' +
+                '<button type="button" class="px-res-btn ' + (cfg.scene === 'crepe' ? 'active' : '') + '" data-px-scene="crepe">🍳 Tiệm Crepe</button>' +
+                '<button type="button" class="px-res-btn ' + (cfg.scene === 'meadow' ? 'active' : '') + '" data-px-scene="meadow">🌼 Đồng Cỏ</button>' +
+                '<button type="button" class="px-res-btn ' + (cfg.scene === 'island' ? 'active' : '') + '" data-px-scene="island">🏝️ Đảo Biển</button>' +
+              '</div>' +
+            '</div>'
+          ) : '') +
 
           (cfg.mode === 'tamagotchi' ? (
             '<div style="padding:6px 0 9px;border-bottom:2px dashed rgba(61,38,33,0.2);">' +
@@ -3119,6 +3203,10 @@
     } else {
       const oldBox = modal.querySelector('.px-studio-box');
       if (oldBox) prevScroll = oldBox.scrollTop;
+    }
+
+    if (!cfg.cozy && window.InkDayPixelTheme && typeof window.InkDayPixelTheme.sync === 'function') {
+      window.InkDayPixelTheme.sync();
     }
 
     modal.innerHTML = buildStudioModalHtml();
@@ -3194,10 +3282,15 @@
     html.classList.toggle('px-mode', isPixelActive());
     html.classList.toggle('px-auto', cfg.mode === 'auto');
     html.classList.toggle('px-tama', cfg.mode === 'tamagotchi');
+    html.classList.toggle('px-cozy', isPixelActive() && cfg.cozy);
+    html.setAttribute('data-px-cozy', cfg.cozy ? '1' : '0');
     html.classList.toggle('px-crt-on', isPixelActive() && cfg.crt);
     html.classList.toggle('px-full-retro', isPixelActive() && cfg.fullRetroFont);
     html.setAttribute('data-px-scene', cfg.scene || 'crepe');
     updateModeButtonLabel();
+    if (!cfg.cozy && window.InkDayPixelTheme && typeof window.InkDayPixelTheme.sync === 'function') {
+      window.InkDayPixelTheme.sync();
+    }
   }
 
   function setPixelMode(mode) {
@@ -3208,7 +3301,7 @@
     refreshMascotVisual();
 
     if (typeof showToast === 'function') {
-      if (mode === 'auto') showToast('👾 Đã bật Cozy Pixel 100% Tủ Đồ!');
+      if (mode === 'auto') showToast('👾 Đã bật Pixel 100% Tủ Đồ!');
       else if (mode === 'tamagotchi') showToast('🐾 Đã bật Cozy Pixel 16-Bit!');
       else showToast('✏️ Đã trở về giao diện Nét Vẽ gốc!');
     }
@@ -3469,5 +3562,464 @@
     document.addEventListener('DOMContentLoaded', bootPixelEngine);
   } else {
     bootPixelEngine();
+  }
+})();
+
+/* ============================================================================
+   INKDAY PIXEL THEME BRIDGE v1.0 (Tích hợp trực tiếp vào pixel.js)
+   Tự lấy mẫu màu thật của theme đang chạy -> xuất biến --pxt-* cho Studio,
+   hiệu ứng chạm, viền khối 3D, sân khấu dither & ép pixel theo bội số nguyên.
+   Công tắc phụ: thêm class "pxt-flat" vào <html> để tắt viền khối 3D.
+   ============================================================================ */
+(function () {
+  'use strict';
+
+  if (window.__INKDAY_PIXEL_THEME_LOADED__) return;
+  window.__INKDAY_PIXEL_THEME_LOADED__ = true;
+
+  var CARD_SELECTORS = ['.sketch-card', '.mascot-card', '.calendar-card', '.task-card', '.control-strip'];
+  var ACCENT_SELECTORS = ['.sketch-btn.primary', '.pz-btn.primary', '.sketch-btn', '.pz-btn', '.stat-pill', '.bottom-dock'];
+  var WHITE = { r: 255, g: 255, b: 255 };
+  var BLACK = { r: 0, g: 0, b: 0 };
+  var FALLBACK_INK = { r: 61, g: 38, b: 33 };
+
+  var stats = { sync: 0, fit: 0 };
+  var palette = null;
+  var lastSig = '';
+
+  /* --- 1. Tiện ích màu --- */
+  function clamp255(v) { return Math.max(0, Math.min(255, Math.round(v))); }
+
+  function parseCssColor(input) {
+    var s = String(input == null ? '' : input).trim().toLowerCase();
+    if (!s || s === 'transparent') return null;
+    var m = s.match(/^rgba?\(\s*([\d.]+)(%?)[\s,]+([\d.]+)(%?)[\s,]+([\d.]+)(%?)(?:\s*[,/]\s*([\d.]+)(%?))?\s*\)$/);
+    if (m) {
+      var ch = function (v, p) { return p ? parseFloat(v) * 2.55 : parseFloat(v); };
+      return {
+        r: clamp255(ch(m[1], m[2])), g: clamp255(ch(m[3], m[4])), b: clamp255(ch(m[5], m[6])),
+        a: m[7] === undefined ? 1 : parseFloat(m[7]) / (m[8] ? 100 : 1)
+      };
+    }
+    m = s.match(/^color\(\s*srgb\s+([\d.]+)\s+([\d.]+)\s+([\d.]+)(?:\s*\/\s*([\d.]+)(%?))?\s*\)$/);
+    if (m) {
+      return {
+        r: clamp255(parseFloat(m[1]) * 255), g: clamp255(parseFloat(m[2]) * 255), b: clamp255(parseFloat(m[3]) * 255),
+        a: m[4] === undefined ? 1 : parseFloat(m[4]) / (m[5] ? 100 : 1)
+      };
+    }
+    m = s.match(/^#([0-9a-f]{3}|[0-9a-f]{6}|[0-9a-f]{8})$/);
+    if (m) {
+      var h = m[1];
+      if (h.length === 3) h = h.charAt(0) + h.charAt(0) + h.charAt(1) + h.charAt(1) + h.charAt(2) + h.charAt(2);
+      return {
+        r: parseInt(h.slice(0, 2), 16), g: parseInt(h.slice(2, 4), 16), b: parseInt(h.slice(4, 6), 16),
+        a: h.length === 8 ? parseInt(h.slice(6, 8), 16) / 255 : 1
+      };
+    }
+    return null;
+  }
+
+  function relLum(c) {
+    var f = function (v) { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); };
+    return 0.2126 * f(c.r) + 0.7152 * f(c.g) + 0.0722 * f(c.b);
+  }
+
+  function contrast(a, b) {
+    var la = relLum(a), lb = relLum(b);
+    return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
+  }
+
+  function mix(a, b, t) {
+    return { r: clamp255(a.r + (b.r - a.r) * t), g: clamp255(a.g + (b.g - a.g) * t), b: clamp255(a.b + (b.b - a.b) * t) };
+  }
+
+  function hex(c) {
+    var h = function (v) { var s = clamp255(v).toString(16); return s.length < 2 ? '0' + s : s; };
+    return '#' + h(c.r) + h(c.g) + h(c.b);
+  }
+
+  function rgba(c, a) { return 'rgba(' + c.r + ',' + c.g + ',' + c.b + ',' + a + ')'; }
+
+  /* --- 2. Lấy mẫu màu theme & xuất biến --pxt-* --- */
+  function readBg(el) {
+    if (!el) return null;
+    var c = parseCssColor(getComputedStyle(el).backgroundColor);
+    return c && c.a > 0.05 ? c : null;
+  }
+
+  function firstEl(selectors) {
+    for (var i = 0; i < selectors.length; i++) {
+      var el = document.querySelector(selectors[i]);
+      if (el) return el;
+    }
+    return null;
+  }
+
+  function firstBg(selectors) {
+    for (var i = 0; i < selectors.length; i++) {
+      var el = document.querySelector(selectors[i]);
+      var c = readBg(el);
+      if (c) return c;
+    }
+    return null;
+  }
+
+  function samplePalette() {
+    var html = document.documentElement;
+    var body = document.body;
+    var bg = readBg(body) || readBg(html) || { r: 255, g: 255, b: 255 };
+
+    var cardEl = firstEl(CARD_SELECTORS);
+    var card = firstBg(CARD_SELECTORS) || bg;
+
+    var ink = parseCssColor(getComputedStyle(cardEl || body).color) || FALLBACK_INK;
+    if (contrast(ink, card) < 3) ink = contrast(BLACK, card) >= contrast(WHITE, card) ? BLACK : WHITE;
+
+    var line = ink;
+    if (cardEl) {
+      var cs = getComputedStyle(cardEl);
+      var bw = parseFloat(cs.borderTopWidth) || 0;
+      var bc = parseCssColor(cs.borderTopColor);
+      if (bw > 0 && bc && bc.a > 0.05) line = bc;
+    }
+
+    var accent = firstBg(ACCENT_SELECTORS);
+    if (!accent || contrast(accent, card) < 1.25) accent = mix(card, ink, 0.28);
+
+    var onAccent = contrast(ink, accent) >= contrast(WHITE, accent) ? ink : WHITE;
+    if (contrast(onAccent, accent) < 3) onAccent = contrast(BLACK, accent) >= contrast(WHITE, accent) ? BLACK : WHITE;
+
+    var dark = relLum(bg) < 0.2;
+    return {
+      bg: bg, card: card, ink: ink, line: line, accent: accent, onAccent: onAccent, dark: dark,
+      panel2: mix(card, ink, 0.06),
+      soft: mix(card, accent, 0.2),
+      foot: mix(card, accent, 0.35)
+    };
+  }
+
+  function publish(p) {
+    var sig = [hex(p.bg), hex(p.card), hex(p.ink), hex(p.line), hex(p.accent), hex(p.onAccent), p.dark ? 'd' : 'l'].join('|');
+    if (sig === lastSig) return false;
+    lastSig = sig;
+
+    var st = document.documentElement.style;
+    st.setProperty('--pxt-bg', hex(p.bg));
+    st.setProperty('--pxt-card', hex(p.card));
+    st.setProperty('--pxt-ink', hex(p.ink));
+    st.setProperty('--pxt-line', hex(p.line));
+    st.setProperty('--pxt-accent', hex(p.accent));
+    st.setProperty('--pxt-on-accent', hex(p.onAccent));
+    st.setProperty('--pxt-panel2', hex(p.panel2));
+    st.setProperty('--pxt-soft', hex(p.soft));
+    st.setProperty('--pxt-foot', hex(p.foot));
+    st.setProperty('--pxt-sticker', hex(p.card));
+    st.setProperty('--pxt-hair', rgba(p.ink, 0.22));
+    st.setProperty('--pxt-hi', p.dark ? 'rgba(255,255,255,0.14)' : 'rgba(255,255,255,0.36)');
+    st.setProperty('--pxt-lo', p.dark ? 'rgba(0,0,0,0.38)' : 'rgba(0,0,0,0.12)');
+
+    var scheme = p.dark ? 'dark' : 'light';
+    if (document.documentElement.getAttribute('data-pxt-scheme') !== scheme) {
+      document.documentElement.setAttribute('data-pxt-scheme', scheme);
+    }
+    return true;
+  }
+
+  var themeObs = null;
+  var t1 = null;
+  var t2 = null;
+
+  function syncPalette() {
+    if (!document.body) return;
+    if (document.documentElement.classList.contains('px-cozy')) return;
+    stats.sync++;
+    try {
+      palette = samplePalette();
+      publish(palette);
+    } catch (_) {}
+    if (themeObs) themeObs.takeRecords();
+  }
+
+  function scheduleSync() {
+    clearTimeout(t1);
+    clearTimeout(t2);
+    t1 = setTimeout(syncPalette, 120);
+    t2 = setTimeout(syncPalette, 520);
+  }
+
+  function getPalette() {
+    if (!palette) syncPalette();
+    return palette;
+  }
+
+  function sparkColors() {
+    var p = getPalette();
+    if (!p) return null;
+    return [
+      hex(p.accent), hex(mix(p.accent, WHITE, 0.45)), hex(mix(p.accent, p.ink, 0.3)),
+      hex(p.card), hex(mix(p.card, p.accent, 0.5)), hex(p.ink)
+    ];
+  }
+
+  /* --- 3. Ép pixel nguyên (bội số điểm ảnh thiết bị) --- */
+  function pickSize(avail, grid, dpr) {
+    if (!(avail > 0) || !(grid > 0)) return 0;
+    var raw = (avail * dpr) / grid;
+    if (raw < 1) return 0;
+    var down = Math.floor(raw);
+    var up = down + 1;
+    if (up / raw <= 1.05) return (up * grid) / dpr;
+    if (down / raw >= 0.8) return (down * grid) / dpr;
+    return 0;
+  }
+
+  function gridOf(el) {
+    if (el.tagName && el.tagName.toLowerCase() === 'canvas') {
+      return el.width > 0 && el.width <= 128 ? el.width : 0;
+    }
+    var vb = (el.getAttribute && el.getAttribute('viewBox')) || '';
+    var parts = vb.split(/[\s,]+/);
+    var w = parseFloat(parts[2]);
+    return w > 0 ? w : 0;
+  }
+
+  function availOf(el) {
+    var parent = el.parentElement;
+    if (!parent) return 0;
+    var cs = getComputedStyle(parent);
+    var padX = (parseFloat(cs.paddingLeft) || 0) + (parseFloat(cs.paddingRight) || 0);
+    var padY = (parseFloat(cs.paddingTop) || 0) + (parseFloat(cs.paddingBottom) || 0);
+    var avail = Math.min(parent.clientWidth - padX, parent.clientHeight - padY);
+    if (parent.id === 'pxMascotLayer') avail *= 0.96;
+    if (el.closest && el.closest('.px-preview')) avail = Math.min(avail, 116);
+    return avail;
+  }
+
+  function fitOne(el) {
+    var grid = gridOf(el);
+    var size = grid ? pickSize(availOf(el), grid, window.devicePixelRatio || 1) : 0;
+    stats.fit++;
+    if (size > 0) {
+      el.style.width = size + 'px';
+      el.style.height = size + 'px';
+    } else if (el.style.width || el.style.height) {
+      el.style.width = '';
+      el.style.height = '';
+    }
+  }
+
+  function fitAll() {
+    var list = document.querySelectorAll(
+      '#pxMascotLayer #pxAutoCanvas, #pxMascotLayer .px-tama-svg, ' +
+      '#pxStudioModal .px-preview .px-tama-svg, #pxStudioModal .px-mode-thumb .px-tama-svg'
+    );
+    for (var i = 0; i < list.length; i++) fitOne(list[i]);
+  }
+
+  var fitRaf = 0;
+  function scheduleFit() {
+    if (fitRaf) return;
+    fitRaf = window.requestAnimationFrame(function () {
+      fitRaf = 0;
+      fitAll();
+    });
+  }
+
+  /* --- 4. CSS theo theme (chỉ áp dụng khi KHÔNG bật Cozy) --- */
+  var DITHER_GROUND =
+    "url(\"data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='8' height='8' shape-rendering='crispEdges'>" +
+    "<rect width='4' height='4' fill='black' opacity='0.07'/><rect x='4' y='4' width='4' height='4' fill='black' opacity='0.07'/></svg>\")";
+
+  var PIXEL_SHADOW =
+    "url(\"data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='16' height='4' viewBox='0 0 16 4' preserveAspectRatio='none' shape-rendering='crispEdges'>" +
+    "<rect x='4' width='8' height='1' fill='black'/><rect x='1' y='1' width='14' height='2' fill='black'/><rect x='4' y='3' width='8' height='1' fill='black'/></svg>\")";
+
+  function buildCss() {
+    var PX = 'html.px-mode:not(.px-cozy):not(.sekai-active)';
+    var NF = PX + ':not(.pxt-flat)';
+    var ST = 'html[data-px-cozy="0"]';
+    return [
+      /* 1. Hiệu ứng chạm / tâm trạng / bình hoa theo màu theme */
+      'html:not(.px-cozy) .px-spark-bit { border-color: var(--pxt-ink, #3D2621) !important; box-shadow: 0 0 0 1px var(--pxt-sticker, #FFFFFF) !important; }',
+      'html:not(.px-cozy) .px-pop-tag, html:not(.px-cozy) .px-tama-mood-pop {',
+      '  background: var(--pxt-accent, #67D5B5) !important; color: var(--pxt-on-accent, #3D2621) !important; text-shadow: none !important;',
+      '  border-color: var(--pxt-ink, #3D2621) !important; box-shadow: 0 0 0 1.5px var(--pxt-sticker, #FFFFFF) !important; }',
+      PX + ' #ghMascotVase { filter: drop-shadow(0 0 1.5px var(--pxt-sticker, #FFFFFF)) drop-shadow(0 2px 0 var(--pxt-ink, #3D2621)) !important; }',
+
+      /* 2. Viền khối 3D trong suốt (sáng/tối tự thích nghi, không đổi màu theme) */
+      NF + ' .sketch-card, ' + NF + ' .mascot-card, ' + NF + ' .calendar-card, ' + NF + ' .task-card, ' + NF + ' .control-strip,',
+      NF + ' #inkdayCountdownBox, ' + NF + ' #inkdayUtilityTray, ' + NF + ' .pz-modal, ' + NF + ' .modal-sheet {',
+      '  box-shadow: inset 0 2px 0 var(--pxt-hi, rgba(255,255,255,0.3)), inset 0 -2px 0 var(--pxt-lo, rgba(0,0,0,0.1)), 0 5px 0 var(--shadow-color, #3D2621) !important; }',
+      NF + ' .bottom-dock { box-shadow: inset 0 2px 0 var(--pxt-hi, rgba(255,255,255,0.3)), inset 0 -2px 0 var(--pxt-lo, rgba(0,0,0,0.1)), 0 5px 0 var(--shadow-color, #3D2621) !important; }',
+      NF + ' .sketch-btn, ' + NF + ' .pz-btn, ' + NF + ' .tidy-adopted-btn, ' + NF + ' .tidy-toggle-btn, ' + NF + ' .cd-mini-btn {',
+      '  box-shadow: inset 0 2px 0 var(--pxt-hi, rgba(255,255,255,0.3)), inset 0 -2px 0 var(--pxt-lo, rgba(0,0,0,0.14)), 0 3px 0 var(--shadow-color, #3D2621) !important; }',
+      NF + ' .sketch-btn:active, ' + NF + ' .pz-btn:active, ' + NF + ' .tidy-adopted-btn:active {',
+      '  box-shadow: inset 0 2px 0 var(--pxt-lo, rgba(0,0,0,0.14)), 0 0 0 var(--shadow-color, #3D2621) !important; }',
+
+      /* 3. Vòng focus kiểu pixel */
+      'html.px-mode:not(.px-cozy) :where(button, [role="button"], input, textarea, select, a):focus-visible {',
+      '  outline: 3px solid var(--pxt-accent, currentColor); outline-offset: 2px; }',
+
+      /* 4. Sân khấu theo theme: dải đất dither + bóng pixel dưới linh vật (Hướng 1) */
+      PX + ' #pxSceneFx { display: block; top: auto; bottom: 0; height: 24%; background-image: ' + DITHER_GROUND + ';',
+      '  background-size: 8px 8px; background-repeat: repeat; animation: none; image-rendering: pixelated;',
+      '  border-top: 2px solid var(--pxt-hair, rgba(0,0,0,0.2)); }',
+      'html.px-mode.px-auto:not(.px-cozy):not(.sekai-active) #pxMascotLayer::before {',
+      "  content: ''; position: absolute; left: 22%; right: 22%; bottom: 7%; height: 4%; min-height: 4px; pointer-events: none; z-index: 0;",
+      '  background-image: ' + PIXEL_SHADOW + '; background-size: 100% 100%; image-rendering: pixelated; opacity: 0.16; }',
+
+      /* 5. Pixel Studio theo theme (khi Cozy tắt) */
+      ST + ' #pxStudioModal { background: rgba(0, 0, 0, 0.5); }',
+      ST + ' .px-studio-box { background-color: var(--pxt-card, #FFF9E6); background-image: none; color: var(--pxt-ink, #3D2621);',
+      '  border-color: var(--pxt-line, #3D2621); box-shadow: 0 0 0 3px var(--pxt-sticker, #FFFFFF), 0 6px 0 3px var(--pxt-line, #3D2621); }',
+      ST + ' .px-studio-head { background-color: var(--pxt-accent, #FF9E44); background-image: none; border-color: var(--pxt-line, #3D2621); box-shadow: 0 0 0 2px var(--pxt-sticker, #FFFFFF); }',
+      ST + ' .px-studio-title { color: var(--pxt-on-accent, #FFFFFF) !important; text-shadow: none !important; }',
+      ST + ' .px-studio-close { background: var(--pxt-card, #FFFFFF); color: var(--pxt-ink, #3D2621); border-color: var(--pxt-line, #3D2621); box-shadow: 0 0 0 1.5px var(--pxt-sticker, #FFFFFF); }',
+      ST + ' .px-preview { border-color: var(--pxt-line, #3D2621); box-shadow: 0 0 0 2.5px var(--pxt-sticker, #FFFFFF), 0 4px 0 2.5px var(--pxt-line, #3D2621); }',
+      ST + ' .px-preview[data-s="none"] { background-color: var(--pxt-bg, #FFF9E6); background-image: none; }',
+      ST + ' .px-preview[data-s="none"]::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 26%; pointer-events: none; z-index: 0;',
+      '  background-image: ' + DITHER_GROUND + '; background-size: 8px 8px; image-rendering: pixelated; border-top: 2px solid var(--pxt-hair, rgba(0,0,0,0.2)); }',
+      ST + ' .px-preview > .px-tama-svg { position: relative; z-index: 1; }',
+      ST + ' .px-preview-tag { z-index: 2; background: var(--pxt-card, #FFE47A); color: var(--pxt-ink, #3D2621); border-color: var(--pxt-line, #3D2621); box-shadow: 0 0 0 1.5px var(--pxt-sticker, #FFFFFF); }',
+      ST + ' .px-mode-card { background: var(--pxt-card, #FFF9E6); color: var(--pxt-ink, #3D2621); border-color: var(--pxt-line, #3D2621);',
+      '  box-shadow: inset 0 -3px 0 var(--pxt-panel2, #EEDDB8), 0 0 0 2px var(--pxt-sticker, #FFFFFF), 0 3px 0 2px var(--pxt-line, #3D2621); }',
+      ST + ' .px-mode-card.active { background: var(--pxt-accent, #86C64E); color: var(--pxt-on-accent, #FFFFFF);',
+      '  box-shadow: inset 0 3px 0 var(--pxt-hi, rgba(255,255,255,0.3)), inset 0 -3px 0 var(--pxt-lo, rgba(0,0,0,0.16)), 0 0 0 2.5px var(--pxt-sticker, #FFFFFF), 0 4px 0 2.5px var(--pxt-line, #3D2621); }',
+      ST + ' .px-mode-card.active .px-mode-card-title { color: var(--pxt-on-accent, #FFFFFF) !important; text-shadow: none !important; }',
+      ST + ' .px-mode-card .px-mode-card-desc { color: var(--pxt-ink, #6B4C3E); opacity: 0.78; }',
+      ST + ' .px-mode-card.active .px-mode-card-desc { color: var(--pxt-on-accent, #FFFDE7); opacity: 0.92; }',
+      ST + ' .px-mode-thumb { background: var(--pxt-panel2, #FFFDF6) !important; border-color: var(--pxt-line, #3D2621); box-shadow: 0 0 0 1.5px var(--pxt-sticker, #FFFFFF); }',
+      ST + ' .px-pill-tag { background: var(--pxt-soft, #FFE47A); color: var(--pxt-ink, #3D2621); border-color: var(--pxt-line, #3D2621); }',
+      ST + ' .px-opt-panel { background: var(--pxt-panel2, #FFF9E6); border-color: var(--pxt-line, #3D2621); box-shadow: 0 0 0 2px var(--pxt-sticker, #FFFFFF); }',
+      ST + ' .px-opt-row { border-bottom-color: var(--pxt-hair, rgba(61,38,33,0.2)); }',
+      ST + ' .px-opt-panel > div[style*="dashed"] { border-bottom-color: var(--pxt-hair, rgba(61,38,33,0.2)) !important; }',
+      ST + ' .px-switch { background: var(--pxt-panel2, #E6D7C3); color: var(--pxt-ink, #3D2621); border-color: var(--pxt-line, #3D2621);',
+      '  box-shadow: inset 0 -2px 0 var(--pxt-hair, #C9B6A1), 0 0 0 1.5px var(--pxt-sticker, #FFFFFF); }',
+      ST + ' .px-switch.on { background: var(--pxt-accent, #86C64E); color: var(--pxt-on-accent, #FFFFFF); text-shadow: none;',
+      '  box-shadow: inset 0 2px 0 var(--pxt-hi, rgba(255,255,255,0.3)), inset 0 -2px 0 var(--pxt-lo, rgba(0,0,0,0.16)), 0 0 0 1.5px var(--pxt-sticker, #FFFFFF); }',
+      ST + ' .px-res-btn { background: var(--pxt-card, #FFFFFF); color: var(--pxt-ink, #3D2621); border-color: var(--pxt-line, #3D2621); box-shadow: 0 2px 0 var(--pxt-line, #3D2621); }',
+      ST + ' .px-res-btn.active { background: var(--pxt-accent, #FF9E44); color: var(--pxt-on-accent, #FFFFFF); text-shadow: none; }',
+      ST + ' .px-status-foot { background: var(--pxt-foot, #67D5B5); color: var(--pxt-ink, #1B4236); border-color: var(--pxt-line, #3D2621);',
+      '  box-shadow: inset 0 2px 0 var(--pxt-hi, rgba(255,255,255,0.3)), 0 0 0 2px var(--pxt-sticker, #FFFFFF); }'
+    ].join('\n');
+  }
+
+  function injectStyles() {
+    if (document.getElementById('pxt-styles')) return;
+    var style = document.createElement('style');
+    style.id = 'pxt-styles';
+    style.textContent = buildCss();
+    document.head.appendChild(style);
+  }
+
+  /* --- 5. Quan sát DOM, hook & khởi chạy --- */
+  function observeStage() {
+    var stage = document.getElementById('bunnyStage');
+    if (!stage || stage.getAttribute('data-pxt-observed')) return;
+    stage.setAttribute('data-pxt-observed', '1');
+    try {
+      new MutationObserver(scheduleFit).observe(stage, {
+        childList: true, subtree: true, attributes: true, attributeFilter: ['width', 'height']
+      });
+    } catch (_) {}
+    if (typeof window.ResizeObserver === 'function') {
+      try { new window.ResizeObserver(scheduleFit).observe(stage); } catch (_) {}
+    }
+    scheduleFit();
+  }
+
+  function observeStudio() {
+    var modal = document.getElementById('pxStudioModal');
+    if (!modal || modal.getAttribute('data-pxt-observed')) return;
+    modal.setAttribute('data-pxt-observed', '1');
+    if (!palette) syncPalette();
+    try {
+      new MutationObserver(scheduleFit).observe(modal, { childList: true });
+    } catch (_) {}
+    scheduleFit();
+  }
+
+  function attachAll() {
+    observeStage();
+    observeStudio();
+  }
+
+  function installThemeObservers() {
+    if (themeObs) return;
+    try {
+      themeObs = new MutationObserver(scheduleSync);
+      themeObs.observe(document.documentElement, { attributes: true, attributeFilter: ['class', 'data-theme', 'style', 'data-px-cozy'] });
+      if (document.body) themeObs.observe(document.body, { attributes: true, attributeFilter: ['class', 'data-theme', 'style'] });
+    } catch (_) {}
+
+    try {
+      new MutationObserver(function () { observeStudio(); }).observe(document.body, { childList: true });
+    } catch (_) {}
+
+    try {
+      var mq = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)');
+      if (mq) {
+        if (mq.addEventListener) mq.addEventListener('change', scheduleSync);
+        else if (mq.addListener) mq.addListener(scheduleSync);
+      }
+    } catch (_) {}
+  }
+
+  function wrapOnce(name) {
+    var fn = window[name];
+    if (typeof fn !== 'function' || fn._pxtWrapped) return;
+    var wrapped = function () {
+      var out = fn.apply(this, arguments);
+      scheduleSync();
+      scheduleFit();
+      return out;
+    };
+    wrapped._pxtWrapped = true;
+    Object.keys(fn).forEach(function (k) { wrapped[k] = fn[k]; });
+    window[name] = wrapped;
+  }
+
+  function installHooks() {
+    wrapOnce('renderStatsAndTheme');
+  }
+
+  function boot() {
+    injectStyles();
+    installThemeObservers();
+    syncPalette();
+    attachAll();
+    installHooks();
+    window.addEventListener('resize', scheduleFit, { passive: true });
+    window.addEventListener('orientationchange', scheduleFit, { passive: true });
+    document.addEventListener('visibilitychange', function () {
+      if (!document.hidden) { scheduleSync(); scheduleFit(); }
+    });
+
+    [400, 1200, 2600, 4500].forEach(function (delay) {
+      setTimeout(function () {
+        installHooks();
+        attachAll();
+        syncPalette();
+        scheduleFit();
+      }, delay);
+    });
+  }
+
+  window.InkDayPixelTheme = {
+    version: '1.0',
+    sync: syncPalette,
+    getPalette: getPalette,
+    sparkColors: sparkColors,
+    fit: fitAll,
+    _pickSize: pickSize,
+    _parseColor: parseCssColor,
+    _stats: stats
+  };
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', boot);
+  } else {
+    boot();
   }
 })();
