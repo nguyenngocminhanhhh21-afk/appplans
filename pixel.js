@@ -352,7 +352,7 @@
         background-image: ${SVG_MINT_DIAMOND} !important;
         background-color: #67D5B5 !important;
         color: #FFFFFF !important;
-        text-shadow: 1.5px 1.5px 0 #3D2621, -1px -1px 0 #3D2621, 1px -1px 0 #3D2621, -1px 1px 0 #3D2621 !important;
+        text-shadow: 1px 1px 0 #3D2621 !important;
         box-shadow: 0 0 0 2px #FFFFFF, 0 3px 0 2px #3D2621 !important;
         font-family: 'VT323', monospace !important;
         font-size: 19px !important;
@@ -746,7 +746,7 @@
           0 5px 0 3px rgba(61, 38, 33, 0.9) !important;
       }
 
-      /* Các nút chính -> Nút Cỏ Xanh nổi khối 16-bit */
+      /* Các nút chính -> Nút Cỏ Xanh nổi khối 16-bit (chữ sắc nét, không nhòe dấu tiếng Việt) */
       html.px-mode:not(.sekai-active) .sketch-btn,
       html.px-mode:not(.sekai-active) .pz-btn,
       html.px-mode:not(.sekai-active) .tidy-adopted-btn,
@@ -756,16 +756,22 @@
         border: 2.5px solid #3D2621 !important;
         background: #86C64E !important;
         color: #FFFFFF !important;
-        text-shadow: 1.5px 1.5px 0 #3D2621, -1px -1px 0 #3D2621, 1px -1px 0 #3D2621, -1px 1px 0 #3D2621 !important;
+        text-shadow: 1px 1px 0 #3D2621 !important;
         box-shadow:
           inset 0 3px 0 #B5E673,
           inset 0 -3px 0 #5E9A32,
           0 0 0 2px #FFFFFF,
           0 3px 0 2px #3D2621 !important;
-        font-family: 'VT323', 'Chakra Petch', monospace !important;
-        font-size: 17.5px !important;
-        letter-spacing: 0.4px !important;
+        font-family: 'Chakra Petch', 'Mali', sans-serif !important;
+        font-weight: 700 !important;
+        letter-spacing: 0.15px !important;
         transition: transform 0.06s steps(2, end), box-shadow 0.06s steps(2, end) !important;
+      }
+
+      /* Nút có nền sáng / chữ tối (Tiện ích, Phố Xu, Sổ Có Hồn...): bỏ hoàn toàn bóng chữ tối để không dính cục */
+      html.px-mode:not(.sekai-active) .px-dark-ink,
+      html.px-mode:not(.sekai-active) .px-dark-ink * {
+        text-shadow: none !important;
       }
 
       /* Nút Primary (Thêm Lịch / Xác nhận) -> Đỏ Dâu nổi bật */
@@ -1326,11 +1332,11 @@
           letter-spacing: 0 !important;
         }
         html.px-mode:not(.sekai-active) .pz-btn {
-          font-size: 14px !important;
+          font-size: 12.5px !important;
           padding: 6px 7px !important;
         }
         html.px-mode:not(.sekai-active) .bottom-dock .sketch-btn {
-          font-size: 14.5px !important;
+          font-size: 12.5px !important;
           padding: 7px 6px !important;
           white-space: nowrap !important;
         }
@@ -3205,7 +3211,7 @@
       if (oldBox) prevScroll = oldBox.scrollTop;
     }
 
-    if (!cfg.cozy && window.InkDayPixelTheme && typeof window.InkDayPixelTheme.sync === 'function') {
+    if (window.InkDayPixelTheme && typeof window.InkDayPixelTheme.sync === 'function') {
       window.InkDayPixelTheme.sync();
     }
 
@@ -3730,8 +3736,70 @@
   var t1 = null;
   var t2 = null;
 
+  var BTN_CONTRAST_SELECTOR = '.sketch-btn, .pz-btn, .tidy-adopted-btn, .tidy-toggle-btn, .cd-mini-btn, .bottom-dock button, #inkdayUtilityTray button';
+  var btnFixRaf = 0;
+
+  function fixButtonTextContrast() {
+    if (!document.body) return;
+    var html = document.documentElement;
+    var isCozy = html.classList.contains('px-mode') &&
+                 html.classList.contains('px-cozy') &&
+                 !html.classList.contains('sekai-active');
+    var btns = document.querySelectorAll(BTN_CONTRAST_SELECTOR);
+    for (var i = 0; i < btns.length; i++) {
+      var btn = btns[i];
+      if (!isCozy) {
+        if (btn.classList.contains('px-dark-ink')) btn.classList.remove('px-dark-ink');
+        if (btn.getAttribute('data-px-shadow-fixed') === '1') {
+          btn.style.removeProperty('text-shadow');
+          if (btn.getAttribute('data-px-color-fixed') === '1') {
+            btn.style.removeProperty('color');
+            btn.removeAttribute('data-px-color-fixed');
+          }
+          btn.removeAttribute('data-px-shadow-fixed');
+        }
+        continue;
+      }
+      var cs = getComputedStyle(btn);
+      var col = parseCssColor(cs.color);
+      var bg = parseCssColor(cs.backgroundColor);
+      var isDarkText = col ? (relLum(col) < 0.45) : false;
+      var isLightBg = (bg && bg.a > 0.2) ? (relLum(bg) > 0.65) : false;
+      if (isDarkText || isLightBg) {
+        if (!btn.classList.contains('px-dark-ink')) btn.classList.add('px-dark-ink');
+        if (btn.getAttribute('data-px-shadow-fixed') !== '1') {
+          btn.style.setProperty('text-shadow', 'none', 'important');
+          btn.setAttribute('data-px-shadow-fixed', '1');
+        }
+        if (isLightBg && !isDarkText && btn.getAttribute('data-px-color-fixed') !== '1') {
+          btn.style.setProperty('color', '#3D2621', 'important');
+          btn.setAttribute('data-px-color-fixed', '1');
+        }
+      } else {
+        if (btn.classList.contains('px-dark-ink')) btn.classList.remove('px-dark-ink');
+        if (btn.getAttribute('data-px-shadow-fixed') === '1') {
+          btn.style.removeProperty('text-shadow');
+          if (btn.getAttribute('data-px-color-fixed') === '1') {
+            btn.style.removeProperty('color');
+            btn.removeAttribute('data-px-color-fixed');
+          }
+          btn.removeAttribute('data-px-shadow-fixed');
+        }
+      }
+    }
+  }
+
+  function scheduleBtnFix() {
+    if (btnFixRaf) return;
+    btnFixRaf = window.requestAnimationFrame(function () {
+      btnFixRaf = 0;
+      fixButtonTextContrast();
+    });
+  }
+
   function syncPalette() {
     if (!document.body) return;
+    scheduleBtnFix();
     if (document.documentElement.classList.contains('px-cozy')) return;
     stats.sync++;
     try {
@@ -3954,8 +4022,15 @@
     } catch (_) {}
 
     try {
-      new MutationObserver(function () { observeStudio(); }).observe(document.body, { childList: true });
+      new MutationObserver(function () {
+        observeStudio();
+        scheduleBtnFix();
+      }).observe(document.body, { childList: true });
     } catch (_) {}
+
+    document.addEventListener('click', function () {
+      setTimeout(scheduleBtnFix, 60);
+    }, true);
 
     try {
       var mq = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)');
@@ -4012,6 +4087,7 @@
     getPalette: getPalette,
     sparkColors: sparkColors,
     fit: fitAll,
+    fixButtons: fixButtonTextContrast,
     _pickSize: pickSize,
     _parseColor: parseCssColor,
     _stats: stats
