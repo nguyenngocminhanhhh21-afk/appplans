@@ -1,5 +1,8 @@
 /* ============================================================================
-   INKDAY PLAZA ADD-ON v1.7 ("PHỐ XU" — FULL BỘ TAROT 78 LÁ + 12 LOÀI HOA + MOBILE)
+   INKDAY PLAZA ADD-ON v2.1 ("PHỐ XU" — TAROT READER PRO 78 LÁ ẢNH THẬT + 12 LOÀI HOA)
+   v2.1 TAROT READER PRO (chỉ đại tu Tab 3, 4 gian hàng còn lại giữ nguyên):
+   - Lá Ngược tỷ lệ 50/50; chọn lá không làm quạt bài nhảy về đầu; lật 3D không bị cắt ngang
+   - Ảnh lá bài nào cũng tải lười + có giao diện dự phòng; hỗ trợ html.px-mode; cú pháp tối đa ES2017
    v1.7 SỬA LỖI & NÂNG CẤP (giữ nguyên toàn bộ giao diện + tính năng cũ):
    - Vòng Quay: nhận thưởng NGAY khi bấm quay (trước đây trừ xu trước, 4,3s sau mới có quà
      -> reload/tắt trang giữa chừng là mất 30 xu không nhận gì). Hiệu ứng quay chỉ còn là phần "lộ kết quả"
@@ -23,7 +26,8 @@
 
   const PLAZA_KEY = 'inkday_plaza_v1';
   const DISPLAY_FLOWER_KEY = 'inkday_display_flower_v1';
-  const PLAZA_VERSION = '1.7';
+  const PLAZA_VERSION = '2.1';
+  const TAROT_IMG_DIR = 'tarot/';
   const TAROT_HISTORY_MAX = 30;
 
   /* -------------------------------------------------
@@ -1332,6 +1336,7 @@
       doubleCoinCharges: 0,
       freeFertilizers: 1,
       lastFreeTarotDate: '',
+      tarotAllowReversed: true,
       tarotUnlocked: [],
       tarotCounts: {},
       lastReading: null,
@@ -1361,15 +1366,29 @@
         id: Number(c.id),
         reversed: Boolean(c.reversed),
         isNew: Boolean(c.isNew),
+        isClarifier: Boolean(c.isClarifier),
         pos: String(c.pos || 'Thông điệp')
       }));
     if (!cards.length) return null;
+    let shadow = null;
+    if (r.shadow && typeof r.shadow === 'object') {
+      const sid = Number(r.shadow.id);
+      if (Number.isInteger(sid) && sid >= 0 && sid < TAROT_DECK.length) {
+        shadow = {
+          id: sid,
+          reversed: Boolean(r.shadow.reversed),
+          revealed: Boolean(r.shadow.revealed)
+        };
+      }
+    }
     return {
       date: String(r.date || ''),
       ts: toInt(r.ts, 0, 8.64e15, 0),
       count: cards.length,
       question: String(r.question || '').slice(0, 90),
-      cards
+      note: typeof r.note === 'string' ? r.note.slice(0, 400) : '',
+      shadow: shadow,
+      cards: cards
     };
   }
 
@@ -1382,6 +1401,7 @@
     m.freeFertilizers = toInt(m.freeFertilizers, 0, 9999, 1);
     m.goldenHarvests = toInt(m.goldenHarvests, 0, 1e9, 0);
     m.lastFreeTarotDate = typeof m.lastFreeTarotDate === 'string' ? m.lastFreeTarotDate : '';
+    m.tarotAllowReversed = m.tarotAllowReversed === false ? false : true;
     m.pot4Unlocked = Boolean(m.pot4Unlocked);
 
     const seen = new Set();
@@ -1441,9 +1461,9 @@
       if (!raw) return createDefaultPlaza();
       const parsed = JSON.parse(raw);
       const def = createDefaultPlaza();
-      const merged = { ...def, ...(parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {}) };
+      const merged = Object.assign({}, def, parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {});
       return sanitizePlaza(merged);
-    } catch {
+    } catch (e) {
       return createDefaultPlaza();
     }
   }
@@ -1468,7 +1488,7 @@
      3. TIỆN ÍCH CHUNG: VÍ XU, ÂM THANH, ESCAPE
      ------------------------------------------------- */
   function esc(str) {
-    return String(str ?? '')
+    return String(str === null || str === undefined ? '' : str)
       .replace(/&/g, '&amp;')
       .replace(/</g, '&lt;')
       .replace(/>/g, '&gt;')
@@ -1544,7 +1564,7 @@
       const AC = window.AudioContext || window.webkitAudioContext;
       if (!AC) return;
       if (!pzAudio) pzAudio = new AC();
-      if (pzAudio.state === 'suspended') pzAudio.resume();
+      if (pzAudio.state === 'suspended' || pzAudio.state === 'interrupted') pzAudio.resume();
       const now = pzAudio.currentTime;
 
       if (kind === 'tick') {
@@ -1580,6 +1600,73 @@
           o.connect(g); g.connect(pzAudio.destination);
           o.start(now + idx * 0.065); o.stop(now + idx * 0.065 + 0.36);
         });
+      } else if (kind === 'shuffle') {
+        const bursts = 6;
+        for (let i = 0; i < bursts; i++) {
+          const delay = i * 0.055;
+          const dur = 0.045;
+          const len = Math.max(1, Math.floor(pzAudio.sampleRate * dur));
+          const buf = pzAudio.createBuffer(1, len, pzAudio.sampleRate);
+          const data = buf.getChannelData(0);
+          for (let j = 0; j < len; j++) data[j] = (Math.random() * 2 - 1) * (1 - j / len);
+          const srcNode = pzAudio.createBufferSource();
+          srcNode.buffer = buf;
+          const flt = pzAudio.createBiquadFilter();
+          flt.type = 'bandpass';
+          flt.frequency.setValueAtTime(1600 + (i % 3) * 320, now + delay);
+          flt.Q.setValueAtTime(1.4, now + delay);
+          const g = pzAudio.createGain();
+          g.gain.setValueAtTime(0.001, now + delay);
+          g.gain.linearRampToValueAtTime(0.075, now + delay + 0.01);
+          g.gain.exponentialRampToValueAtTime(0.001, now + delay + dur);
+          srcNode.connect(flt); flt.connect(g); g.connect(pzAudio.destination);
+          srcNode.start(now + delay);
+        }
+      } else if (kind === 'deal') {
+        const dur = 0.09;
+        const len = Math.max(1, Math.floor(pzAudio.sampleRate * dur));
+        const buf = pzAudio.createBuffer(1, len, pzAudio.sampleRate);
+        const data = buf.getChannelData(0);
+        for (let j = 0; j < len; j++) data[j] = (Math.random() * 2 - 1) * Math.sin((j / len) * Math.PI);
+        const srcNode = pzAudio.createBufferSource();
+        srcNode.buffer = buf;
+        const flt = pzAudio.createBiquadFilter();
+        flt.type = 'bandpass';
+        flt.frequency.setValueAtTime(2200, now);
+        flt.frequency.exponentialRampToValueAtTime(900, now + dur);
+        flt.Q.setValueAtTime(1.2, now);
+        const g = pzAudio.createGain();
+        g.gain.setValueAtTime(0.065, now);
+        g.gain.exponentialRampToValueAtTime(0.001, now + dur);
+        srcNode.connect(flt); flt.connect(g); g.connect(pzAudio.destination);
+        srcNode.start(now);
+      } else if (kind === 'flip') {
+        const dur = 0.065;
+        const len = Math.max(1, Math.floor(pzAudio.sampleRate * dur));
+        const buf = pzAudio.createBuffer(1, len, pzAudio.sampleRate);
+        const data = buf.getChannelData(0);
+        for (let j = 0; j < len; j++) data[j] = (Math.random() * 2 - 1) * (1 - j / len);
+        const srcNode = pzAudio.createBufferSource();
+        srcNode.buffer = buf;
+        const flt = pzAudio.createBiquadFilter();
+        flt.type = 'highpass';
+        flt.frequency.setValueAtTime(1900, now);
+        const ng = pzAudio.createGain();
+        ng.gain.setValueAtTime(0.055, now);
+        ng.gain.exponentialRampToValueAtTime(0.001, now + dur);
+        srcNode.connect(flt); flt.connect(ng); ng.connect(pzAudio.destination);
+        srcNode.start(now);
+
+        const o = pzAudio.createOscillator();
+        const g = pzAudio.createGain();
+        o.type = 'sine';
+        o.frequency.setValueAtTime(659.25, now + 0.02);
+        o.frequency.exponentialRampToValueAtTime(987.77, now + 0.19);
+        g.gain.setValueAtTime(0.001, now + 0.02);
+        g.gain.linearRampToValueAtTime(0.06, now + 0.045);
+        g.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+        o.connect(g); g.connect(pzAudio.destination);
+        o.start(now + 0.02); o.stop(now + 0.25);
       } else if (kind === 'water') {
         const o = pzAudio.createOscillator();
         const g = pzAudio.createGain();
@@ -1727,7 +1814,7 @@
     const style = document.createElement('style');
     style.id = 'pz-styles';
     style.textContent = `
-      .pz-backdrop, .pz-backdrop *, .gh-modal-bg, .gh-modal-bg * {
+      .pz-backdrop, .pz-backdrop *, .gh-modal-bg, .gh-modal-bg *, .pz-lightbox-bg, .pz-lightbox-bg * {
         box-sizing: border-box;
       }
       .pz-backdrop {
@@ -1994,21 +2081,27 @@
         background: #FFF099;
       }
 
+      /* === TAROT READER PRO v2.0 === */
       .pz-tarot-table {
-        background: radial-gradient(circle at 50% 18%, #1C2D50 0%, #0D1629 75%, #090F1D 100%);
+        background:
+          radial-gradient(circle at 20% 12%, rgba(229, 193, 105, 0.12) 0%, transparent 40%),
+          radial-gradient(circle at 80% 18%, rgba(167, 139, 250, 0.12) 0%, transparent 42%),
+          radial-gradient(circle at 50% 18%, #1C2D50 0%, #0D1629 72%, #080E1B 100%);
         color: #F6EFE0;
         border: 2.5px solid #D8B460;
         border-radius: 18px;
         padding: 13px;
         box-shadow: 4px 4px 0 rgba(216, 180, 96, 0.45);
+        position: relative;
+        overflow: hidden;
       }
-      .pz-tarot-subtabs { display: flex; gap: 6px; margin-bottom: 12px; }
+      .pz-tarot-subtabs { display: flex; gap: 6px; margin-bottom: 11px; }
       .pz-tarot-subtabs button {
         flex: 1;
         font-family: 'Mali', sans-serif;
-        font-size: 12.5px;
+        font-size: 12px;
         font-weight: 700;
-        padding: 6px 8px;
+        padding: 6px 6px;
         border-radius: 11px;
         border: 1.8px solid #D8B460;
         background: rgba(255, 255, 255, 0.06);
@@ -2016,69 +2109,550 @@
         cursor: pointer;
       }
       .pz-tarot-subtabs button.active { background: #E5C169; color: #101829; }
-      .pz-tarot-spread { display: flex; justify-content: center; gap: 10px; flex-wrap: wrap; margin: 10px 0 12px; }
-      .pz-tcard-wrap { width: 114px; height: 176px; perspective: 800px; cursor: pointer; }
-      .pz-tcard-inner {
+
+      .pz-tarot-toolbar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        flex-wrap: wrap;
+        margin-bottom: 9px;
+      }
+      .pz-rev-toggle {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        font-family: 'Mali', 'Quicksand', sans-serif;
+        font-size: 11.5px;
+        font-weight: 700;
+        padding: 4px 10px;
+        border-radius: 99px;
+        border: 1.5px solid rgba(229, 193, 105, 0.65);
+        background: rgba(255, 255, 255, 0.07);
+        color: #F5E1A4;
+        cursor: pointer;
+      }
+      .pz-rev-toggle.on {
+        background: rgba(229, 193, 105, 0.2);
+        border-color: #E5C169;
+      }
+      .pz-rev-dot {
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background: #64748B;
+      }
+      .pz-rev-toggle.on .pz-rev-dot {
+        background: #4ADE80;
+        box-shadow: 0 0 6px rgba(74, 222, 128, 0.8);
+      }
+
+      /* --- Sân khấu Xào Bài (Riffle Shuffle) --- */
+      .pz-shuffle-stage {
+        padding: 16px 10px 14px;
+        border: 1.5px dashed rgba(229, 193, 105, 0.45);
+        border-radius: 16px;
+        background: rgba(8, 14, 27, 0.45);
+        text-align: center;
+      }
+      .pz-shuffle-deck {
+        position: relative;
+        width: 112px;
+        height: 194px;
+        margin: 12px auto 14px;
+        cursor: pointer;
+        user-select: none;
+        -webkit-user-select: none;
+      }
+      .pz-s-card {
+        position: absolute;
+        top: 0; right: 0; bottom: 0; left: 0;
+        border-radius: 11px;
+        border: 2px solid #E5C169;
+        background: #0D172E;
+        box-shadow: 0 6px 16px rgba(0, 0, 0, 0.55);
+        overflow: hidden;
+        will-change: transform;
+      }
+      .pz-s-card svg { width: 100%; height: 100%; display: block; }
+      .pz-s-card.c1 { transform: translate(-4px, 4px) rotate(-2deg); z-index: 1; }
+      .pz-s-card.c2 { transform: translate(-2px, 2px) rotate(-1deg); z-index: 2; }
+      .pz-s-card.c3 { transform: translate(0, 0); z-index: 3; }
+      .pz-s-card.c4 { transform: translate(2px, -2px) rotate(1deg); z-index: 4; }
+      .pz-s-card.c5 { transform: translate(4px, -4px) rotate(2deg); z-index: 5; }
+
+      .pz-shuffle-deck.is-shuffling .c1 { animation: pzRiffleL 0.68s cubic-bezier(0.36, 0.07, 0.19, 0.97) 2; }
+      .pz-shuffle-deck.is-shuffling .c2 { animation: pzRiffleR 0.68s cubic-bezier(0.36, 0.07, 0.19, 0.97) 0.06s 2; }
+      .pz-shuffle-deck.is-shuffling .c3 { animation: pzRiffleL 0.68s cubic-bezier(0.36, 0.07, 0.19, 0.97) 0.12s 2; }
+      .pz-shuffle-deck.is-shuffling .c4 { animation: pzRiffleR 0.68s cubic-bezier(0.36, 0.07, 0.19, 0.97) 0.18s 2; }
+      .pz-shuffle-deck.is-shuffling .c5 { animation: pzRiffleTop 0.68s ease-in-out 0.09s 2; }
+
+      @keyframes pzRiffleL {
+        38% { transform: translate(-58px, -8px) rotate(-11deg); }
+        68% { transform: translate(-18px, -16px) rotate(-4deg); }
+      }
+      @keyframes pzRiffleR {
+        38% { transform: translate(58px, -6px) rotate(11deg); }
+        68% { transform: translate(18px, -14px) rotate(4deg); }
+      }
+      @keyframes pzRiffleTop {
+        50% { transform: translate(0, -14px) scale(1.03); }
+      }
+
+      /* --- Sân khấu Xòe Quạt Chọn Bài --- */
+      .pz-fan-banner {
+        font-family: 'Mali', 'Quicksand', sans-serif;
+        font-size: 13px;
+        font-weight: 800;
+        color: #F5E1A4;
+        margin-bottom: 4px;
+      }
+      .pz-fan-sub {
+        font-size: 11.5px;
+        color: #B4C7DC;
+        margin-bottom: 10px;
+      }
+      .pz-fan-stage {
         position: relative;
         width: 100%;
-        height: 100%;
-        transition: transform 0.72s cubic-bezier(0.22, 1, 0.36, 1);
-        transform-style: preserve-3d;
+        height: 176px;
+        display: flex;
+        align-items: flex-end;
+        justify-content: center;
+        overflow: hidden;
+        padding: 18px 8px 36px;
+        margin-bottom: 10px;
+        touch-action: pan-x pan-y;
       }
-      .pz-tcard-wrap.flipped .pz-tcard-inner { transform: rotateY(180deg); }
-      .pz-tcard-face, .pz-tcard-back {
-        position: absolute;
-        inset: 0;
-        backface-visibility: hidden;
-        border-radius: 12px;
-        border: 2px solid #E5C169;
-        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+      .pz-fan-card {
+        position: relative;
+        flex: 0 0 60px;
+        width: 60px;
+        height: 104px;
+        margin-left: -43px;
+        border-radius: 8px;
+        border: 1.8px solid #E5C169;
+        background: #0D172E;
+        box-shadow: -3px 3px 10px rgba(0, 0, 0, 0.52);
+        cursor: pointer;
+        padding: 0;
+        overflow: hidden;
+        transform-origin: bottom center;
+        transform: translateY(var(--fy, 0px)) rotate(var(--fa, 0deg));
+        transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.28s;
+      }
+      .pz-fan-card:first-child { margin-left: 0; }
+      .pz-fan-card svg { width: 100%; height: 100%; display: block; pointer-events: none; }
+      @media (hover: hover) {
+        .pz-fan-card:hover:not(.picked):not(:disabled) {
+          transform: translateY(calc(var(--fy, 0px) - 22px)) rotate(var(--fa, 0deg)) scale(1.08);
+          box-shadow: 0 0 16px rgba(229, 193, 105, 0.8), 0 8px 18px rgba(0, 0, 0, 0.6);
+          z-index: 30;
+        }
+      }
+      .pz-fan-card:focus-visible {
+        transform: translateY(calc(var(--fy, 0px) - 22px)) rotate(var(--fa, 0deg)) scale(1.08);
+        box-shadow: 0 0 16px rgba(229, 193, 105, 0.8), 0 8px 18px rgba(0, 0, 0, 0.6);
+        z-index: 30;
+        outline: 2px solid #FDE68A;
+      }
+      .pz-fan-card:disabled { cursor: default; }
+      .pz-fan-card.picked {
+        opacity: 0;
+        transform: translateY(24px) scale(0.82);
+        pointer-events: none;
+      }
+      @media (min-width: 541px) and (max-width: 600px) {
+        .pz-fan-card { margin-left: -45px; }
+      }
+      .pz-fan-slots {
+        display: flex;
+        justify-content: center;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin-bottom: 10px;
+      }
+      .pz-pick-slot {
+        width: 72px;
+        height: 124px;
+        border-radius: 10px;
+        border: 1.8px dashed rgba(229, 193, 105, 0.45);
+        background: rgba(255, 255, 255, 0.04);
         display: flex;
         flex-direction: column;
         align-items: center;
         justify-content: center;
-        padding: 8px 6px;
+        padding: 4px;
         text-align: center;
+        position: relative;
+        overflow: hidden;
+        transition: transform 0.36s cubic-bezier(0.22, 1, 0.36, 1);
+      }
+      .pz-pick-slot.active-slot {
+        border-color: #FDE68A;
+        background: rgba(229, 193, 105, 0.12);
+        box-shadow: 0 0 12px rgba(229, 193, 105, 0.28);
+      }
+      .pz-pick-slot.filled {
+        border-style: solid;
+        border-color: #E5C169;
+        padding: 0;
+        z-index: 40;
+      }
+      .pz-pick-slot.filled svg { width: 100%; height: 100%; display: block; }
+      .pz-tcard-col.pz-deal-in { animation: pzDealIn 0.34s cubic-bezier(0.22, 1, 0.36, 1); }
+      @keyframes pzDealIn {
+        from { opacity: 0; transform: translateY(-28px) scale(0.86); }
+        to { opacity: 1; transform: translateY(0) scale(1); }
+      }
+
+      /* --- Trải Bài 3D & Ảnh Rider-Waite Thật --- */
+      .pz-tarot-spread { display: flex; justify-content: center; gap: 11px; flex-wrap: wrap; margin: 10px 0 12px; }
+      .pz-tcard-col {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 5px;
+        width: 118px;
+      }
+      .pz-tcard-pos-lbl {
+        font-family: 'Mali', 'Quicksand', sans-serif;
+        font-size: 11px;
+        font-weight: 800;
+        color: #F5E1A4;
+        text-align: center;
+        line-height: 1.2;
+      }
+      .pz-tcard-wrap {
+        width: 118px;
+        height: 204px;
+        perspective: 950px;
+        -webkit-perspective: 950px;
+        cursor: pointer;
+        position: relative;
+      }
+      .pz-tcard-wrap:not(.flipped):hover .pz-tcard-inner {
+        transform: translateY(-5px) scale(1.02);
+      }
+      .pz-tcard-inner {
+        position: relative;
+        width: 100%;
+        height: 100%;
+        transition: transform 0.78s cubic-bezier(0.22, 1, 0.36, 1);
+        transform-style: preserve-3d;
+        -webkit-transform-style: preserve-3d;
+      }
+      .pz-tcard-wrap.flipped .pz-tcard-inner { -webkit-transform: rotateY(180deg); transform: rotateY(180deg); }
+      .pz-tcard-face, .pz-tcard-back {
+        position: absolute;
+        top: 0; right: 0; bottom: 0; left: 0;
+        backface-visibility: hidden;
+        -webkit-backface-visibility: hidden;
+        border-radius: 11px;
+        border: 2px solid #E5C169;
+        box-shadow: 0 6px 16px rgba(0, 0, 0, 0.48);
         overflow: hidden;
       }
-      .pz-tcard-back { background: linear-gradient(145deg, #13213D, #0B1221); color: #E5C169; }
-      .pz-tcard-back::before {
-        content: "";
+      .pz-tcard-back {
+        -webkit-transform: translateZ(1px);
+        transform: translateZ(1px);
+        background: #0D172E;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+      .pz-tcard-back svg { width: 100%; height: 100%; display: block; }
+      .pz-tcard-tap-hint {
         position: absolute;
-        inset: 5px;
-        border: 1px dashed rgba(229, 193, 105, 0.6);
-        border-radius: 8px;
+        bottom: 8px;
+        left: 50%;
+        transform: translateX(-50%);
+        background: rgba(11, 18, 33, 0.86);
+        border: 1px solid rgba(229, 193, 105, 0.75);
+        color: #FDE68A;
+        font-size: 9.5px;
+        font-weight: 800;
+        padding: 2px 7px;
+        border-radius: 99px;
+        white-space: nowrap;
+        animation: pzHintPulse 1.8s ease-in-out infinite;
+      }
+      @keyframes pzHintPulse {
+        0%, 100% { opacity: 0.75; }
+        50% { opacity: 1; }
       }
       .pz-tcard-face {
-        transform: rotateY(180deg);
-        background: linear-gradient(155deg, #1E3257 0%, #14223B 65%, #242E4C 100%);
+        -webkit-transform: rotateY(180deg) translateZ(1px);
+        transform: rotateY(180deg) translateZ(1px);
+        background: #14223B;
         color: #F6EFE0;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
       }
+      .pz-tcard-img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        display: block;
+        transition: transform 0.3s ease;
+      }
+      .pz-tcard-face.reversed .pz-tcard-img {
+        transform: rotate(180deg);
+      }
+      .pz-tcard-fallback {
+        display: none;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        width: 100%;
+        height: 100%;
+        padding: 8px 6px;
+        text-align: center;
+      }
+      .pz-tcard-face.img-fallback .pz-tcard-img { display: none; }
+      .pz-tcard-face.img-fallback .pz-tcard-fallback { display: flex; }
       .pz-tcard-face::after {
         content: "";
         position: absolute;
-        inset: 0;
-        background: linear-gradient(120deg, transparent 25%, rgba(255, 245, 196, 0.22) 50%, transparent 75%);
+        top: 0; right: 0; bottom: 0; left: 0;
+        background: linear-gradient(125deg, transparent 20%, rgba(255, 245, 196, 0.24) 48%, transparent 74%);
         pointer-events: none;
+        opacity: 0;
+        transition: opacity 0.4s;
       }
-      .pz-tcard-sym { font-size: 36px; line-height: 1.1; margin: 6px 0; transition: transform 0.3s; }
+      .pz-tcard-wrap.flipped .pz-tcard-face::after { opacity: 0.75; }
+      .pz-tcard-wrap.just-flipped .pz-tcard-face::after { animation: pzSheen 0.7s ease 0.12s both; }
+      @keyframes pzSheen {
+        from { opacity: 1; transform: translateX(-100%); }
+        to { opacity: 1; transform: translateX(100%); }
+      }
+      .pz-tcard-badge {
+        position: absolute;
+        top: 5px;
+        right: 5px;
+        font-size: 9px;
+        font-weight: 800;
+        padding: 2px 5px;
+        border-radius: 99px;
+        background: rgba(11, 18, 33, 0.85);
+        border: 1px solid #E5C169;
+        color: #FDE68A;
+        z-index: 2;
+      }
+      .pz-tcard-caption {
+        text-align: center;
+        line-height: 1.2;
+      }
+      .pz-tcard-name {
+        font-family: 'Mali', 'Quicksand', sans-serif;
+        font-size: 11px;
+        font-weight: 800;
+        color: #F6EFE0;
+      }
+      .pz-tcard-orient {
+        font-size: 9.8px;
+        font-weight: 700;
+        margin-top: 1px;
+      }
+      .pz-tcard-sym { font-size: 34px; line-height: 1.1; margin: 5px 0; }
       .pz-tcard-face.reversed .pz-tcard-sym { transform: rotate(180deg); }
-      .pz-album-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 7px; }
-      @media (max-width: 420px) { .pz-album-grid { grid-template-columns: repeat(3, 1fr); } }
+
+      /* --- Thanh Công Cụ Reader (Lật hết / Lá Đáy Bộ / Làm Rõ) --- */
+      .pz-reader-actions {
+        display: flex;
+        justify-content: center;
+        gap: 7px;
+        flex-wrap: wrap;
+        margin: 4px 0 11px;
+      }
+      .pz-shadow-box {
+        background: rgba(167, 139, 250, 0.11);
+        border: 1.5px dashed rgba(196, 181, 253, 0.65);
+        border-radius: 13px;
+        padding: 9px 11px;
+        margin-bottom: 10px;
+        text-align: left;
+      }
+      .pz-shadow-inner {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        margin-top: 7px;
+      }
+      .pz-shadow-thumb {
+        width: 58px;
+        height: 100px;
+        border-radius: 7px;
+        border: 1.8px solid #C4B5FD;
+        overflow: hidden;
+        flex-shrink: 0;
+        cursor: pointer;
+        background: #14223B;
+      }
+      .pz-shadow-thumb.reversed .pz-timg { transform: rotate(180deg); }
+      .pz-shadow-box.pz-shadow-flip .pz-shadow-thumb { animation: pzShadowFlip 0.55s ease both; }
+      @keyframes pzShadowFlip {
+        from { opacity: 0; transform: perspective(600px) rotateY(90deg); }
+        to { opacity: 1; transform: perspective(600px) rotateY(0deg); }
+      }
+
+      /* --- Ảnh lá bài & giao diện dự phòng khi thiếu file --- */
+      .pz-timg { width: 100%; height: 100%; object-fit: cover; display: block; }
+      .pz-tfb {
+        display: none;
+        width: 100%;
+        height: 100%;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 3px;
+        padding: 3px;
+        text-align: center;
+        overflow: hidden;
+      }
+      .pz-tfb-sym { font-size: 22px; line-height: 1.1; }
+      .pz-tfb-name { font-size: 8.5px; font-weight: 800; line-height: 1.15; }
+      .pz-tbox.img-fallback > .pz-timg { display: none; }
+      .pz-tbox.img-fallback > .pz-tfb { display: flex; }
+
+      /* --- Ghi Chú Tự Luận --- */
+      .pz-note-box {
+        background: rgba(255, 255, 255, 0.05);
+        border: 1.5px solid rgba(229, 193, 105, 0.45);
+        border-radius: 13px;
+        padding: 9px 10px;
+        margin-top: 10px;
+        text-align: left;
+      }
+      .pz-tarot-note-input {
+        width: 100%;
+        min-height: 62px;
+        padding: 7px 9px;
+        border-radius: 9px;
+        border: 1.4px solid rgba(229, 193, 105, 0.55);
+        background: rgba(8, 14, 27, 0.55);
+        color: #F6EFE0;
+        font-family: inherit;
+        font-size: 12.5px;
+        line-height: 1.45;
+        resize: vertical;
+        outline: none;
+        margin-top: 5px;
+      }
+      .pz-tarot-note-input:focus { border-color: #FDE68A; }
+
+      /* --- Album 78 Lá Ảnh Thật --- */
+      .pz-album-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 7px; }
+      @media (max-width: 420px) { .pz-album-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
       .pz-album-slot {
         border-radius: 10px;
-        border: 1.6px solid rgba(229, 193, 105, 0.65);
-        padding: 8px 4px;
+        border: 1.6px solid rgba(229, 193, 105, 0.55);
+        padding: 5px 4px 6px;
         text-align: center;
         background: rgba(255, 255, 255, 0.05);
         cursor: pointer;
-        transition: transform 0.14s, background 0.14s;
+        transition: transform 0.14s;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
       }
       .pz-album-slot.unlocked {
-        background: linear-gradient(150deg, rgba(229, 193, 105, 0.22), rgba(143, 189, 179, 0.16));
+        background: linear-gradient(150deg, rgba(229, 193, 105, 0.18), rgba(143, 189, 179, 0.12));
         border-color: #E5C169;
       }
       .pz-album-slot.unlocked:hover { transform: translateY(-2px); }
+      .pz-album-thumb {
+        position: relative;
+        width: 100%;
+        height: 0;
+        padding-top: 173.333%;
+        border-radius: 6px;
+        overflow: hidden;
+        background: #0D172E;
+        margin-bottom: 4px;
+        border: 1px solid rgba(229, 193, 105, 0.55);
+      }
+      .pz-album-thumb > .pz-timg,
+      .pz-album-thumb > .pz-tfb,
+      .pz-album-thumb > .pz-album-lock { position: absolute; top: 0; left: 0; }
+      .pz-album-lock {
+        width: 100%;
+        height: 100%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 20px;
+        opacity: 0.45;
+      }
+      .pz-album-zoom {
+        width: 74px;
+        height: 128px;
+        border-radius: 8px;
+        border: 1.8px solid #E5C169;
+        overflow: hidden;
+        flex-shrink: 0;
+        cursor: pointer;
+        background: #0D172E;
+      }
+
+      /* --- Lightbox Phóng To Lá Bài --- */
+      .pz-lightbox-bg {
+        position: fixed;
+        top: 0; right: 0; bottom: 0; left: 0;
+        background: rgba(8, 12, 24, 0.82);
+        backdrop-filter: blur(4px);
+        -webkit-backdrop-filter: blur(4px);
+        z-index: 10040;
+        display: none;
+        align-items: center;
+        justify-content: center;
+        padding: 14px;
+        padding-top: max(14px, env(safe-area-inset-top));
+        padding-bottom: max(14px, env(safe-area-inset-bottom));
+        overscroll-behavior: contain;
+        color-scheme: dark;
+      }
+      .pz-lightbox-bg.open { display: flex; }
+      .pz-lightbox-card {
+        width: 100%;
+        max-width: 390px;
+        max-height: 90vh;
+        max-height: 90dvh;
+        overflow-y: auto;
+        -webkit-overflow-scrolling: touch;
+        overscroll-behavior: contain;
+        background: radial-gradient(circle at 50% 10%, #1C2D50 0%, #0D1629 85%);
+        color: #F6EFE0;
+        border: 2.5px solid #E5C169;
+        border-radius: 20px;
+        box-shadow: 0 12px 36px rgba(0, 0, 0, 0.65);
+        padding: 14px;
+        font-family: 'Quicksand', 'Be Vietnam Pro', sans-serif;
+        text-align: center;
+        animation: pzPop 0.18s ease;
+      }
+      .pz-lb-art-wrap {
+        width: 220px;
+        width: min(220px, 58vw);
+        height: 381px;
+        height: calc(min(220px, 58vw) * 1.7333);
+        margin: 8px auto 10px;
+        border-radius: 12px;
+        border: 2.5px solid #E5C169;
+        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55);
+        overflow: hidden;
+        background: #14223B;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+      .pz-lb-art-wrap .pz-timg { transition: transform 0.35s ease; }
+      .pz-lb-art-wrap.reversed .pz-timg { transform: rotate(180deg); }
+      .pz-lb-art-wrap .pz-tfb-sym { font-size: 56px; }
+      .pz-lb-art-wrap .pz-tfb-name { font-size: 15px; }
+
       .pz-tarot-q-input {
         width: 100%;
         padding: 8px 11px;
@@ -2087,8 +2661,8 @@
         background: rgba(255, 255, 255, 0.08);
         color: #F6EFE0;
         font-family: inherit;
-        font-size: 12.5px;
-        margin-bottom: 10px;
+        font-size: 13px;
+        margin-bottom: 9px;
         outline: none;
       }
       .pz-tarot-q-input::placeholder { color: #9FB4CE; }
@@ -2301,15 +2875,40 @@
           padding: 10px 8px;
         }
         .pz-tarot-spread {
-          gap: 7px;
+          gap: 8px;
+        }
+        .pz-tcard-col {
+          width: 96px;
         }
         .pz-tcard-wrap {
           width: 96px;
-          height: 150px;
+          height: 166px;
         }
         .pz-tcard-sym {
-          font-size: 28px;
+          font-size: 26px;
           margin: 3px 0;
+        }
+        .pz-fan-stage {
+          height: 150px;
+          justify-content: flex-start;
+          overflow-x: auto;
+          overflow-y: hidden;
+          overscroll-behavior-x: contain;
+          -webkit-overflow-scrolling: touch;
+          padding: 16px 18px 24px;
+          scrollbar-width: none;
+        }
+        .pz-fan-stage::-webkit-scrollbar { display: none; }
+        .pz-fan-card {
+          flex: 0 0 54px;
+          width: 54px;
+          height: 94px;
+          margin-left: -8px;
+          transform: translateY(calc(var(--fy, 0px) * 0.4)) rotate(calc(var(--fa, 0deg) * 0.35));
+        }
+        .pz-pick-slot {
+          width: 60px;
+          height: 104px;
         }
         .gh-grid {
           grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -2344,6 +2943,18 @@
       }
       .pz-hist-time { color: #F5E1A4; font-weight: 800; font-size: 11px; }
       .pz-hist-cards { font-size: 15px; letter-spacing: 1px; }
+      .pz-hist-thumb {
+        width: 44px;
+        height: 76px;
+        border-radius: 6px;
+        border: 1.5px solid #E5C169;
+        overflow: hidden;
+        cursor: pointer;
+        background: #14223B;
+        flex-shrink: 0;
+      }
+      .pz-hist-thumb.reversed .pz-timg { transform: rotate(180deg); }
+      .pz-hist-thumb.is-shadow { border: 1.5px dashed #C4B5FD; }
       .pz-hist-q { color: #C7D6E8; font-style: italic; flex-basis: 100%; min-width: 0; overflow-wrap: anywhere; }
       .pz-hist-body { margin-top: 7px; display: flex; flex-direction: column; gap: 6px; }
       .pz-hist-row { line-height: 1.4; }
@@ -2356,6 +2967,9 @@
       .pz-suit-chip:focus-visible,
       .pz-tarot-subtabs button:focus-visible,
       #pzDockBtn:focus-visible,
+      .pz-tbox:focus-visible,
+      .pz-tcard-wrap:focus-visible,
+      .pz-album-slot:focus-visible,
       .pz-hist-item summary:focus-visible {
         outline: 3px solid #7C3AED;
         outline-offset: 2px;
@@ -2365,6 +2979,39 @@
           animation-duration: 0.01ms !important;
           animation-iteration-count: 1 !important;
         }
+        .pz-tarot-table * {
+          transition-duration: 0.01ms !important;
+          transition-delay: 0s !important;
+        }
+      }
+
+      /* iOS tự zoom khi ô nhập < 16px (cả khi xoay ngang) */
+      @media (max-width: 540px), (hover: none) and (pointer: coarse) {
+        .pz-tarot-q-input, .pz-tarot-note-input { font-size: 16px; }
+      }
+
+      /* === Đồng bộ chế độ Pixel (pixel.js): góc vuông, không blur, giữ nền đêm + chỉ vàng === */
+      html.px-mode .pz-backdrop,
+      html.px-mode .pz-lightbox-bg {
+        -webkit-backdrop-filter: none !important;
+        backdrop-filter: none !important;
+      }
+      html.px-mode .pz-tarot-table,
+      html.px-mode .pz-tarot-table *,
+      html.px-mode .pz-lightbox-card,
+      html.px-mode .pz-lightbox-card * {
+        border-radius: 0 !important;
+      }
+      html.px-mode .pz-tarot-table,
+      html.px-mode .pz-lightbox-card {
+        border: 3px solid #E5C169 !important;
+        box-shadow: 4px 4px 0 rgba(216, 180, 96, 0.6) !important;
+      }
+      html.px-mode .pz-tarot-table .pz-s-card,
+      html.px-mode .pz-tarot-table .pz-fan-card,
+      html.px-mode .pz-tarot-table .pz-tcard-face,
+      html.px-mode .pz-tarot-table .pz-tcard-back {
+        box-shadow: 3px 3px 0 rgba(0, 0, 0, 0.55);
       }
     `;
     document.head.appendChild(style);
@@ -2387,19 +3034,19 @@
   }
 
   function getDisplayedFlower() {
-    try { return localStorage.getItem(DISPLAY_FLOWER_KEY) || ''; } catch { return ''; }
+    try { return localStorage.getItem(DISPLAY_FLOWER_KEY) || ''; } catch (e) { return ''; }
   }
 
   function setDisplayedFlower(id) {
     try {
       if (id) localStorage.setItem(DISPLAY_FLOWER_KEY, id);
       else localStorage.removeItem(DISPLAY_FLOWER_KEY);
-    } catch {}
+    } catch (e) {}
     renderMascotFlowerVase();
     if (window.InkDayPixel && typeof window.InkDayPixel.refresh === 'function') {
       window.InkDayPixel.refresh();
     }
-    if (activeTab === 'garden' && document.getElementById('pzBackdrop')?.classList.contains('open')) {
+    if (activeTab === 'garden' && isPlazaOpen()) {
       const body = document.getElementById('pzBody');
       if (body) renderGardenTab(body);
     }
@@ -2494,6 +3141,13 @@
   let tarotSuitFilter = 'all';
   let tarotQuestionDraft = '';
   let inspectedArcanaId = null;
+  let tarotSession = null;
+  let tarotShuffleTimer = null;
+  let tarotTimers = [];            /* mọi setTimeout của nghi thức lật/chia bài, dọn khi reset phiên */
+  let tarotNoteDraft = null;       /* ghi chú đang gõ dở { ts, text } để không mất khi vẽ lại */
+  let tarotClarifyLockUntil = 0;   /* chặn chạm đúp nút Rút lá làm rõ (tránh trừ xu oan) */
+  let tarotBackSeq = 0;
+  let tarotLbReturnFocus = null;
   let wheelRotation = 0;
   let isWheelSpinning = false;
   let gardenTickId = null;
@@ -2532,6 +3186,7 @@
     wrap.querySelectorAll('#pzTabs .pz-tab').forEach(btn => {
       btn.addEventListener('click', () => {
         if (isWheelSpinning) return;
+        if (btn.dataset.tab !== 'tarot') resetTarotSession();
         activeTab = btn.dataset.tab;
         playPlazaSfx('tap');
         renderPlazaBody();
@@ -2550,7 +3205,10 @@
 
   function openPlaza(tab = null) {
     ensureModalDom();
-    if (tab) activeTab = tab;
+    if (tab) {
+      if (tab !== 'tarot') resetTarotSession();
+      activeTab = tab;
+    }
     const backdrop = document.getElementById('pzBackdrop');
     if (!backdrop.classList.contains('open')) {
       prevBodyOverflow = document.body.style.overflow;
@@ -2579,6 +3237,8 @@
     document.body.style.overflow = prevBodyOverflow;
     document.documentElement.style.overflow = prevHtmlOverflow;
     stopGardenTimer();
+    resetTarotSession();
+    closeTarotLightbox();
     if (wasOpen && lastFocusedBeforePlaza && lastFocusedBeforePlaza.isConnected) {
       try { lastFocusedBeforePlaza.focus({ preventScroll: true }); } catch (e) {}
     }
@@ -2711,7 +3371,7 @@
         }).join('')}
       </div>
 
-      <div class="pz-card" style="background:linear-gradient(135deg,#EBF5FF,#F0FDF4);display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;flex-wrap:wrap;">
+      <div class="pz-card" style="background:linear-gradient(135deg,#EBF5FF,#F0FDF4);display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
         <div style="flex:1;min-width:190px;">
           <div style="font-family:'Mali',sans-serif;font-weight:800;font-size:14px;">
             🛡️ Khiên Giữ Chuỗi (Đang trữ: ${plaza.shields}/3)
@@ -2959,7 +3619,80 @@
     return { plain, html };
   }
 
-  /* === TAB 3: QUẦY BÓI TAROT FULL 78 LÁ (22 ẨN CHÍNH + 56 ẨN PHỤ) === */
+  /* === TAB 3: QUẦY TAROT READER PRO v2.1 (78 LÁ ẢNH THẬT + XÀO/XÒE/LẬT 3D/PHÓNG TO) === */
+  const TAROT_BACK_SVG =
+    '<svg viewBox="0 0 120 208" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">' +
+      '<defs>' +
+        '<linearGradient id="pzBackBg" x1="0" y1="0" x2="1" y2="1">' +
+          '<stop offset="0%" stop-color="#142344"/>' +
+          '<stop offset="55%" stop-color="#0B1326"/>' +
+          '<stop offset="100%" stop-color="#1A1538"/>' +
+        '</linearGradient>' +
+      '</defs>' +
+      '<rect width="120" height="208" fill="url(#pzBackBg)"/>' +
+      '<rect x="7" y="7" width="106" height="194" rx="7" fill="none" stroke="#E5C169" stroke-width="1.6"/>' +
+      '<rect x="12" y="12" width="96" height="184" rx="5" fill="none" stroke="#E5C169" stroke-width="0.9" stroke-dasharray="3 2.5" opacity="0.75"/>' +
+      '<circle cx="19" cy="19" r="2.2" fill="#FDE68A"/>' +
+      '<circle cx="101" cy="19" r="2.2" fill="#FDE68A"/>' +
+      '<circle cx="19" cy="189" r="2.2" fill="#FDE68A"/>' +
+      '<circle cx="101" cy="189" r="2.2" fill="#FDE68A"/>' +
+      '<ellipse cx="60" cy="104" rx="34" ry="56" fill="none" stroke="#E5C169" stroke-width="1.1" opacity="0.6"/>' +
+      '<path d="M60 32 L63 42 L73 45 L63 48 L60 58 L57 48 L47 45 L57 42 Z" fill="#FDE68A" opacity="0.9"/>' +
+      '<path d="M60 150 L63 160 L73 163 L63 166 L60 176 L57 166 L47 163 L57 160 Z" fill="#FDE68A" opacity="0.9"/>' +
+      '<circle cx="60" cy="104" r="22" fill="none" stroke="#E5C169" stroke-width="1.4"/>' +
+      '<path d="M60.0 76.0 L64.6 92.9 L79.8 84.2 L71.1 99.4 L88.0 104.0 L71.1 108.6 L79.8 123.8 L64.6 115.1 L60.0 132.0 L55.4 115.1 L40.2 123.8 L48.9 108.6 L32.0 104.0 L48.9 99.4 L40.2 84.2 L55.4 92.9 Z" fill="#E5C169" opacity="0.88"/>' +
+      '<circle cx="60" cy="104" r="7" fill="#0B1326" stroke="#FDE68A" stroke-width="1.4"/>' +
+      '<path d="M62.5 99.5 A5 5 0 1 0 62.5 108.5 A3.8 3.8 0 1 1 62.5 99.5 Z" fill="#FDE68A"/>' +
+      '<circle cx="32" cy="70" r="1.4" fill="#FDE68A" opacity="0.7"/>' +
+      '<circle cx="88" cy="70" r="1.4" fill="#FDE68A" opacity="0.7"/>' +
+      '<circle cx="32" cy="138" r="1.4" fill="#FDE68A" opacity="0.7"/>' +
+      '<circle cx="88" cy="138" r="1.4" fill="#FDE68A" opacity="0.7"/>' +
+    '</svg>';
+
+  /* Mỗi bản SVG mặt lưng cần id gradient riêng (tránh trùng id trong DOM) */
+  function buildTarotBackSvg() {
+    tarotBackSeq += 1;
+    return TAROT_BACK_SVG.replace(/pzBackBg/g, 'pzBackBg' + tarotBackSeq);
+  }
+
+  /* Tỷ lệ Lá Ngược đúng 50/50 khi công tắc đang bật */
+  function rollTarotReversed() {
+    return plaza.tarotAllowReversed !== false && Math.random() < 0.5;
+  }
+
+  /* Ảnh lá bài (tải lười) + khối dự phòng; phần tử cha phải có class pz-tbox */
+  function buildTarotImgHtml(card) {
+    const suit = getTarotSuitInfo(card.suit);
+    return `<img class="pz-timg" src="${esc(getTarotImgUrl(card.id))}" alt="${esc(card.en)}" loading="lazy" decoding="async" />` +
+      `<span class="pz-tfb" style="background:${suit.bg};color:${suit.accent};"><span class="pz-tfb-sym">${card.sym}</span><span class="pz-tfb-name">${esc(card.vi)}</span></span>`;
+  }
+
+  function bindTarotActivate(el, fn) {
+    el.addEventListener('click', fn);
+    el.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fn(); }
+    });
+  }
+
+  /* Cuộn riêng khung Phố Xu để phần tử lọt vào tầm nhìn (không đụng cuộn trang) */
+  function revealInPlaza(el) {
+    const modal = el && el.closest ? el.closest('.pz-modal') : null;
+    if (!modal) return;
+    const box = el.getBoundingClientRect();
+    const view = modal.getBoundingClientRect();
+    if (box.top < view.top || box.bottom > view.bottom) {
+      modal.scrollTop += box.top - view.top - 60;
+    }
+  }
+
+  function tarotLater(fn, ms) {
+    const id = setTimeout(() => {
+      tarotTimers = tarotTimers.filter(t => t !== id);
+      fn();
+    }, ms);
+    tarotTimers.push(id);
+  }
+
   function getTarotCard(id) {
     return TAROT_DECK[Number(id)] || TAROT_DECK[0];
   }
@@ -2968,39 +3701,166 @@
     return TAROT_SUITS[suitKey] || TAROT_SUITS.major;
   }
 
-  function drawTarotCards(count, question = '') {
-    const copy = [...TAROT_DECK];
-    const picked = [];
-    const posMap = {
-      1: ['Thông điệp hôm nay'],
-      3: ['Quá khứ', 'Hiện tại', 'Lời khuyên'],
-      5: ['Tình huống', 'Thử thách', 'Ẩn khuất', 'Lời khuyên', 'Kết quả']
-    };
-    const positions = posMap[count] || posMap[3];
+  function getTarotImgUrl(id) {
+    const num = Math.max(0, Math.min(TAROT_DECK.length - 1, Number(id) || 0));
+    return TAROT_IMG_DIR + String(num).padStart(2, '0') + '.webp';
+  }
 
-    for (let i = 0; i < count; i++) {
-      const rIdx = Math.floor(Math.random() * copy.length);
-      const card = copy.splice(rIdx, 1)[0];
-      const reversed = Math.random() < 0.28;
-      const isNew = !plaza.tarotUnlocked.includes(card.id);
-      if (isNew) plaza.tarotUnlocked.push(card.id);
-      plaza.tarotCounts[card.id] = (plaza.tarotCounts[card.id] || 0) + 1;
-      picked.push({ id: card.id, reversed, isNew, pos: positions[i] });
+  function safeTarotVibrate(ms) {
+    try {
+      if (navigator && typeof navigator.vibrate === 'function') navigator.vibrate(ms);
+    } catch (e) {}
+  }
+
+  function shuffleArray(arr) {
+    const a = arr.slice();
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      const tmp = a[i];
+      a[i] = a[j];
+      a[j] = tmp;
+    }
+    return a;
+  }
+
+  function getSpreadPositions(count) {
+    if (count === 1) return ['Thông điệp hôm nay'];
+    if (count === 5) return ['Tình huống', 'Thử thách', 'Ẩn khuất', 'Lời khuyên', 'Kết quả'];
+    return ['Quá khứ', 'Hiện tại', 'Lời khuyên'];
+  }
+
+  function resetTarotSession() {
+    if (tarotShuffleTimer) {
+      clearTimeout(tarotShuffleTimer);
+      tarotShuffleTimer = null;
+    }
+    tarotTimers.forEach(id => clearTimeout(id));
+    tarotTimers = [];
+    tarotSession = null;
+  }
+
+  function closeTarotLightbox() {
+    const lb = document.getElementById('pzTarotLightbox');
+    if (!lb || !lb.classList.contains('open')) return;
+    lb.classList.remove('open');
+    if (tarotLbReturnFocus && tarotLbReturnFocus.isConnected) {
+      try { tarotLbReturnFocus.focus({ preventScroll: true }); } catch (e) {}
+    }
+    tarotLbReturnFocus = null;
+  }
+
+  function openTarotLightbox(cardId, reversed, posLabel) {
+    const c = getTarotCard(cardId);
+    const suit = getTarotSuitInfo(c.suit);
+    let modal = document.getElementById('pzTarotLightbox');
+    if (!modal) {
+      modal = document.createElement('div');
+      modal.id = 'pzTarotLightbox';
+      modal.className = 'pz-lightbox-bg';
+      modal.addEventListener('click', (e) => {
+        if (e.target === modal) closeTarotLightbox();
+      });
+      document.body.appendChild(modal);
     }
 
-    plaza.lastReading = {
-      date: getTodayStr(),
-      ts: Date.now(),
-      count,
-      question: String(question || '').trim(),
-      cards: picked
-    };
-    /* Nhật ký: lưu bản sao để lần rút sau không làm mất lần trước (tối đa TAROT_HISTORY_MAX lần) */
+    const isRev = Boolean(reversed);
+    const straightLabel = '↻ Xoay xuôi để ngắm chi tiết tranh';
+    const reversedLabel = '↺ Xem đúng chiều Lá Ngược';
+
+    modal.innerHTML = `
+      <div class="pz-lightbox-card" role="dialog" aria-modal="true" aria-label="${esc(c.vi)}">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+          <span style="font-size:11px;font-weight:800;color:${suit.accent};">${suit.icon} ${esc(suit.name)} • ${esc(c.num)}${posLabel ? ' • ' + esc(posLabel) : ''}</span>
+          <button type="button" id="pzLbClose" class="pz-close" style="width:28px;height:28px;font-size:12px;" aria-label="Đóng">✕</button>
+        </div>
+        <div class="pz-lb-art-wrap pz-tbox ${isRev ? 'reversed' : ''}" id="pzLbArt">${buildTarotImgHtml(c)}</div>
+        ${isRev ? `<button type="button" class="pz-rev-toggle" id="pzLbFlipView" style="margin-bottom:8px;">${straightLabel}</button>` : ''}
+        <h4 style="margin:2px 0 0;font-family:'Mali',sans-serif;font-size:17px;color:#FDE68A;">${c.sym} ${esc(c.vi)}</h4>
+        <div style="font-size:12px;color:#CBD5E1;margin-bottom:8px;">${esc(c.en)} — ${isRev ? '<span style="color:#FDA4AF;font-weight:800;">↓ Lá Ngược</span>' : '<span style="color:#86EFAC;font-weight:800;">↑ Lá Xuôi</span>'}</div>
+        <div style="text-align:left;background:rgba(255,255,255,0.06);border:1.5px solid ${suit.border};border-radius:12px;padding:9px 11px;font-size:12.5px;line-height:1.48;">
+          <div style="margin-bottom:5px;"><b style="color:#86EFAC;">↑ Xuôi:</b> ${esc(c.up)}</div>
+          <div style="margin-bottom:5px;"><b style="color:#FDA4AF;">↓ Ngược:</b> ${esc(c.rev)}</div>
+          <div style="color:#F5E1A4;">💡 <b>Gợi ý:</b> ${esc(c.tip)}</div>
+        </div>
+      </div>
+    `;
+
+    wireTarotImgFallbacks(modal);
+
+    const closeBtn = modal.querySelector('#pzLbClose');
+    closeBtn.addEventListener('click', closeTarotLightbox);
+
+    const flipView = modal.querySelector('#pzLbFlipView');
+    if (flipView) {
+      flipView.addEventListener('click', () => {
+        const rotated = modal.querySelector('#pzLbArt').classList.toggle('reversed');
+        flipView.textContent = rotated ? straightLabel : reversedLabel;
+        playPlazaSfx('tap');
+      });
+    }
+
+    if (!modal.classList.contains('open')) tarotLbReturnFocus = document.activeElement;
+    modal.classList.add('open');
+    try { closeBtn.focus({ preventScroll: true }); } catch (e) {}
+  }
+
+  function syncReadingToHistory(reading) {
+    if (!reading || !reading.ts) return;
     if (!Array.isArray(plaza.tarotHistory)) plaza.tarotHistory = [];
-    plaza.tarotHistory.unshift(JSON.parse(JSON.stringify(plaza.lastReading)));
-    if (plaza.tarotHistory.length > TAROT_HISTORY_MAX) plaza.tarotHistory.length = TAROT_HISTORY_MAX;
-    savePlaza();
-    return picked;
+    const copy = JSON.parse(JSON.stringify(reading));
+    const idx = plaza.tarotHistory.findIndex(h => h && h.ts === reading.ts);
+    if (idx !== -1) {
+      plaza.tarotHistory[idx] = copy;
+    } else {
+      plaza.tarotHistory.unshift(copy);
+      if (plaza.tarotHistory.length > TAROT_HISTORY_MAX) plaza.tarotHistory.length = TAROT_HISTORY_MAX;
+    }
+  }
+
+  function buildTarotCardHtml(entry, idx, isFlipped) {
+    const card = getTarotCard(entry.id);
+    const suit = getTarotSuitInfo(card.suit);
+    const imgUrl = getTarotImgUrl(card.id);
+    return `
+      <div class="pz-tcard-col">
+        <div class="pz-tcard-pos-lbl">${esc(entry.pos)}</div>
+        <div class="pz-tcard-wrap ${isFlipped ? 'flipped' : ''}" data-cidx="${idx}" data-cid="${card.id}" data-crev="${entry.reversed ? '1' : '0'}" data-cpos="${esc(entry.pos)}" role="button" tabindex="0" aria-label="${isFlipped ? esc(card.vi) + (entry.reversed ? ', lá ngược' : ', lá xuôi') + '. Chạm để phóng to' : 'Chạm để lật lá ' + esc(entry.pos)}">
+          <div class="pz-tcard-inner">
+            <div class="pz-tcard-back">
+              ${buildTarotBackSvg()}
+              <span class="pz-tcard-tap-hint">Chạm để lật</span>
+            </div>
+            <div class="pz-tcard-face ${entry.reversed ? 'reversed' : ''}" style="background:${suit.bg};border-color:${suit.border};">
+              ${entry.isNew ? '<span class="pz-tcard-badge">MỚI!</span>' : ''}
+              <img class="pz-tcard-img" src="${esc(imgUrl)}" alt="${esc(card.en)}" loading="lazy" decoding="async" />
+              <div class="pz-tcard-fallback">
+                <div style="font-size:9.5px;color:${suit.accent};font-weight:800;">${suit.icon} ${esc(card.num)}</div>
+                <div class="pz-tcard-sym">${card.sym}</div>
+                <div style="font-family:'Mali',sans-serif;font-size:11px;font-weight:800;line-height:1.15;">${esc(card.vi)}</div>
+                <div style="font-size:8.8px;color:#CBD5E1;line-height:1.15;">${esc(card.en)}</div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="pz-tcard-caption" data-cap-idx="${idx}" style="${isFlipped ? '' : 'visibility:hidden;'}">
+          <div class="pz-tcard-name">${esc(card.vi)}</div>
+          <div class="pz-tcard-orient" style="color:${entry.reversed ? '#FDA4AF' : '#86EFAC'};">
+            ${entry.reversed ? '↓ Ngược' : '↑ Xuôi'} • 🔍
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  function wireTarotImgFallbacks(container) {
+    if (!container) return;
+    container.querySelectorAll('img.pz-tcard-img, img.pz-timg').forEach(img => {
+      if (img.dataset.pzFbBound) return;
+      img.dataset.pzFbBound = '1';
+      img.addEventListener('error', () => {
+        if (img.parentElement) img.parentElement.classList.add('img-fallback');
+      });
+    });
   }
 
   function formatReadingTime(r) {
@@ -3017,27 +3877,45 @@
     if (!list.length) {
       inner.innerHTML = `
         <div style="padding:20px 10px;border:1.5px dashed rgba(229,193,105,0.45);border-radius:14px;color:#B4C7DC;font-size:12.5px;text-align:center;">
-          📜 Chưa có lần rút nào được ghi lại. Rút một quẻ để bắt đầu cuốn nhật ký nhé!
+          📜 Chưa có lần rút nào được ghi lại. Xào bộ bài 78 lá để mở trang nhật ký đầu tiên nha!
         </div>`;
       return;
     }
     inner.innerHTML = `
       <div style="font-size:11.5px;color:#C7D6E8;margin-bottom:8px;text-align:center;">
-        📜 ${list.length} lần rút gần nhất (tối đa ${TAROT_HISTORY_MAX}). Bấm vào từng dòng để xem lại.
+        📜 ${list.length} lần rút gần nhất (tối đa ${TAROT_HISTORY_MAX}). Bấm từng dòng để xem lại, bấm ảnh lá để phóng to.
       </div>
       <div class="pz-hist-list">
-        ${list.map(r => `
+        ${list.map((r, rIdx) => `
           <details class="pz-hist-item">
             <summary>
               <span class="pz-hist-time">${esc(formatReadingTime(r))}</span>
               <span class="pz-hist-cards">${r.cards.map(e => getTarotCard(e.id).sym).join(' ')}</span>
-              <span class="pz-hist-q">${r.question ? `“${esc(r.question)}”` : `Trải ${r.cards.length} lá`}</span>
+              <span class="pz-hist-q">${r.question ? `“${esc(r.question)}”` : `Trải ${r.cards.length} lá`}${r.note ? ' 📝' : ''}</span>
             </summary>
             <div class="pz-hist-body">
+              <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:4px;">
+                ${r.cards.map(e => {
+                  const c = getTarotCard(e.id);
+                  return `<div class="pz-hist-thumb pz-tbox ${e.reversed ? 'reversed' : ''}" role="button" tabindex="0" data-hzoom-id="${c.id}" data-hzoom-rev="${e.reversed ? '1' : '0'}" data-hzoom-pos="${esc(e.pos)}" title="${esc(c.vi)}">${buildTarotImgHtml(c)}</div>`;
+                }).join('')}
+                ${r.shadow && r.shadow.revealed ? `<div class="pz-hist-thumb pz-tbox is-shadow ${r.shadow.reversed ? 'reversed' : ''}" role="button" tabindex="0" data-hzoom-id="${r.shadow.id}" data-hzoom-rev="${r.shadow.reversed ? '1' : '0'}" data-hzoom-pos="Lá Đáy Bộ" title="Lá đáy bộ">${buildTarotImgHtml(getTarotCard(r.shadow.id))}</div>` : ''}
+              </div>
               ${r.cards.map(e => {
                 const c = getTarotCard(e.id);
-                return `<div class="pz-hist-row"><b>${esc(e.pos)}:</b> ${c.sym} ${c.vi} (${c.en}) — ${e.reversed ? '↓ Ngược' : '↑ Xuôi'}<div class="pz-hist-meaning">${e.reversed ? c.rev : c.up}</div></div>`;
+                return `<div class="pz-hist-row"><b>${esc(e.pos)}:</b> ${c.sym} ${esc(c.vi)} (${esc(c.en)}) — ${e.reversed ? '↓ Ngược' : '↑ Xuôi'}<div class="pz-hist-meaning">${esc(e.reversed ? c.rev : c.up)}</div></div>`;
               }).join('')}
+              ${r.shadow && r.shadow.revealed ? (() => {
+                const sc = getTarotCard(r.shadow.id);
+                return `<div class="pz-hist-row" style="color:#DDD6FE;"><b>👁️ Lá đáy bộ:</b> ${sc.sym} ${esc(sc.vi)} (${r.shadow.reversed ? '↓ Ngược' : '↑ Xuôi'})</div>`;
+              })() : ''}
+              <div style="margin-top:4px;padding-top:6px;border-top:1px dashed rgba(229,193,105,0.3);">
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+                  <label style="font-size:11px;color:#F5E1A4;font-weight:700;">📝 Ghi chú tự luận / đối chiếu:</label>
+                  <button type="button" class="pz-btn gold" data-hsave="${rIdx}" style="font-size:11px;padding:3px 9px;">Lưu ghi chú</button>
+                </div>
+                <textarea class="pz-tarot-note-input" data-hnote-idx="${rIdx}" maxlength="400" placeholder="Ghi cảm nhận riêng hoặc diễn biến thực tế...">${esc(r.note || '')}</textarea>
+              </div>
             </div>
           </details>
         `).join('')}
@@ -3046,6 +3924,39 @@
         <button type="button" class="pz-btn" id="pzTarotHistClear" style="font-size:11.5px;padding:5px 12px;">🗑️ Xóa nhật ký</button>
       </div>
     `;
+
+    wireTarotImgFallbacks(inner);
+
+    inner.querySelectorAll('[data-hzoom-id]').forEach(el => {
+      bindTarotActivate(el, () => {
+        playPlazaSfx('tap');
+        openTarotLightbox(Number(el.dataset.hzoomId), el.dataset.hzoomRev === '1', el.dataset.hzoomPos);
+      });
+    });
+
+    const saveHistoryNote = (ta) => {
+      const item = plaza.tarotHistory[Number(ta.dataset.hnoteIdx)];
+      if (!item) return;
+      const text = ta.value.trim().slice(0, 400);
+      if (text === (item.note || '')) return;
+      item.note = text;
+      if (item.ts && plaza.lastReading && plaza.lastReading.ts === item.ts) {
+        plaza.lastReading.note = text;
+        tarotNoteDraft = null;
+      }
+      savePlaza();
+      toast('📝 Đã lưu ghi chú vào Nhật ký Tarot!');
+    };
+    inner.querySelectorAll('[data-hnote-idx]').forEach(ta => {
+      ta.addEventListener('change', () => saveHistoryNote(ta));
+    });
+    inner.querySelectorAll('[data-hsave]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const ta = inner.querySelector(`[data-hnote-idx="${btn.dataset.hsave}"]`);
+        if (ta) saveHistoryNote(ta);
+      });
+    });
+
     const clearBtn = inner.querySelector('#pzTarotHistClear');
     if (clearBtn) {
       clearBtn.addEventListener('click', () => {
@@ -3106,7 +4017,7 @@
     body.innerHTML = `
       <div class="pz-tarot-table">
         <div class="pz-tarot-subtabs">
-          <button type="button" class="${tarotSubTab === 'draw' ? 'active' : ''}" data-tsub="draw">🌙 Rút Quẻ (78 Lá)</button>
+          <button type="button" class="${tarotSubTab === 'draw' ? 'active' : ''}" data-tsub="draw">🌙 Bàn Trải Bài</button>
           <button type="button" class="${tarotSubTab === 'album' ? 'active' : ''}" data-tsub="album">📖 Album (${unlockedCount}/${totalCards})</button>
           <button type="button" class="${tarotSubTab === 'history' ? 'active' : ''}" data-tsub="history">📜 Nhật ký (${(plaza.tarotHistory || []).length})</button>
         </div>
@@ -3116,6 +4027,7 @@
 
     body.querySelectorAll('[data-tsub]').forEach(btn => {
       btn.addEventListener('click', () => {
+        if (btn.dataset.tsub !== 'draw') resetTarotSession();
         tarotSubTab = btn.dataset.tsub;
         inspectedArcanaId = null;
         playPlazaSfx('tap');
@@ -3126,140 +4038,7 @@
     const inner = body.querySelector('#pzTarotInner');
 
     if (tarotSubTab === 'draw') {
-      const reading = plaza.lastReading;
-      inner.innerHTML = `
-        <div style="text-align:center;">
-          <div style="font-size:12px;color:#C7D6E8;margin-bottom:8px;line-height:1.4;">
-            Trọn bộ chuẩn <b>78 lá Tarot</b> (22 Ẩn Chính + 56 Ẩn Phụ: Gậy, Cúp, Kiếm, Tiền). Tập trung vào câu hỏi rồi chọn trải bài:
-          </div>
-          <input type="text" id="pzTarotQuestionInput" class="pz-tarot-q-input" maxlength="90"
-                 placeholder="Nhập câu hỏi bạn muốn hỏi (không bắt buộc)..."
-                 value="${esc(tarotQuestionDraft)}" />
-          <div style="display:flex;gap:7px;justify-content:center;flex-wrap:wrap;margin-bottom:10px;">
-            <button type="button" class="pz-btn gold" id="pzTarotDraw1">
-              ${freeLeft ? '✨ Rút 1 Lá (Free hôm nay)' : '🔮 Rút 1 Lá (25 xu)'}
-            </button>
-            <button type="button" class="pz-btn" id="pzTarotDraw3" style="background:#1F3459;color:#F6EFE0;border-color:#E5C169;">
-              🌙 Trải 3 Lá (40 xu)
-            </button>
-            <button type="button" class="pz-btn" id="pzTarotDraw5" style="background:#2E1B4B;color:#F6EFE0;border-color:#C084FC;">
-              ✨ Trải 5 Lá Toàn Cảnh (65 xu)
-            </button>
-          </div>
-          <div id="pzTarotSpreadArea"></div>
-        </div>
-      `;
-
-      const qInput = inner.querySelector('#pzTarotQuestionInput');
-      if (qInput) {
-        qInput.addEventListener('input', () => { tarotQuestionDraft = qInput.value; });
-      }
-
-      const area = inner.querySelector('#pzTarotSpreadArea');
-
-      const renderSpread = (readObj) => {
-        const cards = readObj && readObj.cards;
-        if (!cards || cards.length === 0) {
-          area.innerHTML = `
-            <div style="padding:20px 10px;border:1.5px dashed rgba(229,193,105,0.45);border-radius:14px;color:#B4C7DC;font-size:12.5px;">
-              ✦ Bộ bài 78 lá đã xào xong — đang chờ bạn rút lá đầu tiên ✦
-            </div>`;
-          return;
-        }
-
-        const qBanner = readObj.question
-          ? `<div style="font-size:12px;color:#F5E1A4;margin-bottom:8px;font-style:italic;">🔮 Câu hỏi: “${esc(readObj.question)}”</div>`
-          : '';
-
-        area.innerHTML = `
-          ${qBanner}
-          <div class="pz-tarot-spread">
-            ${cards.map((entry, idx) => {
-              const card = getTarotCard(entry.id);
-              const suit = getTarotSuitInfo(card.suit);
-              return `
-                <div class="pz-tcard-wrap flipped" data-cidx="${idx}">
-                  <div class="pz-tcard-inner">
-                    <div class="pz-tcard-back">
-                      <div style="font-size:24px;">🌙</div>
-                      <div style="font-size:10px;letter-spacing:1.2px;margin-top:4px;">INKDAY TAROT</div>
-                    </div>
-                    <div class="pz-tcard-face ${entry.reversed ? 'reversed' : ''}" style="background:${suit.bg};border-color:${suit.border};">
-                      <div style="font-size:9.5px;color:${suit.accent};font-weight:800;">${esc(entry.pos)}</div>
-                      <div style="font-size:9.5px;opacity:0.9;margin-top:1px;">${suit.icon} ${card.num}</div>
-                      <div class="pz-tcard-sym">${card.sym}</div>
-                      <div style="font-family:'Mali',sans-serif;font-size:11px;font-weight:800;line-height:1.15;">${card.vi}</div>
-                      <div style="font-size:8.8px;color:#CBD5E1;line-height:1.15;">${card.en}</div>
-                      <div style="font-size:9px;margin-top:3px;color:${entry.reversed ? '#FDA4AF' : '#86EFAC'};font-weight:700;">
-                        ${entry.reversed ? '↓ Ngược' : '↑ Xuôi'} ${entry.isNew ? '• MỚI!' : ''}
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              `;
-            }).join('')}
-          </div>
-
-          ${summarizeSpreadEnergy(cards)}
-
-          <div style="text-align:left;display:flex;flex-direction:column;gap:8px;">
-            ${cards.map(entry => {
-              const card = getTarotCard(entry.id);
-              const suit = getTarotSuitInfo(card.suit);
-              return `
-                <div style="background:rgba(255,255,255,0.06);border:1.5px solid ${suit.border};border-radius:12px;padding:9px 11px;font-size:12.5px;line-height:1.45;">
-                  <div style="color:${suit.accent};font-weight:800;margin-bottom:2px;">
-                    ${card.sym} ${esc(entry.pos)}: ${card.vi} (${card.en} • ${suit.name}) — ${entry.reversed ? '↓ Lá Ngược' : '↑ Lá Xuôi'} ${entry.isNew ? '✨ MỚI' : ''}
-                  </div>
-                  <div>${entry.reversed ? card.rev : card.up}</div>
-                  <div style="color:#8FBDB3;font-size:11.5px;margin-top:3px;">💡 Gợi ý: ${card.tip}</div>
-                </div>
-              `;
-            }).join('')}
-          </div>
-        `;
-      };
-
-      renderSpread(reading);
-
-      const triggerDraw = (count, cost, isFreeDaily = false) => {
-        if (!isFreeDaily) {
-          if (getCoins() < cost) {
-            toast(`Cần ${cost} xu cho trải ${count} lá (còn thiếu ${cost - getCoins()} xu)!`);
-            return;
-          }
-          addCoins(-cost);
-        } else {
-          plaza.lastFreeTarotDate = getTodayStr();
-        }
-        const qText = qInput ? qInput.value.trim() : tarotQuestionDraft;
-        const drawn = drawTarotCards(count, qText);
-        playPlazaSfx('tarot');
-        renderTarotTab(body);
-        const newArea = body.querySelector('#pzTarotSpreadArea');
-        if (newArea) {
-          newArea.querySelectorAll('.pz-tcard-wrap').forEach(el => el.classList.remove('flipped'));
-          setTimeout(() => {
-            newArea.querySelectorAll('.pz-tcard-wrap').forEach((el, idx) => {
-              setTimeout(() => el.classList.add('flipped'), idx * 210);
-            });
-          }, 80);
-        }
-        const newCnt = drawn.filter(d => d.isNew).length;
-        if (newCnt === 1) {
-          const c = getTarotCard(drawn.find(d => d.isNew).id);
-          toast(`🔮 Mở khóa lá mới vào Album: ${c.vi} (${c.en})!`);
-        } else if (newCnt > 1) {
-          toast(`✨ Tuyệt vời! Vừa mở khóa thêm ${newCnt} lá mới vào Album 78 lá!`);
-        }
-      };
-
-      inner.querySelector('#pzTarotDraw1').addEventListener('click', () => {
-        const isFree = plaza.lastFreeTarotDate !== getTodayStr();
-        triggerDraw(1, 25, isFree);
-      });
-      inner.querySelector('#pzTarotDraw3').addEventListener('click', () => triggerDraw(3, 40, false));
-      inner.querySelector('#pzTarotDraw5').addEventListener('click', () => triggerDraw(5, 65, false));
+      renderTarotDrawStage(inner, body, freeLeft);
       return;
     }
 
@@ -3268,7 +4047,7 @@
       return;
     }
 
-    // SUB-TAB: ALBUM TRỌN BỘ 78 LÁ CÓ LỌC THEO BỘ
+    // SUB-TAB: ALBUM TRỌN BỘ 78 LÁ ẢNH THẬT CÓ LỌC THEO BỘ
     const suitCounts = (key) => {
       const list = key === 'all' ? TAROT_DECK : TAROT_DECK.filter(c => c.suit === key);
       const got = list.filter(c => plaza.tarotUnlocked.includes(c.id)).length;
@@ -3294,21 +4073,24 @@
       const suit = getTarotSuitInfo(c.suit);
       const times = plaza.tarotCounts[c.id] || 1;
       detailHtml = `
-        <div style="background:rgba(229,193,105,0.14);border:1.8px solid ${suit.border};border-radius:14px;padding:10px 12px;margin-bottom:11px;font-size:12.5px;line-height:1.45;">
-          <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
-            <strong style="color:${suit.accent};font-size:14px;">${c.sym} ${c.vi} (${c.en})</strong>
-            <span style="font-size:11px;color:#8FBDB3;">${suit.icon} ${suit.name} • Đã rút: ${times} lần</span>
+        <div id="pzAlbumDetail" style="background:rgba(229,193,105,0.14);border:1.8px solid ${suit.border};border-radius:14px;padding:10px;margin-bottom:11px;font-size:12.2px;line-height:1.45;display:flex;gap:10px;align-items:flex-start;text-align:left;">
+          <div id="pzAlbumZoomBtn" class="pz-album-zoom pz-tbox" role="button" tabindex="0" aria-label="Phóng to ${esc(c.vi)}" title="Bấm để phóng to">${buildTarotImgHtml(c)}</div>
+          <div style="flex:1;min-width:0;">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
+              <strong style="color:${suit.accent};font-size:13.5px;">${c.sym} ${esc(c.vi)} (${esc(c.en)})</strong>
+              <span style="font-size:10.5px;color:#8FBDB3;">Đã rút: ${times} lần</span>
+            </div>
+            <div style="margin-top:4px;"><b>↑ Xuôi:</b> ${esc(c.up)}</div>
+            <div style="margin-top:3px;"><b>↓ Ngược:</b> ${esc(c.rev)}</div>
+            <div style="margin-top:4px;color:#F5E1A4;">💡 ${esc(c.tip)}</div>
           </div>
-          <div style="margin-top:5px;"><b>↑ Xuôi:</b> ${c.up}</div>
-          <div style="margin-top:3px;"><b>↓ Ngược:</b> ${c.rev}</div>
-          <div style="margin-top:4px;color:#F5E1A4;">💡 ${c.tip}</div>
         </div>
       `;
     }
 
     inner.innerHTML = `
       <div style="font-size:11.5px;color:#C7D6E8;margin-bottom:8px;text-align:center;">
-        Sưu tầm trọn bộ <b>78 lá Rider-Waite</b> (22 Ẩn Chính + 56 Ẩn Phụ). Bấm vào lá đã mở để tra cứu lại ý nghĩa!
+        Bộ bài <b>78 lá Rider-Waite-Smith 1909</b>. Bấm lá đã mở để xem ý nghĩa &amp; phóng to ngắm tranh!
       </div>
       <div class="pz-suit-filters">
         ${filterBtns.map(fb => {
@@ -3322,17 +4104,29 @@
           const unlocked = plaza.tarotUnlocked.includes(c.id);
           const suit = getTarotSuitInfo(c.suit);
           return `
-            <div class="pz-album-slot ${unlocked ? 'unlocked' : ''}" data-aid="${c.id}" style="${unlocked ? `border-color:${suit.border};` : ''}">
-              <div style="font-size:9.5px;color:${suit.accent};font-weight:800;">${suit.icon} ${c.num}</div>
-              <div style="font-size:21px;margin:2px 0;">${unlocked ? c.sym : '🔒'}</div>
-              <div style="font-size:10px;font-weight:700;line-height:1.18;color:${unlocked ? '#F6EFE0' : '#7B8FA8'};">
-                ${unlocked ? c.vi : 'Chưa mở'}
+            <div class="pz-album-slot ${unlocked ? 'unlocked' : ''}" data-aid="${c.id}" ${unlocked ? 'role="button" tabindex="0"' : ''} style="${unlocked ? `border-color:${suit.border};` : ''}">
+              ${unlocked
+                ? `<div class="pz-album-thumb pz-tbox">${buildTarotImgHtml(c)}</div>`
+                : `<div class="pz-album-thumb" style="background:rgba(13,23,46,0.75);"><span class="pz-album-lock">🔒</span></div>`
+              }
+              <div style="font-size:9.8px;font-weight:700;line-height:1.18;color:${unlocked ? '#F6EFE0' : '#7B8FA8'};">
+                ${unlocked ? esc(c.vi) : `${suit.icon} ${esc(c.num)}`}
               </div>
             </div>
           `;
         }).join('')}
       </div>
     `;
+
+    wireTarotImgFallbacks(inner);
+
+    const albZoom = inner.querySelector('#pzAlbumZoomBtn');
+    if (albZoom && inspectedArcanaId !== null) {
+      bindTarotActivate(albZoom, () => {
+        playPlazaSfx('tap');
+        openTarotLightbox(inspectedArcanaId, false, '');
+      });
+    }
 
     inner.querySelectorAll('[data-tfilter]').forEach(btn => {
       btn.addEventListener('click', () => {
@@ -3344,12 +4138,612 @@
     });
 
     inner.querySelectorAll('.pz-album-slot.unlocked').forEach(slot => {
-      slot.addEventListener('click', () => {
+      bindTarotActivate(slot, () => {
         inspectedArcanaId = Number(slot.dataset.aid);
         playPlazaSfx('tap');
         renderTarotTab(body);
+        revealInPlaza(body.querySelector('#pzAlbumDetail'));
       });
     });
+  }
+
+  function renderTarotDrawStage(inner, body, freeLeft) {
+    /* --- GIAI ĐOẠN 1: XÀO BÀI THEO TRỰC GIÁC --- */
+    if (tarotSession && tarotSession.stage === 'shuffling') {
+      renderTarotShuffleStage(inner, body, tarotSession);
+      return;
+    }
+
+    /* --- GIAI ĐOẠN 2: XÒE QUẠT & TỰ TAY CHỌN LÁ --- */
+    if (tarotSession && tarotSession.stage === 'fanning') {
+      renderTarotFanStage(inner, body, tarotSession);
+      return;
+    }
+
+    /* --- GIAI ĐOẠN 0 (CHỜ / XEM LẠI) & GIAI ĐOẠN 3 (TỰ TAY LẬT BÀI) --- */
+    const reading = plaza.lastReading;
+
+    inner.innerHTML = `
+      <div style="text-align:center;">
+        <div class="pz-tarot-toolbar">
+          <span style="font-size:11.5px;color:#C7D6E8;">Bộ bài <b>78 lá Rider-Waite</b> ảnh thật</span>
+          <button type="button" class="pz-rev-toggle ${plaza.tarotAllowReversed ? 'on' : ''}" id="pzTarotRevToggle" title="Bật/tắt khả năng ra Lá Ngược">
+            <span class="pz-rev-dot"></span>
+            <span>${plaza.tarotAllowReversed ? '↕ Có lá ngược' : '↑ Chỉ lá xuôi'}</span>
+          </button>
+        </div>
+        <input type="text" id="pzTarotQuestionInput" class="pz-tarot-q-input" maxlength="90"
+               placeholder="Nhập câu hỏi trước khi xào bài (không bắt buộc)..."
+               value="${esc(tarotQuestionDraft)}" />
+        <div style="display:flex;gap:7px;justify-content:center;flex-wrap:wrap;margin-bottom:10px;">
+          <button type="button" class="pz-btn gold" id="pzTarotDraw1">
+            ${freeLeft ? '✨ Rút 1 Lá (Free hôm nay)' : '🔮 Rút 1 Lá (25 xu)'}
+          </button>
+          <button type="button" class="pz-btn" id="pzTarotDraw3" style="background:#1F3459;color:#F6EFE0;border-color:#E5C169;">
+            🌙 Trải 3 Lá (40 xu)
+          </button>
+          <button type="button" class="pz-btn" id="pzTarotDraw5" style="background:#2E1B4B;color:#F6EFE0;border-color:#C084FC;">
+            ✨ Trải 5 Lá Toàn Cảnh (65 xu)
+          </button>
+        </div>
+        <div id="pzTarotSpreadArea"></div>
+      </div>
+    `;
+
+    const qInput = inner.querySelector('#pzTarotQuestionInput');
+    qInput.addEventListener('input', () => { tarotQuestionDraft = qInput.value; });
+
+    inner.querySelector('#pzTarotRevToggle').addEventListener('click', () => {
+      plaza.tarotAllowReversed = !plaza.tarotAllowReversed;
+      savePlaza();
+      playPlazaSfx('tap');
+      renderTarotTab(body);
+    });
+
+    /* Chỉ kiểm tra đủ xu; việc trừ xu / tiêu lượt Free nằm ở lúc chốt đủ lá */
+    const startRitual = (count, cost, isFreeDaily) => {
+      if (!isFreeDaily && getCoins() < cost) {
+        toast(`Cần ${cost} xu cho trải ${count} lá (còn thiếu ${cost - getCoins()} xu)!`);
+        return;
+      }
+      resetTarotSession();
+      tarotSession = {
+        stage: 'shuffling',
+        count: count,
+        cost: cost,
+        isFreeDaily: isFreeDaily,
+        question: qInput.value.trim(),
+        deck: shuffleArray(TAROT_DECK),
+        shuffleCount: 0,
+        fanCards: [],
+        shadowCard: null,
+        picked: [],
+        pickedFanIdx: {}
+      };
+      renderTarotTab(body);
+    };
+
+    inner.querySelector('#pzTarotDraw1').addEventListener('click', () => {
+      const isFree = plaza.lastFreeTarotDate !== getTodayStr();
+      startRitual(1, 25, isFree);
+    });
+    inner.querySelector('#pzTarotDraw3').addEventListener('click', () => startRitual(3, 40, false));
+    inner.querySelector('#pzTarotDraw5').addEventListener('click', () => startRitual(5, 65, false));
+
+    const area = inner.querySelector('#pzTarotSpreadArea');
+    if (!reading || !reading.cards || !reading.cards.length) {
+      area.innerHTML = `
+        <div style="padding:20px 10px;border:1.5px dashed rgba(229,193,105,0.45);border-radius:14px;color:#B4C7DC;font-size:12.5px;line-height:1.5;">
+          ✦ Chọn kiểu trải <b>1 / 3 / 5 lá</b> ở trên để bắt đầu nghi thức xào bài &amp; xòe quạt chọn lá theo trực giác ✦
+        </div>`;
+      return;
+    }
+
+    const qBanner = reading.question
+      ? `<div style="font-size:12px;color:#F5E1A4;margin-bottom:6px;font-style:italic;">🔮 Câu hỏi: “${esc(reading.question)}”</div>`
+      : '';
+
+    area.innerHTML = `
+      ${qBanner}
+      <div class="pz-tarot-spread" id="pzSpreadCards">
+        ${reading.cards.map((entry, idx) => buildTarotCardHtml(entry, idx, isTarotCardFlipped(reading, idx))).join('')}
+      </div>
+      <div id="pzReadingPanel"></div>
+    `;
+
+    wireTarotImgFallbacks(area);
+
+    area.querySelectorAll('.pz-tcard-wrap').forEach(cardEl => {
+      bindTarotActivate(cardEl, () => {
+        if (cardEl.dataset.pzBusy) return; /* đang lật: bỏ qua chạm liên tục */
+        if (!isTarotCardFlipped(reading, Number(cardEl.dataset.cidx))) {
+          flipTarotCard(cardEl, body, reading);
+          return;
+        }
+        playPlazaSfx('tap');
+        openTarotLightbox(Number(cardEl.dataset.cid), cardEl.dataset.crev === '1', cardEl.dataset.cpos);
+      });
+    });
+
+    renderTarotReadingPanel(body, reading);
+  }
+
+  function renderTarotShuffleStage(inner, body, s) {
+    const countText = () => `Đã xào ${s.shuffleCount} nhịp • ${plaza.tarotAllowReversed ? '↕ Có lá ngược' : '↑ Chỉ lá xuôi'}`;
+
+    inner.innerHTML = `
+      <div class="pz-shuffle-stage">
+        <div class="pz-fan-banner">✨ Đang xào trọn bộ 78 lá — Trải ${s.count} lá</div>
+        <div class="pz-fan-sub">
+          ${s.question ? `Câu hỏi: “${esc(s.question)}”<br>` : ''}
+          Hít thở sâu, nghĩ về câu hỏi và chạm vào bộ bài để xào thêm cho đến khi thấy đủ năng lượng.
+        </div>
+        <div class="pz-shuffle-deck" id="pzShuffleDeck" role="button" tabindex="0" aria-label="Chạm để xào bài">
+          ${[1, 2, 3, 4, 5].map(n => `<div class="pz-s-card c${n}">${buildTarotBackSvg()}</div>`).join('')}
+        </div>
+        <div id="pzShuffleCount" style="font-size:11.5px;color:#F5E1A4;font-weight:700;margin-bottom:10px;">${countText()}</div>
+        <div style="display:flex;gap:7px;justify-content:center;flex-wrap:wrap;">
+          <button type="button" class="pz-btn" id="pzShuffleMoreBtn" style="background:#1F3459;color:#F6EFE0;border-color:#E5C169;">🔀 Xào thêm nhịp</button>
+          <button type="button" class="pz-btn gold" id="pzStopShuffleBtn">✨ Dừng xào &amp; Xòe bài</button>
+          <button type="button" class="pz-btn" id="pzCancelTarotBtn" style="background:rgba(255,255,255,0.1);color:#CBD5E1;border-color:#64748B;">✕ Hủy</button>
+        </div>
+      </div>
+    `;
+
+    const deckEl = inner.querySelector('#pzShuffleDeck');
+    const countLbl = inner.querySelector('#pzShuffleCount');
+
+    const triggerRiffle = () => {
+      s.deck = shuffleArray(s.deck);
+      s.shuffleCount += 1;
+      playPlazaSfx('shuffle');
+      safeTarotVibrate(12);
+      countLbl.textContent = countText();
+      deckEl.classList.remove('is-shuffling');
+      void deckEl.offsetWidth;
+      deckEl.classList.add('is-shuffling');
+      if (tarotShuffleTimer) clearTimeout(tarotShuffleTimer);
+      tarotShuffleTimer = setTimeout(() => deckEl.classList.remove('is-shuffling'), 1600);
+    };
+
+    if (s.shuffleCount === 0) triggerRiffle();
+
+    bindTarotActivate(deckEl, triggerRiffle);
+    inner.querySelector('#pzShuffleMoreBtn').addEventListener('click', triggerRiffle);
+    inner.querySelector('#pzStopShuffleBtn').addEventListener('click', () => {
+      /* lấy đúng bộ vừa xào: 22 lá đầu lên quạt, lá cuối (thứ 78) làm lá đáy */
+      s.fanCards = s.deck.slice(0, 22);
+      s.shadowCard = s.deck[s.deck.length - 1];
+      s.picked = [];
+      s.pickedFanIdx = {};
+      s.stage = 'fanning';
+      playPlazaSfx('deal');
+      renderTarotTab(body);
+    });
+    inner.querySelector('#pzCancelTarotBtn').addEventListener('click', () => {
+      resetTarotSession();
+      playPlazaSfx('tap');
+      renderTarotTab(body);
+    });
+  }
+
+  function renderTarotFanStage(inner, body, s) {
+    const positions = getSpreadPositions(s.count);
+    const totalFan = s.fanCards.length;
+    const bannerText = () => `✋ Chọn lá ${s.picked.length + 1}/${s.count}: ${positions[s.picked.length] || ''}`;
+
+    const fanHtml = s.fanCards.map((_, fi) => {
+      const t = totalFan > 1 ? (fi / (totalFan - 1)) * 2 - 1 : 0;
+      const angle = (t * 18).toFixed(1);
+      const yOff = Math.round(t * t * 22);
+      const isPicked = Boolean(s.pickedFanIdx[fi]);
+      return `<button type="button" class="pz-fan-card ${isPicked ? 'picked' : ''}" data-fidx="${fi}" ${isPicked ? 'disabled' : ''} style="--fa:${angle}deg;--fy:${yOff}px;" aria-label="Chọn lá bài số ${fi + 1}">${buildTarotBackSvg()}</button>`;
+    }).join('');
+
+    const slotsHtml = positions.map((posName, si) => {
+      const isFilled = si < s.picked.length;
+      const isActive = si === s.picked.length;
+      return `
+        <div class="pz-pick-slot ${isFilled ? 'filled' : ''} ${isActive ? 'active-slot' : ''}">
+          ${isFilled
+            ? buildTarotBackSvg()
+            : `<div style="font-size:10px;color:#F5E1A4;font-weight:800;">Lá ${si + 1}</div><div style="font-size:9.5px;color:#9FB4CE;margin-top:3px;line-height:1.2;">${esc(posName)}</div>`
+          }
+        </div>`;
+    }).join('');
+
+    inner.innerHTML = `
+      <div style="text-align:center;">
+        <div class="pz-fan-banner" id="pzFanBanner" aria-live="polite">${esc(bannerText())}</div>
+        <div class="pz-fan-sub">Chạm vào lá bài thu hút ánh nhìn của bạn nhất (vuốt ngang nếu đang dùng điện thoại)</div>
+        <div class="pz-fan-stage" id="pzFanStage">${fanHtml}</div>
+        <div class="pz-fan-slots">${slotsHtml}</div>
+        <div style="display:flex;gap:7px;justify-content:center;flex-wrap:wrap;">
+          <button type="button" class="pz-btn" id="pzQuickPickBtn" style="background:#1F3459;color:#F6EFE0;border-color:#E5C169;">⚡ Rút nhanh phần còn lại</button>
+          <button type="button" class="pz-btn" id="pzCancelFanBtn" style="background:rgba(255,255,255,0.1);color:#CBD5E1;border-color:#64748B;">✕ Hủy</button>
+        </div>
+      </div>
+    `;
+
+    const banner = inner.querySelector('#pzFanBanner');
+    const fanStage = inner.querySelector('#pzFanStage');
+    const fanBtns = Array.from(inner.querySelectorAll('.pz-fan-card'));
+    const slots = Array.from(inner.querySelectorAll('.pz-pick-slot'));
+
+    /* điện thoại: mở dải bài ở khoảng giữa cho thấy đường cong */
+    if (window.matchMedia && window.matchMedia('(max-width: 540px)').matches) {
+      fanStage.scrollLeft = (fanStage.scrollWidth - fanStage.clientWidth) / 2;
+    }
+
+    /* Chốt quẻ: đây là nơi DUY NHẤT trừ xu / tiêu lượt Free. Dữ liệu lưu ngay, hiệu ứng chạy sau */
+    const commitPickedReading = (delayMs) => {
+      if (tarotSession !== s) return;
+      if (!s.isFreeDaily) {
+        if (getCoins() < s.cost) {
+          toast(`Còn thiếu ${s.cost - getCoins()} xu để hoàn tất trải bài!`);
+          resetTarotSession();
+          renderTarotTab(body);
+          return;
+        }
+        addCoins(-s.cost);
+      } else {
+        plaza.lastFreeTarotDate = getTodayStr();
+      }
+
+      const finalCards = s.picked.map((cardObj, idx) => {
+        const isNew = !plaza.tarotUnlocked.includes(cardObj.id);
+        if (isNew) plaza.tarotUnlocked.push(cardObj.id);
+        plaza.tarotCounts[cardObj.id] = (plaza.tarotCounts[cardObj.id] || 0) + 1;
+        return {
+          id: cardObj.id,
+          reversed: rollTarotReversed(),
+          isNew: isNew,
+          isClarifier: false,
+          pos: positions[idx] || ('Lá ' + (idx + 1))
+        };
+      });
+
+      const reading = {
+        date: getTodayStr(),
+        ts: Date.now(),
+        count: finalCards.length,
+        question: s.question,
+        note: '',
+        shadow: s.shadowCard ? { id: s.shadowCard.id, reversed: rollTarotReversed(), revealed: false } : null,
+        cards: finalCards
+      };
+
+      plaza.lastReading = reading;
+      syncReadingToHistory(reading);
+      savePlaza();
+
+      /* không nêu tên lá trong thông báo để không lộ bài trước khi lật */
+      const newCnt = finalCards.filter(d => d.isNew).length;
+      if (newCnt > 0) toast(`✨ Mở khóa ${newCnt} lá mới vào Album 78 lá — lật bài để xem nhé!`);
+
+      tarotSession = { stage: 'revealing', ts: reading.ts, revealedMap: {} };
+      inner.querySelectorAll('button').forEach(b => { b.disabled = true; });
+      banner.textContent = '✨ Đã đủ lá — đang trải lên bàn...';
+
+      tarotLater(() => {
+        if (!inner.isConnected) return;
+        renderTarotTab(body);
+        revealInPlaza(body.querySelector('#pzSpreadCards'));
+      }, delayMs);
+    };
+
+    /* Cập nhật tại chỗ (không vẽ lại cả quạt) để vị trí vuốt ngang được giữ nguyên */
+    const pickFanIndex = (fi, order) => {
+      if (tarotSession !== s || s.pickedFanIdx[fi] || s.picked.length >= s.count) return false;
+      const btn = fanBtns[fi];
+      const slot = slots[s.picked.length];
+      s.pickedFanIdx[fi] = true;
+      s.picked.push(s.fanCards[fi]);
+
+      const from = btn.getBoundingClientRect();
+      btn.style.transitionDelay = `${order * 90}ms`;
+      btn.classList.add('picked');
+      btn.disabled = true;
+
+      slot.innerHTML = buildTarotBackSvg();
+      slot.classList.remove('active-slot');
+      slot.classList.add('filled');
+      const to = slot.getBoundingClientRect();
+      const dx = from.left + from.width / 2 - (to.left + to.width / 2);
+      const dy = from.top + from.height / 2 - (to.top + to.height / 2);
+      slot.style.transition = 'none';
+      slot.style.transform = `translate(${dx}px, ${dy}px) scale(0.84)`;
+      void slot.offsetWidth;
+      slot.style.transition = '';
+      slot.style.transitionDelay = `${order * 90}ms`;
+      slot.style.transform = '';
+
+      if (s.picked.length < s.count) {
+        slots[s.picked.length].classList.add('active-slot');
+        banner.textContent = bannerText();
+      }
+      return true;
+    };
+
+    fanBtns.forEach((btn, fi) => {
+      btn.addEventListener('click', (e) => {
+        if (!pickFanIndex(fi, 0)) return;
+        playPlazaSfx('deal');
+        safeTarotVibrate(10);
+        if (s.picked.length >= s.count) {
+          commitPickedReading(460);
+        } else if (e.detail === 0) {
+          /* chọn bằng bàn phím: chuyển focus sang lá còn lại gần nhất (không nhảy về đầu quạt) */
+          const free = b => !b.disabled;
+          const next = fanBtns.slice(fi + 1).filter(free)[0] || fanBtns.slice(0, fi).reverse().filter(free)[0];
+          if (next) next.focus();
+        }
+      });
+    });
+
+    inner.querySelector('#pzQuickPickBtn').addEventListener('click', () => {
+      const avail = [];
+      for (let i = 0; i < totalFan; i++) {
+        if (!s.pickedFanIdx[i]) avail.push(i);
+      }
+      const shuffledAvail = shuffleArray(avail);
+      let order = 0;
+      while (s.picked.length < s.count && shuffledAvail.length > 0) {
+        if (!pickFanIndex(shuffledAvail.pop(), order)) break;
+        order += 1;
+      }
+      playPlazaSfx('deal');
+      safeTarotVibrate(10);
+      commitPickedReading(460 + order * 90);
+    });
+
+    inner.querySelector('#pzCancelFanBtn').addEventListener('click', () => {
+      resetTarotSession();
+      playPlazaSfx('tap');
+      renderTarotTab(body);
+    });
+  }
+
+  /* Ngoài phiên đang lật (xem lại quẻ cũ) thì mọi lá coi như đã ngửa */
+  function isTarotCardFlipped(reading, idx) {
+    if (!tarotSession || tarotSession.stage !== 'revealing' || tarotSession.ts !== reading.ts) return true;
+    return Boolean(tarotSession.revealedMap[idx]);
+  }
+
+  /* Lật 1 lá tại chỗ; phần giải nghĩa bên dưới được vẽ lại riêng nên không cắt ngang hiệu ứng */
+  function flipTarotCard(cardEl, body, reading) {
+    const idx = Number(cardEl.dataset.cidx);
+    if (isTarotCardFlipped(reading, idx)) return;
+    const entry = reading.cards[idx];
+    tarotSession.revealedMap[idx] = true;
+    cardEl.dataset.pzBusy = '1';
+    cardEl.classList.add('flipped', 'just-flipped');
+    cardEl.setAttribute('aria-label', `${getTarotCard(entry.id).vi}, ${entry.reversed ? 'lá ngược' : 'lá xuôi'}. Chạm để phóng to`);
+    const cap = body.querySelector(`[data-cap-idx="${idx}"]`);
+    if (cap) cap.style.visibility = 'visible';
+    playPlazaSfx('flip');
+    safeTarotVibrate(10);
+    tarotLater(() => {
+      if (cardEl.isConnected) renderTarotReadingPanel(body, reading);
+    }, 420);
+    tarotLater(() => {
+      delete cardEl.dataset.pzBusy;
+      cardEl.classList.remove('just-flipped');
+    }, 850);
+  }
+
+  function flipAllTarotCards(body, reading) {
+    const pending = [];
+    reading.cards.forEach((_, i) => { if (!isTarotCardFlipped(reading, i)) pending.push(i); });
+    if (!pending.length || tarotSession.flippingAll) return;
+    tarotSession.flippingAll = true;
+    pending.forEach((idx, order) => {
+      tarotLater(() => {
+        const el = body.querySelector(`.pz-tcard-wrap[data-cidx="${idx}"]`);
+        if (el) flipTarotCard(el, body, reading);
+        if (order === pending.length - 1 && tarotSession) tarotSession.flippingAll = false;
+      }, order * 200);
+    });
+  }
+
+  function renderTarotReadingPanel(body, reading) {
+    const panel = body.querySelector('#pzReadingPanel');
+    if (!panel) return;
+
+    const flipped = reading.cards.map((_, i) => isTarotCardFlipped(reading, i));
+    const unflippedCount = flipped.filter(f => !f).length;
+    const mainCards = reading.cards.filter(c => !c.isClarifier);
+    const mainFlipped = reading.cards.every((c, i) => c.isClarifier || flipped[i]);
+    const clarifierCount = reading.cards.length - mainCards.length;
+    const clarifierCost = clarifierCount === 0 ? 0 : 10;
+    const canClarify = mainFlipped && clarifierCount < 2;
+    const shadow = reading.shadow;
+    const shadowRevealed = Boolean(shadow && shadow.revealed);
+    const flippingAll = Boolean(tarotSession && tarotSession.flippingAll);
+
+    const readerActionsHtml = `
+      <div class="pz-reader-actions">
+        ${unflippedCount > 0
+          ? `<button type="button" class="pz-btn gold" id="pzFlipAllBtn" ${flippingAll ? 'disabled' : ''} style="font-size:11.5px;padding:5px 11px;">👁️ Lật tất cả (${unflippedCount} lá úp)</button>`
+          : ''
+        }
+        ${canClarify
+          ? `<button type="button" class="pz-btn" id="pzClarifyBtn" style="font-size:11.5px;padding:5px 11px;background:#1F3459;color:#FDE68A;border-color:#E5C169;">➕ Rút lá làm rõ (${clarifierCost === 0 ? 'Free' : clarifierCost + ' xu'})</button>`
+          : ''
+        }
+        ${mainFlipped && shadow && !shadowRevealed
+          ? `<button type="button" class="pz-btn" id="pzShadowBtn" style="font-size:11.5px;padding:5px 11px;background:#2E1B4B;color:#DDD6FE;border-color:#C4B5FD;">👁️ Soi lá đáy bộ</button>`
+          : ''
+        }
+      </div>
+    `;
+
+    let shadowHtml = '';
+    if (mainFlipped && shadowRevealed) {
+      const sc = getTarotCard(shadow.id);
+      const sSuit = getTarotSuitInfo(sc.suit);
+      shadowHtml = `
+        <div class="pz-shadow-box">
+          <div style="font-size:11.5px;font-weight:800;color:#DDD6FE;">👁️ Lá Đáy Bộ (Shadow Card — Năng lượng ngầm phía sau quẻ bài)</div>
+          <div class="pz-shadow-inner">
+            <div class="pz-shadow-thumb pz-tbox ${shadow.reversed ? 'reversed' : ''}" id="pzShadowZoom" role="button" tabindex="0" aria-label="Phóng to lá đáy bộ" title="Bấm để phóng to">${buildTarotImgHtml(sc)}</div>
+            <div style="flex:1;min-width:0;font-size:12px;line-height:1.45;">
+              <div style="color:${sSuit.accent};font-weight:800;">${sc.sym} ${esc(sc.vi)} (${esc(sc.en)}) — ${shadow.reversed ? '↓ Ngược' : '↑ Xuôi'}</div>
+              <div style="margin-top:2px;">${esc(shadow.reversed ? sc.rev : sc.up)}</div>
+            </div>
+          </div>
+        </div>`;
+    }
+
+    const noteText = tarotNoteDraft && tarotNoteDraft.ts === reading.ts ? tarotNoteDraft.text : (reading.note || '');
+
+    const meaningsHtml = unflippedCount < reading.cards.length ? `
+      ${mainFlipped ? summarizeSpreadEnergy(mainCards) : ''}
+      ${shadowHtml}
+      <div style="text-align:left;display:flex;flex-direction:column;gap:8px;">
+        ${reading.cards.map((entry, idx) => {
+          if (!flipped[idx]) return '';
+          const card = getTarotCard(entry.id);
+          const suit = getTarotSuitInfo(card.suit);
+          return `
+            <div style="background:rgba(255,255,255,0.06);border:1.5px solid ${suit.border};border-radius:12px;padding:9px 11px;font-size:12.5px;line-height:1.45;">
+              <div style="color:${suit.accent};font-weight:800;margin-bottom:2px;">
+                ${card.sym} ${esc(entry.pos)}: ${esc(card.vi)} (${esc(card.en)} • ${esc(suit.name)}) — ${entry.reversed ? '↓ Lá Ngược' : '↑ Lá Xuôi'} ${entry.isNew ? '✨ MỚI' : ''}
+              </div>
+              <div>${esc(entry.reversed ? card.rev : card.up)}</div>
+              <div style="color:#8FBDB3;font-size:11.5px;margin-top:3px;">💡 Gợi ý: ${esc(card.tip)}</div>
+            </div>
+          `;
+        }).join('')}
+      </div>
+      ${mainFlipped ? `
+        <div class="pz-note-box">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+            <label for="pzReadingNoteInput" style="font-size:11.5px;font-weight:800;color:#F5E1A4;">📝 Ghi chú tự luận của Reader</label>
+            <button type="button" class="pz-btn gold" id="pzSaveNoteBtn" style="font-size:11px;padding:3px 9px;">Lưu ghi chú</button>
+          </div>
+          <textarea id="pzReadingNoteInput" class="pz-tarot-note-input" maxlength="400" placeholder="Ghi lại cảm nhận trực giác hoặc chi tiết bạn nhìn thấy trên tranh lá bài...">${esc(noteText)}</textarea>
+        </div>
+      ` : ''}
+    ` : `
+      <div style="font-size:12px;color:#F5E1A4;margin:4px 0 8px;">
+        ✨ Chạm từng lá úp trên bàn để lật mở thông điệp, chạm lần nữa để phóng to ngắm tranh!
+      </div>
+    `;
+
+    panel.innerHTML = readerActionsHtml + meaningsHtml;
+    wireTarotImgFallbacks(panel);
+
+    const flipAllBtn = panel.querySelector('#pzFlipAllBtn');
+    if (flipAllBtn) {
+      flipAllBtn.addEventListener('click', () => {
+        flipAllBtn.disabled = true;
+        flipAllTarotCards(body, reading);
+      });
+    }
+
+    const shadowBtn = panel.querySelector('#pzShadowBtn');
+    if (shadowBtn) {
+      shadowBtn.addEventListener('click', () => {
+        reading.shadow.revealed = true;
+        syncReadingToHistory(reading);
+        savePlaza();
+        playPlazaSfx('flip');
+        safeTarotVibrate(10);
+        renderTarotReadingPanel(body, reading);
+        const box = panel.querySelector('.pz-shadow-box');
+        if (box) {
+          box.classList.add('pz-shadow-flip');
+          revealInPlaza(box);
+        }
+      });
+    }
+
+    const shadowZoom = panel.querySelector('#pzShadowZoom');
+    if (shadowZoom) {
+      bindTarotActivate(shadowZoom, () => {
+        playPlazaSfx('tap');
+        openTarotLightbox(reading.shadow.id, reading.shadow.reversed, 'Lá Đáy Bộ');
+      });
+    }
+
+    const clarifyBtn = panel.querySelector('#pzClarifyBtn');
+    if (clarifyBtn) {
+      clarifyBtn.addEventListener('click', () => drawTarotClarifier(body, reading));
+    }
+
+    const noteInput = panel.querySelector('#pzReadingNoteInput');
+    if (noteInput) {
+      noteInput.addEventListener('input', () => {
+        tarotNoteDraft = { ts: reading.ts, text: noteInput.value };
+      });
+      panel.querySelector('#pzSaveNoteBtn').addEventListener('click', () => {
+        reading.note = noteInput.value.trim().slice(0, 400);
+        tarotNoteDraft = null;
+        syncReadingToHistory(reading);
+        savePlaza();
+        playPlazaSfx('tap');
+        toast('📝 Đã lưu ghi chú tự luận vào Nhật ký Tarot!');
+      });
+    }
+  }
+
+  /* Lá làm rõ: tối đa 2 lá (lá 1 free, lá 2 = 10 xu), không trùng lá trên bàn / lá đáy bộ */
+  function drawTarotClarifier(body, reading) {
+    if (Date.now() < tarotClarifyLockUntil || plaza.lastReading !== reading) return;
+    const count = reading.cards.filter(c => c.isClarifier).length;
+    if (count >= 2) return;
+
+    const usedIds = {};
+    reading.cards.forEach(c => { usedIds[c.id] = true; });
+    if (reading.shadow) usedIds[reading.shadow.id] = true;
+    const pool = TAROT_DECK.filter(c => !usedIds[c.id]);
+    if (!pool.length) return;
+
+    const cost = count === 0 ? 0 : 10;
+    if (cost > 0) {
+      if (getCoins() < cost) {
+        toast(`Cần ${cost} xu để rút thêm lá làm rõ thứ 2 nha!`);
+        return;
+      }
+      addCoins(-cost);
+    }
+    tarotClarifyLockUntil = Date.now() + 700;
+
+    const picked = pool[Math.floor(Math.random() * pool.length)];
+    const isNew = !plaza.tarotUnlocked.includes(picked.id);
+    if (isNew) plaza.tarotUnlocked.push(picked.id);
+    plaza.tarotCounts[picked.id] = (plaza.tarotCounts[picked.id] || 0) + 1;
+
+    /* quẻ đang xem lại: giữ các lá cũ ngửa, chỉ lá mới úp */
+    if (!tarotSession || tarotSession.stage !== 'revealing' || tarotSession.ts !== reading.ts) {
+      const prevMap = {};
+      reading.cards.forEach((_, i) => { prevMap[i] = true; });
+      tarotSession = { stage: 'revealing', ts: reading.ts, revealedMap: prevMap };
+    }
+
+    const newIdx = reading.cards.length;
+    reading.cards.push({
+      id: picked.id,
+      reversed: rollTarotReversed(),
+      isNew: isNew,
+      isClarifier: true,
+      pos: 'Làm rõ #' + (count + 1)
+    });
+    reading.count = reading.cards.length;
+    syncReadingToHistory(reading);
+    savePlaza();
+
+    playPlazaSfx('deal');
+    safeTarotVibrate(10);
+    toast(`🃏 Đã rút thêm lá Làm rõ #${count + 1} — chạm vào lá úp để lật!`);
+    renderTarotTab(body);
+
+    const newCard = body.querySelector(`.pz-tcard-wrap[data-cidx="${newIdx}"]`);
+    if (newCard) {
+      newCard.parentElement.classList.add('pz-deal-in');
+      revealInPlaza(newCard.parentElement);
+    }
   }
 
   /* === TAB 4: VƯỜN THẢO MỘC 12 LOÀI (30 PHÚT -> 48 TIẾNG) + NHÀ KÍNH SVG === */
@@ -3726,7 +5120,7 @@
   function startGardenTimer() {
     stopGardenTimer();
     gardenTickId = setInterval(() => {
-      if (activeTab === 'garden' && document.getElementById('pzBackdrop')?.classList.contains('open')) {
+      if (activeTab === 'garden' && isPlazaOpen()) {
         const body = document.getElementById('pzBody');
         if (body) {
           let needFullRender = false;
@@ -3769,7 +5163,7 @@
         ${PERSONA_PACKS.map(p => {
           const owned = plaza.unlockedPersonas.includes(p.id);
           const active = curPersona === p.id;
-          const sample = (typeof DIALOGUES !== 'undefined' && DIALOGUES[p.id]?.greet?.[0]) || '';
+          const sample = (typeof DIALOGUES !== 'undefined' && DIALOGUES[p.id] && DIALOGUES[p.id].greet && DIALOGUES[p.id].greet[0]) || '';
           return `
             <div class="pz-card" style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;${active ? 'background:#FFF4D6;border-color:#EC2B7A;' : ''}">
               <div style="flex:1;min-width:0;">
@@ -3883,6 +5277,12 @@
   function bindPlazaEscape() {
     document.addEventListener('keydown', (e) => {
       if (e.key !== 'Escape' || e.defaultPrevented) return;
+      const tarotLb = document.getElementById('pzTarotLightbox');
+      if (tarotLb && tarotLb.classList.contains('open')) {
+        closeTarotLightbox();
+        e.preventDefault();
+        return;
+      }
       const flowerModal = document.getElementById('ghFlowerModal');
       if (flowerModal && flowerModal.classList.contains('open')) {
         flowerModal.classList.remove('open');
