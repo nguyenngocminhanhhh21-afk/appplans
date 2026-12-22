@@ -4957,6 +4957,8 @@
       '</div>';
 
 
+    }
+
   /* --- TAB 7: GẤP GIẤY ĐÔNG - TÂY - NAM - BẮC --- */
   function renderOrigamiTab(body) {
     clearOrigamiAnim();
