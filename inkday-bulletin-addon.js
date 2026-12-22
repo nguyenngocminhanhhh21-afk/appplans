@@ -1,20 +1,24 @@
 /* ============================================================================
-   INKDAY DAILY BULLETIN ADD-ON v2.1 VIP PRO (inkday-bulletin-addon.js)
+   INKDAY DAILY BULLETIN ADD-ON v2.2 VIP PRO (inkday-bulletin-addon.js)
    "Bản Tin Đầu Ngày" — liếc 3 giây là biết hôm nay cần làm gì:
      1. Lời chào theo khung giờ.
      2. Một thẻ TIÊU ĐIỂM: đúng 1 việc đáng chú ý nhất lúc này.
      3. Ba ô số to: Việc hôm nay | Mốc đếm ngược | Két Sắt Cerberus.
      4. Góc Linh Vật: 3 bé tự khịa theo tình hình thật trong ngày, hoặc theo
         nhịp tâm trạng bạn chọn (chạm lại để bỏ chọn); có nút ↻ Đổi câu.
+     5. Giấy Note Tự Ghim (📌): washi tape + 4 màu pastel, mực UV, thanh
+        ghim ngoài màn hình chính. Lưu riêng ở khóa inkday_notes_v1
+        (chỉ ĐỌC inkday_soul_v1 để di cư 1 lần). Phím tắt Alt+N.
    Chống làm phiền: tự mở tối đa 1 lần/ngày, né modal khác, không dùng
-   thông báo hệ thống, không setInterval. Ghi chú đã có ở Sổ Có Hồn.
+   thông báo hệ thống, không setInterval.
    3 giao diện: Nét Vẽ Gốc | Pixel theo Theme | Cozy 16-Bit. ES2017.
    ============================================================================ */
 (function () {
   'use strict';
 
-  if (window.__INKDAY_BULLETIN_V2_LOADED__) return;
-  window.__INKDAY_BULLETIN_V2_LOADED__ = true;
+  if (window.__INKDAY_BULLETIN_V22_LOADED__) return;
+  window.__INKDAY_BULLETIN_V22_LOADED__ = true;
+  window.__INKDAY_BULLETIN_V2_LOADED__ = true; // chặn file v2.0/v2.1 còn sót chạy sau
   window.__INKDAY_BULLETIN_V1_LOADED__ = true; // chặn file v1.0 còn sót chạy sau
 
   /* --------------------------------------------------------------------------
@@ -25,6 +29,17 @@
   var VIBE_DATE_KEY = 'iks_bulletin_vibe_v1';
   var DAY_MS = 86400000;
   var AUTO_DELAY_MS = 900;
+  var NOTES_KEY = 'inkday_notes_v1';       // Note ghim (khóa riêng của Bản Tin)
+  var SOUL_KEY = 'inkday_soul_v1';         // CHỈ ĐỌC, không bao giờ ghi
+  var NOTE_MAX = 24;
+  var NOTE_LEN = 160;
+  var NOTE_COLORS = [
+    { id: 'honey', label: 'Mật ong' },
+    { id: 'strawberry', label: 'Dâu' },
+    { id: 'matcha', label: 'Matcha' },
+    { id: 'sky', label: 'Trời xanh' }
+  ];
+  var SOUL_COLOR_MAP = { yellow: 'honey', pink: 'strawberry', mint: 'matcha', sky: 'sky', lilac: 'strawberry' };
 
   var VIBES = [
     {
@@ -472,6 +487,501 @@
   }
 
   /* --------------------------------------------------------------------------
+     1B. GIẤY NOTE TỰ GHIM — DỮ LIỆU, SOẠN THẢO, TƯỜNG NOTE, THANH GHIM
+     -------------------------------------------------------------------------- */
+  var composer = newDraft();   // giữ bản nháp kể cả khi đóng popup
+  var revealed = {};           // note UV đang lật trên Tường Note
+  var deleteArm = null;        // { id, timer } chờ chạm xóa lần 2
+  var stripIndex = 0;
+  var stripRevealId = '';
+  var stripLastHtml = '';
+  var stripTimer = null;
+
+  function newDraft() {
+    return { open: false, id: '', text: '', color: 'honey', pinned: true, secret: false, max: NOTE_LEN };
+  }
+
+  function normColor(c) {
+    var key = String(c || '');
+    for (var i = 0; i < NOTE_COLORS.length; i++) {
+      if (NOTE_COLORS[i].id === key) return key;
+    }
+    return Object.prototype.hasOwnProperty.call(SOUL_COLOR_MAP, key) ? SOUL_COLOR_MAP[key] : 'honey';
+  }
+
+  function noteTime(n) {
+    var v = n && n.createdAt;
+    if (typeof v === 'number') return v;
+    var num = Number(v);
+    if (v && !isNaN(num)) return num;
+    var parsed = Date.parse(v);
+    return isNaN(parsed) ? 0 : parsed;
+  }
+
+  function sortNotes(list) {
+    return list.slice().sort(function (a, b) {
+      var p = (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0);
+      return p !== 0 ? p : noteTime(b) - noteTime(a);
+    });
+  }
+
+  function cleanNotes(list) {
+    var seen = Object.create(null);
+    var out = [];
+    list.forEach(function (n, i) {
+      if (!n || typeof n !== 'object') return;
+      var text = String(n.text === null || typeof n.text === 'undefined' ? '' : n.text);
+      if (!text.trim()) return;
+      var id = String(n.id || ('note_' + noteTime(n) + '_' + i));
+      while (seen[id]) id += '_' + i;
+      seen[id] = true;
+      out.push({
+        id: id,
+        text: text,
+        color: normColor(n.color),
+        pinned: Boolean(n.pinned),
+        secret: Boolean(n.secret),
+        createdAt: n.createdAt || 0
+      });
+    });
+    return out;
+  }
+
+  // Di cư 1 lần: chỉ chạy khi CHƯA có inkday_notes_v1. Không đụng vào dữ liệu Sổ Có Hồn.
+  function migrateNotes() {
+    try {
+      if (localStorage.getItem(NOTES_KEY) !== null) return;
+      var soul = JSON.parse(localStorage.getItem(SOUL_KEY) || 'null');
+      if (!soul || !Array.isArray(soul.stickyNotes)) return;
+      var list = sortNotes(cleanNotes(soul.stickyNotes)).slice(0, NOTE_MAX);
+      localStorage.setItem(NOTES_KEY, JSON.stringify(list));
+    } catch (_) {}
+  }
+
+  // Trả về null nếu dữ liệu hỏng/không đọc được -> không được phép ghi đè
+  function readNotes() {
+    migrateNotes();
+    try {
+      var raw = localStorage.getItem(NOTES_KEY);
+      if (raw === null) return [];
+      var arr = JSON.parse(raw);
+      return Array.isArray(arr) ? sortNotes(cleanNotes(arr)) : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function getNotes() {
+    return readNotes() || [];
+  }
+
+  function writeNotes(list) {
+    try {
+      localStorage.setItem(NOTES_KEY, JSON.stringify(sortNotes(list).slice(0, NOTE_MAX)));
+      return true;
+    } catch (_) {
+      toast('⚠️ Không lưu được note (bộ nhớ trình duyệt đầy hoặc bị chặn).');
+      return false;
+    }
+  }
+
+  function readNotesForWrite() {
+    var list = readNotes();
+    if (list === null) toast('⚠️ Dữ liệu note đang lỗi nên mình không ghi đè.');
+    return list;
+  }
+
+  function findNote(list, id) {
+    for (var i = 0; i < list.length; i++) {
+      if (list[i].id === id) return list[i];
+    }
+    return null;
+  }
+
+  function charCount(str) {
+    return Array.from(String(str || '')).length;
+  }
+
+  function colorBtnHtml(c) {
+    var on = composer.color === c.id;
+    return '<button type="button" class="ib-swatch ib-c-' + c.id + (on ? ' active' : '') +
+      '" data-ib-act="noteColor" data-val="' + c.id + '" aria-pressed="' + on +
+      '" aria-label="Màu ' + c.label + '" title="' + c.label + '">' + (on ? '✓' : '') + '</button>';
+  }
+
+  function toggleHtml(act, on, label) {
+    return '<button type="button" class="ib-toggle' + (on ? ' active' : '') + '" data-ib-act="' + act +
+      '" aria-pressed="' + on + '"><span class="ib-toggle-dot" aria-hidden="true"></span>' + label + '</button>';
+  }
+
+  function composerHtml() {
+    if (!composer.open) return '';
+    return (
+      '<div class="ib-composer">' +
+        '<textarea class="ib-input" id="ibNoteInput" rows="3" maxlength="' + composer.max + '" ' +
+          'placeholder="Ghi nhanh một điều cần nhớ…" aria-label="Nội dung note">' + esc(composer.text) + '</textarea>' +
+        '<div class="ib-count" id="ibNoteCount">' + charCount(composer.text) + '/' + composer.max + '</div>' +
+        '<div class="ib-compose-row">' +
+          '<div class="ib-swatches">' + NOTE_COLORS.map(colorBtnHtml).join('') + '</div>' +
+          toggleHtml('notePinToggle', composer.pinned, '📌 Ghim') +
+          toggleHtml('noteUvToggle', composer.secret, '🔦 UV') +
+        '</div>' +
+        '<div class="ib-compose-actions">' +
+          '<button type="button" class="ib-mini" data-ib-act="noteCancel">Hủy</button>' +
+          '<button type="button" class="ib-mini save" data-ib-act="noteSave">💾 Lưu note</button>' +
+        '</div>' +
+      '</div>'
+    );
+  }
+
+  function noteCardHtml(n) {
+    var hidden = n.secret && !revealed[n.id];
+    var secretAttrs = n.secret
+      ? ' data-ib-act="noteReveal" role="button" tabindex="0" aria-pressed="' + !hidden + '"' +
+        (hidden ? ' aria-label="Note mực UV, chạm để xem"' : '')
+      : '';
+    var armed = deleteArm && deleteArm.id === n.id;
+    return (
+      '<div class="ib-note ib-c-' + n.color + '" data-note-id="' + esc(n.id) + '">' +
+        '<div class="ib-note-text' + (hidden ? ' blurred' : '') + '"' + secretAttrs + '>' +
+          '<span' + (hidden ? ' aria-hidden="true"' : '') + '>' + esc(n.text) + '</span>' +
+        '</div>' +
+        '<div class="ib-note-tools">' +
+          '<span class="ib-note-flag">' + (n.secret ? '🔦' : '') + '</span>' +
+          '<button type="button" class="ib-note-btn' + (n.pinned ? ' on' : '') + '" data-ib-act="notePin" aria-pressed="' + n.pinned +
+            '" aria-label="' + (n.pinned ? 'Bỏ ghim' : 'Ghim') + '">📌</button>' +
+          '<button type="button" class="ib-note-btn" data-ib-act="noteEdit" aria-label="Sửa note">✎</button>' +
+          '<button type="button" class="ib-note-btn del' + (armed ? ' armed' : '') + '" data-ib-act="noteDelete" aria-label="' +
+            (armed ? 'Chạm lần nữa để xóa' : 'Xóa note') + '">' + (armed ? 'Xóa?' : '✕') + '</button>' +
+        '</div>' +
+      '</div>'
+    );
+  }
+
+  function notesHtml() {
+    var list = getNotes();
+    return (
+      '<div class="ib-notes-head">' +
+        '<div class="ib-notes-title">📌 Tường Note <span>' + list.length + '/' + NOTE_MAX + '</span></div>' +
+        '<button type="button" class="ib-mini" data-ib-act="noteNew">+ Note</button>' +
+      '</div>' +
+      composerHtml() +
+      (list.length
+        ? '<div class="ib-note-list">' + list.map(noteCardHtml).join('') + '</div>'
+        : (composer.open ? '' : '<div class="ib-note-empty">Tường còn trống. Bấm “+ Note” để dán tờ đầu tiên nha.</div>'))
+    );
+  }
+
+  // Chỉ vẽ lại khu Note, giữ nguyên vị trí cuộn của popup và của dải note
+  function renderNotes() {
+    var modal = getModalEl();
+    var box = modal ? modal.querySelector('.ib-notes') : null;
+    if (!box) return;
+    var oldList = box.querySelector('.ib-note-list');
+    var x = oldList ? oldList.scrollLeft : 0;
+    box.innerHTML = notesHtml();
+    var list = box.querySelector('.ib-note-list');
+    if (list) list.scrollLeft = x;
+  }
+
+  function focusComposer() {
+    var modal = getModalEl();
+    var input = modal ? modal.querySelector('#ibNoteInput') : null;
+    if (!input) return;
+    try {
+      input.focus({ preventScroll: true });
+      input.setSelectionRange(input.value.length, input.value.length);
+    } catch (_) {}
+    var box = modal.querySelector('.ib-notes');
+    var body = modal.querySelector('.ib-body');
+    if (box && body) {
+      body.scrollTop += box.getBoundingClientRect().top - body.getBoundingClientRect().top - 8;
+    }
+  }
+
+  function focusNoteButton(id, act) {
+    var modal = getModalEl();
+    if (!modal) return;
+    var cards = modal.querySelectorAll('.ib-note');
+    for (var i = 0; i < cards.length; i++) {
+      if (cards[i].getAttribute('data-note-id') === id) {
+        var b = cards[i].querySelector('[data-ib-act="' + act + '"]');
+        try { if (b) b.focus({ preventScroll: true }); } catch (_) {}
+        return;
+      }
+    }
+  }
+
+  function startNewNote() {
+    var list = readNotesForWrite();
+    if (list === null) return;
+    if (list.length >= NOTE_MAX) {
+      toast('📌 Tường đã đủ ' + NOTE_MAX + ' tờ, gỡ bớt một tờ trước nha.');
+      return;
+    }
+    // Đang sửa tờ cũ thì mở nháp mới; đang soạn dở tờ mới thì giữ nguyên
+    if (composer.id) composer = newDraft();
+    composer.open = true;
+    renderNotes();
+    focusComposer();
+  }
+
+  function startEditNote(id) {
+    var n = findNote(getNotes(), id);
+    if (!n) return;
+    composer = {
+      open: true, id: n.id, text: n.text, color: n.color, pinned: n.pinned, secret: n.secret,
+      max: Math.max(NOTE_LEN, n.text.length) // note cũ dài hơn 160 không bị cắt
+    };
+    renderNotes();
+    focusComposer();
+  }
+
+  function cancelComposer() {
+    composer = newDraft();
+    renderNotes();
+  }
+
+  function saveComposer() {
+    var text = String(composer.text || '').trim();
+    if (!text) {
+      toast('✏️ Note còn trống nè.');
+      focusComposer();
+      return;
+    }
+    var chars = Array.from(text);
+    if (chars.length > composer.max) text = chars.slice(0, composer.max).join('');
+    var list = readNotesForWrite();
+    if (list === null) return;
+    var target = composer.id ? findNote(list, composer.id) : null;
+    if (!target) {
+      if (list.length >= NOTE_MAX) {
+        toast('📌 Tường đã đủ ' + NOTE_MAX + ' tờ, gỡ bớt một tờ trước nha.');
+        return;
+      }
+      target = { id: 'note_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 7), createdAt: Date.now() };
+      list.push(target);
+    }
+    target.text = text;
+    target.color = composer.color;
+    target.pinned = composer.pinned;
+    target.secret = composer.secret;
+    if (!writeNotes(list)) return;
+    delete revealed[target.id];
+    stripIndex = 0;
+    stripRevealId = '';
+    composer = newDraft();
+    playSfx('check');
+    renderNotes();
+    refreshPinnedStrip();
+  }
+
+  function togglePin(id) {
+    var list = readNotesForWrite();
+    var n = list ? findNote(list, id) : null;
+    if (!n) return;
+    n.pinned = !n.pinned;
+    if (!writeNotes(list)) return;
+    // Đồng bộ bản nháp nếu đang sửa đúng tờ này
+    if (composer.id === id) composer.pinned = n.pinned;
+    stripIndex = 0;
+    stripRevealId = '';
+    playSfx('tap');
+    renderNotes();
+    refreshPinnedStrip();
+    focusNoteButton(id, 'notePin');
+  }
+
+  function disarmDelete() {
+    if (!deleteArm) return;
+    clearTimeout(deleteArm.timer);
+    deleteArm = null;
+  }
+
+  function deleteNote(id) {
+    if (!deleteArm || deleteArm.id !== id) {
+      disarmDelete();
+      deleteArm = {
+        id: id,
+        timer: setTimeout(function () {
+          deleteArm = null;
+          renderNotes();
+        }, 3000)
+      };
+      playSfx('tap');
+      renderNotes();
+      focusNoteButton(id, 'noteDelete');
+      return;
+    }
+    disarmDelete();
+    var list = readNotesForWrite();
+    if (list === null) return;
+    var next = list.filter(function (n) { return n.id !== id; });
+    if (!writeNotes(next)) return;
+    if (composer.id === id) composer = newDraft();
+    stripIndex = 0;
+    stripRevealId = '';
+    playSfx('tap');
+    renderNotes();
+    refreshPinnedStrip();
+  }
+
+  // Lật mực UV ngay trên phần tử, không vẽ lại
+  function toggleReveal(el, id) {
+    var show = !revealed[id];
+    revealed[id] = show;
+    el.classList.toggle('blurred', !show);
+    el.setAttribute('aria-pressed', String(show));
+    if (show) el.removeAttribute('aria-label');
+    else el.setAttribute('aria-label', 'Note mực UV, chạm để xem');
+    var span = el.querySelector('span');
+    if (span) {
+      if (show) span.removeAttribute('aria-hidden');
+      else span.setAttribute('aria-hidden', 'true');
+    }
+  }
+
+  function handleNoteAction(act, btn) {
+    var card = btn.closest('.ib-note');
+    var id = card ? card.getAttribute('data-note-id') : '';
+    if (act === 'noteNew') { playSfx('tap'); startNewNote(); }
+    else if (act === 'noteCancel') { playSfx('tap'); cancelComposer(); }
+    else if (act === 'noteSave') saveComposer();
+    else if (act === 'noteEdit') { playSfx('tap'); startEditNote(id); }
+    else if (act === 'notePin') togglePin(id);
+    else if (act === 'noteDelete') deleteNote(id);
+    else if (act === 'noteReveal') toggleReveal(btn, id);
+    else if (act === 'noteColor') {
+      composer.color = normColor(btn.getAttribute('data-val'));
+      Array.prototype.forEach.call(btn.parentNode.children, function (b) {
+        var on = b === btn;
+        b.classList.toggle('active', on);
+        b.setAttribute('aria-pressed', String(on));
+        b.textContent = on ? '✓' : '';
+      });
+    } else if (act === 'notePinToggle' || act === 'noteUvToggle') {
+      var field = act === 'notePinToggle' ? 'pinned' : 'secret';
+      composer[field] = !composer[field];
+      btn.classList.toggle('active', composer[field]);
+      btn.setAttribute('aria-pressed', String(composer[field]));
+    }
+  }
+
+  /* ---------- Thanh Note Ghim ngoài màn hình chính ---------- */
+  function findStripAnchor() {
+    return document.getElementById('inkdayCountdownBox') || document.querySelector('.day-section-head');
+  }
+
+  function onStripClick(e) {
+    var btn = e.target && e.target.closest ? e.target.closest('[data-ib-strip]') : null;
+    if (!btn) return;
+    e.stopPropagation();
+    var act = btn.getAttribute('data-ib-strip');
+    playSfx('tap');
+    if (act === 'add') openNotes(true);
+    else if (act === 'open') openBulletin();
+    else if (act === 'next') {
+      stripIndex++;
+      stripRevealId = '';
+      refreshPinnedStrip();
+      var nextBtn = document.querySelector('#ibPinnedStrip [data-ib-strip="next"]');
+      try { if (nextBtn) nextBtn.focus({ preventScroll: true }); } catch (_) {}
+    } else if (act === 'note') {
+      var id = btn.getAttribute('data-id') || '';
+      var n = findNote(getNotes(), id);
+      if (n && n.secret) {
+        stripRevealId = stripRevealId === id ? '' : id;
+        refreshPinnedStrip();
+      } else {
+        openNotes(false);
+      }
+    }
+  }
+
+  function refreshPinnedStrip() {
+    if (!document.body) return;
+    var strip = document.getElementById('ibPinnedStrip');
+    var anchor = findStripAnchor();
+    var pinned = getNotes().filter(function (n) { return n.pinned; });
+
+    if (!strip) {
+      if (!anchor || !pinned.length) return;
+      strip = document.createElement('div');
+      strip.id = 'ibPinnedStrip';
+      strip.addEventListener('click', onStripClick);
+      stripLastHtml = '';
+    }
+    // Chỉ dời khi bị gỡ ra hoặc nằm sai phía so với mốc (tránh giằng co với add-on khác)
+    if (anchor && anchor.parentNode &&
+        (strip.parentNode !== anchor.parentNode || !(strip.compareDocumentPosition(anchor) & 4))) {
+      anchor.parentNode.insertBefore(strip, anchor);
+    }
+
+    if (!pinned.length) {
+      strip.style.display = 'none';
+      if (stripLastHtml) { strip.innerHTML = ''; stripLastHtml = ''; }
+      return;
+    }
+
+    stripIndex = stripIndex % pinned.length;
+    var n = pinned[stripIndex];
+    var hidden = n.secret && stripRevealId !== n.id;
+    var html =
+      '<button type="button" class="ib-strip-note ib-c-' + n.color + '" data-ib-strip="note" data-id="' + esc(n.id) + '"' +
+        (hidden ? ' aria-label="Note mực UV đã ghim, chạm để xem"' : '') + '>' +
+        '<span class="ib-strip-text' + (hidden ? ' blurred' : '') + '"' + (hidden ? ' aria-hidden="true"' : '') + '>' + esc(n.text) + '</span>' +
+      '</button>' +
+      '<div class="ib-strip-tools">' +
+        (pinned.length > 1
+          ? '<button type="button" class="ib-strip-btn count" data-ib-strip="next" aria-label="Xem note ghim tiếp theo">' + (stripIndex + 1) + '/' + pinned.length + ' ›</button>'
+          : '') +
+        '<button type="button" class="ib-strip-btn" data-ib-strip="add" aria-label="Thêm note">+</button>' +
+        '<button type="button" class="ib-strip-btn" data-ib-strip="open" aria-label="Mở Bản Tin">📰</button>' +
+      '</div>';
+
+    strip.style.display = '';
+    if (html !== stripLastHtml || !strip.firstChild) {
+      strip.innerHTML = html;
+      stripLastHtml = html;
+    }
+  }
+
+  function scheduleStripRefresh() {
+    if (stripTimer) return;
+    stripTimer = setTimeout(function () {
+      stripTimer = null;
+      refreshPinnedStrip();
+    }, 150);
+  }
+
+  function watchMainScreen() {
+    if (typeof window.renderAll === 'function' && !window.renderAll.__ibWrapped) {
+      var original = window.renderAll;
+      var wrapped = function () {
+        var out = original.apply(this, arguments);
+        scheduleStripRefresh();
+        return out;
+      };
+      // Giữ lại các cờ mà add-on khác đã gắn lên renderAll
+      Object.keys(original).forEach(function (k) { wrapped[k] = original[k]; });
+      wrapped.__ibWrapped = true;
+      window.renderAll = wrapped;
+    }
+  }
+
+  function observeMainScreen() {
+    if (typeof MutationObserver !== 'function') return;
+    new MutationObserver(function () {
+      var strip = document.getElementById('ibPinnedStrip');
+      var anchor = findStripAnchor();
+      if (!anchor) return;
+      if (strip && strip.parentNode === anchor.parentNode && (strip.compareDocumentPosition(anchor) & 4)) return;
+      // Chưa có thanh và cũng không có note ghim thì refresh sẽ tự bỏ qua
+      scheduleStripRefresh();
+    }).observe(document.body, { childList: true, subtree: true });
+  }
+
+  /* --------------------------------------------------------------------------
      2. CSS (NÉT VẼ GỐC / PIXEL THEO THEME / COZY 16-BIT)
      -------------------------------------------------------------------------- */
   var SVG_COZY_HONEY =
@@ -486,13 +996,14 @@
   function injectStyles() {
     var old = document.getElementById('ibStyles');
     if (old) {
-      if (old.getAttribute('data-ib-v') === '2.1') return;
+      if (old.getAttribute('data-ib-v') === '2.2') return;
       old.parentNode.removeChild(old);
     }
     var M = '#inkBulletinModal';
+    var S = '#ibPinnedStrip';
     var style = document.createElement('style');
     style.id = 'ibStyles';
-    style.setAttribute('data-ib-v', '2.1');
+    style.setAttribute('data-ib-v', '2.2');
     style.textContent = `
       ${M} {
         position: fixed;
@@ -635,10 +1146,12 @@
         overscroll-behavior: contain;
         padding: 12px 12px 14px;
       }
-      ${M} .ib-body > * { margin: 0 0 11px; animation: ibRise 0.3s ease both; }
-      ${M} .ib-body > *:last-child { margin-bottom: 0; }
-      ${M} .ib-body > *:nth-child(2) { animation-delay: 0.07s; }
-      ${M} .ib-body > *:nth-child(3) { animation-delay: 0.14s; }
+      ${M} .ib-main { min-width: 0; margin-bottom: 11px; }
+      ${M} .ib-main > * { margin: 0 0 11px; animation: ibRise 0.3s ease both; }
+      ${M} .ib-main > *:last-child { margin-bottom: 0; }
+      ${M} .ib-main > *:nth-child(2) { animation-delay: 0.07s; }
+      ${M} .ib-main > *:nth-child(3) { animation-delay: 0.14s; }
+      ${M} .ib-notes { min-width: 0; animation: ibRise 0.3s ease 0.18s both; }
 
       ${M} .ib-focus,
       ${M} .ib-tile {
@@ -951,13 +1464,339 @@
         box-shadow: inset 0 2.5px 0 #B5E673, inset 0 -2.5px 0 #5E9A32, 0 0 0 1.5px #FFFFFF, 0 3px 0 1.5px #3D2621;
       }
 
+      /* === NOTE GHIM: 4 màu pastel (dùng chung popup + thanh ngoài) === */
+      ${M} .ib-c-honey, ${S} .ib-c-honey { --n-bg: #FFF2B2; --n-fg: #3B2A08; --n-bd: #D49A12; }
+      ${M} .ib-c-strawberry, ${S} .ib-c-strawberry { --n-bg: #FFD6E6; --n-fg: #3A1C2B; --n-bd: #D6457F; }
+      ${M} .ib-c-matcha, ${S} .ib-c-matcha { --n-bg: #DDF1CC; --n-fg: #1F3418; --n-bd: #5E9E43; }
+      ${M} .ib-c-sky, ${S} .ib-c-sky { --n-bg: #D3E9FF; --n-fg: #152C47; --n-bd: #4F8FD0; }
+
+      ${M} .ib-notes-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+      ${M} .ib-notes-title { font-family: var(--ib-font-title); font-size: 16px; font-weight: 800; min-width: 0; }
+      ${M} .ib-notes-title span { font-family: var(--ib-font-body); font-size: 11px; color: var(--ib-muted); }
+      ${M} .ib-mini {
+        margin: 0;
+        min-height: 36px;
+        padding: 5px 12px;
+        border-radius: var(--ib-r-sm);
+        border: 1.8px solid var(--ib-line);
+        background: var(--ib-bg);
+        color: var(--ib-ink);
+        font-family: inherit;
+        font-size: 12px;
+        font-weight: 800;
+        cursor: pointer;
+        box-shadow: 0 2px 0 var(--ib-line);
+        touch-action: manipulation;
+      }
+      ${M} .ib-mini.save { background: var(--ib-accent); color: var(--ib-on-accent); }
+
+      /* Khung soạn */
+      ${M} .ib-composer {
+        padding: 9px;
+        margin-bottom: 10px;
+        border: 1.8px solid var(--ib-line);
+        border-radius: var(--ib-r-sm);
+        background: var(--ib-panel2);
+      }
+      ${M} .ib-input {
+        display: block;
+        width: 100%;
+        min-height: 76px;
+        margin: 0;
+        padding: 8px 9px;
+        border: 1.8px solid var(--ib-line);
+        border-radius: 9px;
+        background: var(--ib-bg);
+        color: var(--ib-ink);
+        font-family: inherit;
+        font-size: 14px;
+        line-height: 1.4;
+        resize: vertical;
+        -webkit-appearance: none;
+        appearance: none;
+      }
+      ${M} .ib-count { text-align: right; font-size: 11px; font-weight: 700; color: var(--ib-muted); margin: 3px 0 6px; }
+      ${M} .ib-compose-row { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; }
+      ${M} .ib-swatches { display: flex; gap: 6px; margin-right: auto; }
+      ${M} .ib-swatch {
+        width: 32px;
+        height: 32px;
+        margin: 0;
+        padding: 0;
+        border-radius: 50%;
+        border: 2px solid var(--n-bd);
+        background: var(--n-bg);
+        color: var(--n-fg);
+        font-size: 14px;
+        font-weight: 800;
+        cursor: pointer;
+        touch-action: manipulation;
+      }
+      ${M} .ib-swatch.active { box-shadow: 0 0 0 2px var(--ib-ink); }
+      ${M} .ib-toggle {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        min-height: 32px;
+        margin: 0;
+        padding: 3px 9px;
+        border-radius: 999px;
+        border: 1.8px solid var(--ib-line);
+        background: var(--ib-bg);
+        color: var(--ib-ink);
+        font-family: inherit;
+        font-size: 11.5px;
+        font-weight: 800;
+        cursor: pointer;
+        touch-action: manipulation;
+      }
+      ${M} .ib-toggle-dot { width: 10px; height: 10px; border-radius: 50%; border: 1.8px solid currentColor; }
+      ${M} .ib-toggle.active { background: var(--ib-accent); color: var(--ib-on-accent); }
+      ${M} .ib-toggle.active .ib-toggle-dot { background: currentColor; }
+      ${M} .ib-compose-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 9px; }
+
+      /* Tường Note: di động là dải trượt ngang */
+      ${M} .ib-note-list {
+        display: flex;
+        align-items: stretch;
+        gap: 10px;
+        overflow-x: auto;
+        overflow-y: hidden;
+        -webkit-overflow-scrolling: touch;
+        overscroll-behavior-x: contain;
+        scroll-snap-type: x mandatory;
+        scroll-padding: 0 3px;
+        padding: 10px 3px 8px;
+      }
+      ${M} .ib-note {
+        position: relative;
+        flex: 0 0 78%;
+        min-width: 0;
+        display: flex;
+        flex-direction: column;
+        scroll-snap-align: start;
+        padding: 14px 9px 7px;
+        border: 2px solid var(--n-bd);
+        border-radius: 8px;
+        background: var(--n-bg);
+        color: var(--n-fg);
+        box-shadow: 0 3px 0 var(--n-bd);
+      }
+      ${M} .ib-note:only-child { flex-basis: 100%; }
+      /* Washi tape */
+      ${M} .ib-note::before, ${S} .ib-strip-note::before {
+        content: '';
+        position: absolute;
+        top: -8px;
+        left: 50%;
+        width: 62px;
+        height: 14px;
+        margin-left: -31px;
+        background: var(--n-bd);
+        background-image: repeating-linear-gradient(45deg, rgba(255,255,255,0.55) 0, rgba(255,255,255,0.55) 4px, transparent 4px, transparent 8px);
+        opacity: 0.7;
+        transform: rotate(-2deg);
+        pointer-events: none;
+      }
+      ${M} .ib-note-text {
+        flex: 1 1 auto;
+        min-height: 40px;
+        max-height: 140px;
+        overflow-y: auto;
+        font-size: 13.5px;
+        font-weight: 700;
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+        word-break: break-word;
+      }
+      ${M} .ib-note-text[role="button"] { cursor: pointer; }
+      ${M} .ib-note-text.blurred { overflow: hidden; -webkit-user-select: none; user-select: none; }
+      ${M} .ib-note-text.blurred span, ${S} .ib-strip-text.blurred { -webkit-filter: blur(5.5px); filter: blur(5.5px); }
+      ${M} .ib-note-tools { display: flex; align-items: center; justify-content: flex-end; gap: 5px; margin-top: 7px; }
+      ${M} .ib-note-flag { margin-right: auto; font-size: 13px; }
+      ${M} .ib-note-btn {
+        min-width: 34px;
+        height: 32px;
+        margin: 0;
+        padding: 0 6px;
+        border-radius: 8px;
+        border: 1.5px solid var(--n-bd);
+        background: rgba(255,255,255,0.6);
+        color: var(--n-fg);
+        font-family: inherit;
+        font-size: 13px;
+        font-weight: 800;
+        cursor: pointer;
+        opacity: 0.95;
+        touch-action: manipulation;
+      }
+      ${M} .ib-note-btn:not(.on):first-of-type { filter: grayscale(1); opacity: 0.6; }
+      ${M} .ib-note-btn.on { background: #FFFFFF; box-shadow: inset 0 0 0 1.5px var(--n-bd); }
+      ${M} .ib-note-btn.del.armed { background: #B3261E; border-color: #B3261E; color: #FFFFFF; }
+      ${M} .ib-note-empty {
+        padding: 16px 10px;
+        text-align: center;
+        font-size: 12px;
+        font-weight: 700;
+        color: var(--ib-muted);
+        border: 1.8px dashed var(--ib-line);
+        border-radius: var(--ib-r-sm);
+      }
+
+      /* === Thanh Note Ghim ngoài màn hình chính === */
+      ${S} {
+        --ib-bg: var(--surface, #FFFDF8);
+        --ib-ink: var(--ink, #221A26);
+        --ib-line: var(--ink, #221A26);
+        --ib-r-sm: 10px;
+        position: relative;
+        display: flex;
+        align-items: stretch;
+        gap: 7px;
+        box-sizing: border-box;
+        width: 100%;
+        margin: 10px 0;
+        padding-top: 7px;
+        font-family: var(--font-body, 'Mali', sans-serif);
+        text-align: left;
+      }
+      ${S} *, ${S} *::before { box-sizing: border-box; text-shadow: none !important; }
+      ${S} .ib-strip-note {
+        position: relative;
+        flex: 1 1 auto;
+        min-width: 0;
+        min-height: 52px;
+        display: flex;
+        align-items: center;
+        margin: 0;
+        padding: 10px 11px 8px;
+        border: 2px solid var(--n-bd);
+        border-radius: 8px;
+        background: var(--n-bg);
+        color: var(--n-fg);
+        box-shadow: 0 3px 0 var(--n-bd);
+        font-family: inherit;
+        text-align: left;
+        cursor: pointer;
+        touch-action: manipulation;
+      }
+      ${S} .ib-strip-note::before { width: 44px; height: 11px; margin-left: -22px; top: -7px; }
+      ${S} .ib-strip-text {
+        display: -webkit-box;
+        -webkit-box-orient: vertical;
+        -webkit-line-clamp: 2;
+        overflow: hidden;
+        min-width: 0;
+        font-size: 13px;
+        font-weight: 700;
+        line-height: 1.35;
+        overflow-wrap: anywhere;
+        word-break: break-word;
+      }
+      ${S} .ib-strip-tools { display: flex; align-items: center; gap: 5px; flex-shrink: 0; }
+      ${S} .ib-strip-btn {
+        min-width: 38px;
+        height: 40px;
+        margin: 0;
+        padding: 0 6px;
+        border-radius: var(--ib-r-sm);
+        border: 2px solid var(--ib-line);
+        background: var(--ib-bg);
+        color: var(--ib-ink);
+        font-family: inherit;
+        font-size: 15px;
+        font-weight: 800;
+        white-space: nowrap;
+        cursor: pointer;
+        box-shadow: 0 2px 0 var(--ib-line);
+        touch-action: manipulation;
+      }
+      ${S} .ib-strip-btn.count { font-size: 11.5px; }
+      ${S} .ib-strip-note:active, ${S} .ib-strip-btn:active,
+      ${M} .ib-mini:active, ${M} .ib-note-btn:active { transform: translateY(2px); box-shadow: none; }
+
+      /* Theme tối: làm dịu pastel, giữ chữ tối */
+      html:not(.px-cozy)[data-theme="electric-tundra"] ${M} .ib-c-honey,
+      html:not(.px-cozy)[data-theme="electric-tundra"] ${S} .ib-c-honey,
+      html:not(.px-cozy)[data-theme="ink-cream"] ${M} .ib-c-honey,
+      html:not(.px-cozy)[data-theme="ink-cream"] ${S} .ib-c-honey,
+      html:not(.px-cozy)[data-pxt-scheme="dark"] ${M} .ib-c-honey,
+      html:not(.px-cozy)[data-pxt-scheme="dark"] ${S} .ib-c-honey { --n-bg: #E6D793; }
+      html:not(.px-cozy)[data-theme="electric-tundra"] ${M} .ib-c-strawberry,
+      html:not(.px-cozy)[data-theme="electric-tundra"] ${S} .ib-c-strawberry,
+      html:not(.px-cozy)[data-theme="ink-cream"] ${M} .ib-c-strawberry,
+      html:not(.px-cozy)[data-theme="ink-cream"] ${S} .ib-c-strawberry,
+      html:not(.px-cozy)[data-pxt-scheme="dark"] ${M} .ib-c-strawberry,
+      html:not(.px-cozy)[data-pxt-scheme="dark"] ${S} .ib-c-strawberry { --n-bg: #E6B8CB; }
+      html:not(.px-cozy)[data-theme="electric-tundra"] ${M} .ib-c-matcha,
+      html:not(.px-cozy)[data-theme="electric-tundra"] ${S} .ib-c-matcha,
+      html:not(.px-cozy)[data-theme="ink-cream"] ${M} .ib-c-matcha,
+      html:not(.px-cozy)[data-theme="ink-cream"] ${S} .ib-c-matcha,
+      html:not(.px-cozy)[data-pxt-scheme="dark"] ${M} .ib-c-matcha,
+      html:not(.px-cozy)[data-pxt-scheme="dark"] ${S} .ib-c-matcha { --n-bg: #C0D6AE; }
+      html:not(.px-cozy)[data-theme="electric-tundra"] ${M} .ib-c-sky,
+      html:not(.px-cozy)[data-theme="electric-tundra"] ${S} .ib-c-sky,
+      html:not(.px-cozy)[data-theme="ink-cream"] ${M} .ib-c-sky,
+      html:not(.px-cozy)[data-theme="ink-cream"] ${S} .ib-c-sky,
+      html:not(.px-cozy)[data-pxt-scheme="dark"] ${M} .ib-c-sky,
+      html:not(.px-cozy)[data-pxt-scheme="dark"] ${S} .ib-c-sky { --n-bg: #B3CBE6; }
+      html:not(.px-cozy)[data-theme="electric-tundra"] ${S} { --ib-line: #00FFFF; }
+
+      /* Thanh ghim: Pixel theo Theme */
+      html.px-mode:not(.px-cozy) ${S} {
+        --ib-bg: var(--pxt-card, #FFFDF8);
+        --ib-ink: var(--pxt-ink, #221A26);
+        --ib-line: var(--pxt-line, #221A26);
+        --ib-r-sm: 7px;
+        font-family: 'Chakra Petch', 'Mali', sans-serif;
+      }
+
+      /* Thanh ghim + nút note: Cozy 16-Bit */
+      html.px-mode.px-cozy ${S} {
+        --ib-bg: #FFF9E6;
+        --ib-ink: #3D2621;
+        --ib-line: #3D2621;
+        --ib-r-sm: 8px;
+        font-family: 'Chakra Petch', 'Mali', sans-serif;
+      }
+      html.px-mode.px-cozy ${S} .ib-strip-note,
+      html.px-mode.px-cozy ${S} .ib-strip-btn,
+      html.px-mode.px-cozy ${M} .ib-note { box-shadow: 0 0 0 2px #FFFFFF, 0 3px 0 2px #3D2621; }
+      html.px-mode.px-cozy ${M} .ib-composer { background: #FFF9E6; box-shadow: 0 0 0 2px #FFFFFF, 0 3px 0 2px #3D2621; }
+      html.px-mode.px-cozy ${M} .ib-notes-head {
+        padding: 4px 6px 4px 9px;
+        background: #FFF9E6;
+        border: 2px solid #3D2621;
+        border-radius: 8px;
+      }
+      html.px-mode.px-cozy ${M} .ib-note-empty { background: #FFF9E6; }
+      html.px-mode.px-cozy ${M} .ib-mini.save { background: #86C64E; color: #3D2621; }
+
+      /* Laptop: 2 cột */
+      @media (min-width: 760px) {
+        ${M} .ib-sheet { max-width: 780px; }
+        ${M} .ib-body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; align-items: start; }
+        ${M} .ib-main { margin-bottom: 0; }
+        ${M} .ib-note-list {
+          display: grid;
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+          gap: 14px 10px;
+          overflow: visible;
+          scroll-snap-type: none;
+        }
+        ${M} .ib-note:only-child { grid-column: 1 / -1; }
+      }
+      @media (max-width: 480px) {
+        ${M} .ib-input { font-size: 16px; }
+      }
+
       @media (max-width: 380px) {
         ${M} { padding-left: 9px; padding-right: 9px; }
         ${M} .ib-body { padding-left: 10px; padding-right: 10px; }
         ${M} .ib-tiles { gap: 6px; }
       }
       @media (prefers-reduced-motion: reduce) {
-        ${M} .ib-sheet, ${M} .ib-sheet * { animation: none !important; transition: none !important; }
+        ${M} .ib-sheet, ${M} .ib-sheet *, ${S}, ${S} * { animation: none !important; transition: none !important; }
       }
     `;
     document.head.appendChild(style);
@@ -1083,6 +1922,7 @@
     quoteSnap = { tasks: tasks, cd: cd, vault: vault };
 
     return (
+      '<div class="ib-main">' +
       '<button type="button" class="ib-focus ' + focus.tone + '" data-ib-act="' + focus.act + '">' +
         '<span class="ib-focus-ico" aria-hidden="true">' + focus.icon + '</span>' +
         '<span class="ib-focus-text">' +
@@ -1109,7 +1949,9 @@
           }).join('') +
         '</div>' +
         '<div class="ib-quote-slot" aria-live="polite">' + quoteHtml(activeVibe) + '</div>' +
-      '</div>'
+      '</div>' +
+      '</div>' +
+      '<div class="ib-notes">' + notesHtml() + '</div>'
     );
   }
 
@@ -1201,7 +2043,17 @@
       } else if (act === 'goTasks' || act === 'goCountdown' || act === 'goVault') {
         playSfx('tap');
         goTo(act);
+      } else if (act.indexOf('note') === 0) {
+        handleNoteAction(act, btn);
       }
+    });
+
+    modal.addEventListener('input', function (e) {
+      var t = e.target;
+      if (!t || t.id !== 'ibNoteInput') return;
+      composer.text = t.value;
+      var count = modal.querySelector('#ibNoteCount');
+      if (count) count.textContent = charCount(t.value) + '/' + composer.max;
     });
 
     modal.addEventListener('change', function (e) {
@@ -1214,8 +2066,24 @@
     });
 
     // Chặn trang nền bị kéo theo trên Safari iOS
+    var startX = 0;
+    var startY = 0;
+    modal.addEventListener('touchstart', function (e) {
+      if (!e.touches || !e.touches.length) return;
+      startX = e.touches[0].clientX;
+      startY = e.touches[0].clientY;
+    }, { passive: true });
     modal.addEventListener('touchmove', function (e) {
       if (e.touches && e.touches.length > 1) return;
+      // Cho vuốt ngang dải note và cuộn chữ trong ô soạn / tờ note dài
+      var t = e.target;
+      if (t && t.closest && e.touches && e.touches.length) {
+        var list = t.closest('.ib-note-list');
+        if (list && list.scrollWidth > list.clientWidth &&
+            Math.abs(e.touches[0].clientX - startX) > Math.abs(e.touches[0].clientY - startY)) return;
+        var scroller = t.closest('.ib-input, .ib-note-text');
+        if (scroller && scroller.scrollHeight > scroller.clientHeight) return;
+      }
       var body = e.target && e.target.closest ? e.target.closest('.ib-body') : null;
       if (!body || body.scrollHeight <= body.clientHeight) e.preventDefault();
     }, { passive: false });
@@ -1235,9 +2103,22 @@
     if (!isOpen()) lastFocusEl = document.activeElement;
     cfg = loadCfg();
     modal.classList.add('open');
+    if (composer.text.trim()) composer.open = true; // khôi phục nháp đang gõ dở
     renderModal();
     var sheet = modal.querySelector('.ib-sheet');
     try { if (sheet) sheet.focus({ preventScroll: true }); } catch (_) {}
+  }
+
+  function openNotes(compose) {
+    openBulletin();
+    if (compose !== false) {
+      startNewNote();
+      return;
+    }
+    var modal = getModalEl();
+    var box = modal ? modal.querySelector('.ib-notes') : null;
+    var body = modal ? modal.querySelector('.ib-body') : null;
+    if (box && body) body.scrollTop += box.getBoundingClientRect().top - body.getBoundingClientRect().top - 8;
   }
 
   function closeBulletin(markSeen) {
@@ -1247,6 +2128,9 @@
       modal.classList.remove('open');
       modal.innerHTML = '';
     }
+    disarmDelete();
+    revealed = {};
+    composer.open = false;
     if (markSeen) markSeenToday();
     if (wasOpen) {
       try { if (lastFocusEl && lastFocusEl.focus) lastFocusEl.focus({ preventScroll: true }); } catch (_) {}
@@ -1341,6 +2225,42 @@
   /* --------------------------------------------------------------------------
      5. KHỞI CHẠY
      -------------------------------------------------------------------------- */
+  function onKeyDown(e) {
+    // Đang gõ tiếng Việt (bộ gõ còn ghép chữ) thì không bắt phím
+    if (e.isComposing || e.keyCode === 229) return;
+
+    // e.code để Option+N trên Mac vẫn nhận ra
+    if (e.altKey && !e.ctrlKey && !e.metaKey && (e.code === 'KeyN' || e.key === 'n' || e.key === 'N')) {
+      if (e.repeat) return;
+      if (isOpen()) {
+        e.preventDefault();
+        closeBulletin(true);
+      } else if (!hasOtherOpenModal()) {
+        e.preventDefault();
+        openBulletin();
+      }
+      return;
+    }
+
+    if (!isOpen()) return;
+    var t = e.target;
+
+    if (composer.open && (e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+      e.preventDefault();
+      saveComposer();
+    } else if (e.key === 'Escape') {
+      if (composer.open) {
+        e.preventDefault();
+        cancelComposer();
+      } else {
+        closeBulletin(true);
+      }
+    } else if ((e.key === 'Enter' || e.key === ' ') && t && t.getAttribute && t.getAttribute('data-ib-act') === 'noteReveal') {
+      e.preventDefault();
+      handleNoteAction('noteReveal', t);
+    }
+  }
+
   var booted = false;
   function boot() {
     if (booted) return;
@@ -1350,14 +2270,27 @@
     if (oldModal && oldModal.parentNode) oldModal.parentNode.removeChild(oldModal);
     injectStyles();
     mountTrayButton();
+    migrateNotes();
+    watchMainScreen();
+    refreshPinnedStrip();
+    observeMainScreen();
 
-    document.addEventListener('keydown', function (e) {
-      if (e.key === 'Escape' && isOpen()) closeBulletin(true);
+    document.addEventListener('keydown', onKeyDown);
+
+    // Tab khác sửa note thì cập nhật theo
+    window.addEventListener('storage', function (e) {
+      if (e.key !== NOTES_KEY) return;
+      refreshPinnedStrip();
+      if (isOpen() && !composer.open) renderNotes();
     });
 
     // Gắn lại vài lần trong lúc ui-tidy-addon dựng khay (không dùng setInterval)
     [400, 1200, 2600, 5000].forEach(function (ms) {
-      setTimeout(mountTrayButton, ms);
+      setTimeout(function () {
+        mountTrayButton();
+        watchMainScreen();
+        refreshPinnedStrip();
+      }, ms);
     });
 
     setTimeout(function () {
@@ -1371,12 +2304,14 @@
   }
 
   window.InkDayBulletin = {
-    version: '2.1',
+    version: '2.2',
     open: openBulletin,
+    openNotes: openNotes,
     close: function () { closeBulletin(false); },
     resetToday: function () {
       try { localStorage.removeItem(SEEN_KEY); } catch (_) {}
-    }
+    },
+    refreshPinnedStrip: refreshPinnedStrip
   };
 
   if (document.readyState === 'loading') {
