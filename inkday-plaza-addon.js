@@ -27,7 +27,7 @@
   const PLAZA_KEY = 'inkday_plaza_v1';
   const DISPLAY_FLOWER_KEY = 'inkday_display_flower_v1';
   const PLAZA_VERSION = '2.1';
-  const TAROT_IMG_DIR = 'tarot/';
+  const TAROT_IMG_DIR = '';
   const TAROT_HISTORY_MAX = 30;
 
   /* -------------------------------------------------
