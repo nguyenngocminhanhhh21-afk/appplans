@@ -29,7 +29,6 @@
   var MAX_CHAT_LOG = 120;
   var MAX_CUSTOM_STARS = 30;
   var MAX_LITTLE_JOYS = 60;
-  var MAX_STICKY_NOTES = 24;
   var MAX_RECEIPTS = 24;
   var MAX_POSTCARDS = 32;
   var MAX_CAPSULES = 30;
@@ -476,16 +475,6 @@
       autoChatLastTs: nowTs,
       chatLog: [],
       highlights: {},
-      stickyNotes: [
-        {
-          id: 'sn-welcome',
-          text: 'Uống một ngụm nước ấm + thả lỏng hai vai nè, đừng gù lưng nha!',
-          color: 'yellow',
-          secret: false,
-          pinned: true,
-          createdAt: today
-        }
-      ],
       receipts: [],
       postcards: [],
       unreadPostcards: 0,
@@ -530,16 +519,6 @@
         };
       }) : [];
       out.highlights = (p.highlights && typeof p.highlights === 'object') ? p.highlights : {};
-      out.stickyNotes = Array.isArray(p.stickyNotes) ? p.stickyNotes.slice(0, MAX_STICKY_NOTES).map(function (n) {
-        return {
-          id: n.id || ('sn-' + Math.random().toString(36).slice(2, 8)),
-          text: String(n.text || ''),
-          color: n.color || 'yellow',
-          secret: Boolean(n.secret),
-          pinned: Boolean(n.pinned),
-          createdAt: n.createdAt || formatDateKeySafe(new Date())
-        };
-      }) : def.stickyNotes;
       out.receipts = Array.isArray(p.receipts) ? p.receipts.slice(0, MAX_RECEIPTS) : [];
       out.postcards = Array.isArray(p.postcards) ? p.postcards.slice(0, MAX_POSTCARDS) : [];
       out.unreadPostcards = Math.max(0, Math.floor(Number(p.unreadPostcards) || 0));
@@ -1261,66 +1240,6 @@
       }
       .soul-rc-row { display: flex; justify-content: space-between; gap: 8px; padding: 1.5px 0; }
 
-      /* === STICKY NOTES & UV === */
-      .soul-notes-grid {
-        display: grid;
-        grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
-        gap: 11px;
-        margin-top: 10px;
-      }
-      .soul-sticky {
-        position: relative;
-        padding: 18px 11px 11px;
-        border: 2px solid #352333;
-        border-radius: 5px 5px 20px 5px;
-        color: #2C1D2E;
-        font-family: var(--font-hand, system-ui, sans-serif);
-        font-size: 13px;
-        font-weight: 700;
-        line-height: 1.38;
-        box-shadow: 3px 4px 0px rgba(53, 35, 51, 0.24);
-        transform: rotate(-1.1deg);
-        transition: transform 0.16s ease, box-shadow 0.16s ease;
-        min-height: 98px;
-        word-break: break-word;
-        overflow: hidden;
-      }
-      .soul-sticky:nth-child(even) { transform: rotate(1.1deg); }
-      .soul-sticky:hover { transform: rotate(0deg) translateY(-2px); box-shadow: 4px 6px 0px rgba(53,35,51,0.28); }
-      .soul-sticky.pinned { box-shadow: 0 0 0 2px #EC2B7A, 4px 5px 0px rgba(53,35,51,0.28); }
-      .soul-sticky::before {
-        content: "";
-        position: absolute;
-        top: -6px;
-        left: 50%;
-        transform: translateX(-50%) rotate(-2deg);
-        width: 48px;
-        height: 14px;
-        background: repeating-linear-gradient(45deg, rgba(255,255,255,0.72), rgba(255,255,255,0.72) 5px, rgba(236,43,122,0.16) 5px, rgba(236,43,122,0.16) 10px);
-        border: 1.3px solid rgba(53, 35, 51, 0.35);
-      }
-      .soul-sticky-yellow { background: #FEF08A; }
-      .soul-sticky-pink   { background: #FBCFE8; }
-      .soul-sticky-mint   { background: #A7F3D0; }
-      .soul-sticky-sky    { background: #BAE6FD; }
-      .soul-sticky-lilac  { background: #E9D5FF; }
-      .soul-sticky-secret-text {
-        filter: blur(6px);
-        opacity: 0.28;
-        transition: filter 0.22s ease, opacity 0.22s ease, color 0.22s ease;
-        user-select: none;
-      }
-      .soul-sticky.uv-revealed {
-        background-image: radial-gradient(circle at var(--uv-x, 50%) var(--uv-y, 50%), rgba(168, 85, 247, 0.28) 0%, rgba(126, 34, 206, 0.08) 65%, transparent 100%);
-      }
-      .soul-sticky.uv-revealed .soul-sticky-secret-text {
-        filter: none;
-        opacity: 1;
-        color: #6B21A8;
-        text-shadow: 0 0 8px rgba(192, 132, 252, 0.85);
-        user-select: text;
-      }
-
       /* === HỘ CHIẾU, BƯU THIẾP, HỘP THƯ === */
       .soul-passport-cover {
         background: linear-gradient(140deg, #1E1B4B 0%, #312E81 55%, #3B0764 100%);
@@ -1495,8 +1414,7 @@
       html.px-mode .soul-canvas-preview,
       html.px-mode .soul-interactive-canvas,
       html.px-mode .soul-envelope,
-      html.px-mode .soul-letter-paper,
-      html.px-mode .soul-sticky {
+      html.px-mode .soul-letter-paper {
         border-width: 3px !important;
         box-shadow: 3px 3px 0px #221A26 !important;
       }
@@ -4194,8 +4112,6 @@
   var receiptTorn = false;
   var waxChoiceColor = 'rose';
   var waxChoiceCrest = 'heart';
-  var noteColorChoice = 'yellow';
-  var noteSecretChoice = false;
 
   function stopActiveTabLoops() {
     if (teaSim.raf) {
@@ -4216,7 +4132,7 @@
       { id: 'tea',     ic: '🍵', label: 'Trạm Trà Tĩnh Tâm', dot: false },
       { id: 'tabloid', ic: '📰', label: 'Nhật Báo Tuần',     dot: false },
       { id: 'receipt', ic: '🧾', label: 'Hóa Đơn Ngày',      dot: false },
-      { id: 'notes',   ic: '🖍️', label: 'Dạ Quang & Note',   dot: false },
+      { id: 'notes',   ic: '🖍️', label: 'Dạ Quang',          dot: false },
       { id: 'origami', ic: '🔺', label: 'Gấp Giấy Bốc Quẻ',  dot: false }
     ];
   }
@@ -4924,8 +4840,11 @@
     });
   }
 
-  /* --- TAB 6: DẠ QUANG & NOTE (ĐÃ VÁ MẤT CHỮ KHI ĐỔI MÀU / BẬT MỰC UV) --- */
+  /* --- TAB 6: DẠ QUANG --- */
   function renderNotesTab(body) {
+    var bulletin = window.InkDayBulletin;
+    var hasBulletinNotes = Boolean(bulletin && typeof bulletin.openNotes === 'function');
+
     body.innerHTML =
       '<div class="soul-card">' +
         '<div class="soul-sec-head"><span id="soulHlCountLbl">🖍️ Bút Dạ Quang Mildliner tô Lịch tháng (' + Object.keys(soul.highlights).length + ' ngày)</span></div>' +
@@ -4942,22 +4861,59 @@
       '</div>' +
 
       '<div class="soul-card">' +
-        '<div class="soul-sec-head"><span>📝 Giấy Note Dán Washi &amp; Mực Tàng Hình UV</span></div>' +
-        '<textarea id="soulNoteInput" class="soul-input" rows="2" maxlength="160" placeholder="Ghi câu nhắc nhở dễ thương, bí mật nhỏ hoặc điều tâm đắc..." style="resize:none;"></textarea>' +
-        '<div style="display:flex;align-items:center;justify-content:space-between;gap:7px;flex-wrap:wrap;margin-top:8px;">' +
-          '<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">' +
-            [['yellow', '#FEF08A'], ['pink', '#FBCFE8'], ['mint', '#A7F3D0'], ['sky', '#BAE6FD'], ['lilac', '#E9D5FF']].map(function (nc) {
-              return '<button type="button" class="soul-swatch ' + (noteColorChoice === nc[0] ? 'active' : '') + '" data-ncol="' + nc[0] + '" style="background:' + nc[1] + ';width:24px;height:24px;"></button>';
-            }).join('') +
-            '<button type="button" class="soul-btn ' + (noteSecretChoice ? 'primary' : '') + '" id="soulSecretToggle" style="padding:4px 9px;min-height:30px;font-size:11.5px;">🔦 Mực UV: ' + (noteSecretChoice ? 'BẬT' : 'TẮT') + '</button>' +
-          '</div>' +
-          '<button type="button" class="soul-btn accent" id="soulAddNoteBtn">+ Dán Note</button>' +
-        '</div>' +
-        '<div class="soul-notes-grid" id="soulNotesGrid"></div>' +
+        '<div class="soul-sec-head"><span>📌 Ghi chú nhanh</span></div>' +
+        '<div class="soul-hint">' + (hasBulletinNotes ? 'Note giờ nằm ở Bản Tin Đầu Ngày.' : 'Mở Bản Tin Đầu Ngày từ đây.') + '</div>' +
+        '<button type="button" class="soul-btn accent" id="soulOpenBulletinBtn">' + (hasBulletinNotes ? '📝 Mở Note ở Bản Tin' : '📰 Mở Bản Tin') + '</button>' +
       '</div>';
 
+    body.querySelectorAll('[data-hlc]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        activeHlColor = b.getAttribute('data-hlc');
+        body.querySelectorAll('[data-hlc]').forEach(function (other) {
+          other.classList.toggle('active', other === b);
+        });
+        safePlaySound('tap');
+      });
+    });
 
-    }
+    body.querySelector('#soulStartPaint').addEventListener('click', function () {
+      safePlaySound('tap');
+      closeSoulModal();
+      setDirectPaintMode(true);
+      var cell = document.querySelector('.cal-cell');
+      if (cell && typeof cell.scrollIntoView === 'function') {
+        try { cell.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (_) {}
+      }
+    });
+
+    body.querySelector('#soulClearHl').addEventListener('click', function () {
+      var count = Object.keys(soul.highlights).length;
+      if (!count) {
+        safeToast('🧹 Lịch đang trắng sẵn rồi nè.');
+        return;
+      }
+      if (!window.confirm('Tẩy sạch màu dạ quang của ' + count + ' ngày?')) return;
+      soul.highlights = {};
+      saveSoulData();
+      applyCalendarHighlights();
+      var lbl = body.querySelector('#soulHlCountLbl');
+      if (lbl) lbl.textContent = '🖍️ Bút Dạ Quang Mildliner tô Lịch tháng (0 ngày)';
+      safePlaySound('tap');
+      safeToast('🧹 Đã tẩy sạch lịch.');
+    });
+
+    body.querySelector('#soulOpenBulletinBtn').addEventListener('click', function () {
+      var api = window.InkDayBulletin;
+      var openFn = api && (typeof api.openNotes === 'function' ? api.openNotes : api.open);
+      safePlaySound('tap');
+      if (typeof openFn !== 'function') {
+        safeToast('📰 Bản Tin chưa sẵn sàng, thử lại sau chút nha.');
+        return;
+      }
+      closeSoulModal();
+      try { openFn.call(api); } catch (_) {}
+    });
+  }
 
   /* --- TAB 7: GẤP GIẤY ĐÔNG - TÂY - NAM - BẮC --- */
   function renderOrigamiTab(body) {
