@@ -1445,8 +1445,6 @@
       html.px-mode .soul-sub-pill,
       html.px-mode .soul-tab-dot,
       html.px-mode .soul-grab-pill,
-      html.px-mode .soul-sticky,
-      html.px-mode .soul-sticky::before,
       html.px-mode .soul-printer-head,
       html.px-mode .soul-printer-led,
       html.px-mode .soul-printer-slot,
@@ -1502,9 +1500,6 @@
         border-width: 3px !important;
         box-shadow: 3px 3px 0px #221A26 !important;
       }
-      html.px-mode .soul-sticky,
-      html.px-mode .soul-sticky:nth-child(even),
-      html.px-mode .soul-sticky::before,
       html.px-mode .soul-close:hover {
         transform: none !important;
       }
@@ -4961,131 +4956,6 @@
         '<div class="soul-notes-grid" id="soulNotesGrid"></div>' +
       '</div>';
 
-    function renderNotesGridOnly() {
-      var grid = body.querySelector('#soulNotesGrid');
-      if (!grid) return;
-      var sortedNotes = (soul.stickyNotes || []).slice().sort(function (a, b) {
-        return (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0);
-      });
-      grid.innerHTML = sortedNotes.map(function (n) {
-        return (
-          '<div class="soul-sticky soul-sticky-' + escHtml(n.color || 'yellow') + (n.pinned ? ' pinned' : '') + '" data-nid="' + escHtml(n.id) + '">' +
-            '<button type="button" data-npin="' + escHtml(n.id) + '" style="position:absolute;top:4px;left:5px;border:none;background:transparent;cursor:pointer;font-size:12px;opacity:' + (n.pinned ? '1' : '0.45') + ';" title="Ghim lên đầu">📌</button>' +
-            '<button type="button" data-ndel="' + escHtml(n.id) + '" style="position:absolute;top:4px;right:5px;border:none;background:transparent;font-weight:900;cursor:pointer;font-size:12px;color:#2C1D2E;" title="Gỡ note">✕</button>' +
-            '<div class="' + (n.secret ? 'soul-sticky-secret-text' : '') + '" style="margin-top:4px;">' + escHtml(n.text) + '</div>' +
-            (n.secret ? '<div style="font-size:10px;margin-top:7px;opacity:0.78;color:#6B21A8;">🔦 Chạm / Rê đèn UV để đọc</div>' : '') +
-          '</div>'
-        );
-      }).join('');
-
-      grid.querySelectorAll('[data-npin]').forEach(function (b) {
-        b.addEventListener('click', function (e) {
-          e.stopPropagation();
-          var id = b.getAttribute('data-npin');
-          var target = soul.stickyNotes.find(function (x) { return x.id === id; });
-          if (target) {
-            target.pinned = !target.pinned;
-            saveSoulData();
-            safePlaySound('tap');
-            renderNotesGridOnly();
-          }
-        });
-      });
-
-      grid.querySelectorAll('[data-ndel]').forEach(function (b) {
-        b.addEventListener('click', function (e) {
-          e.stopPropagation();
-          var id = b.getAttribute('data-ndel');
-          soul.stickyNotes = soul.stickyNotes.filter(function (x) { return x.id !== id; });
-          saveSoulData();
-          playSoulSfx('tear');
-          renderNotesGridOnly();
-        });
-      });
-
-      grid.querySelectorAll('.soul-sticky').forEach(function (card) {
-        card.addEventListener('pointermove', function (ev) {
-          var rect = card.getBoundingClientRect();
-          var px = Math.round(((ev.clientX - rect.left) / Math.max(1, rect.width)) * 100);
-          var py = Math.round(((ev.clientY - rect.top) / Math.max(1, rect.height)) * 100);
-          card.style.setProperty('--uv-x', px + '%');
-          card.style.setProperty('--uv-y', py + '%');
-        });
-        card.addEventListener('click', function () {
-          if (card.querySelector('.soul-sticky-secret-text')) {
-            card.classList.toggle('uv-revealed');
-            playSoulSfx('tap');
-          }
-        });
-      });
-    }
-
-    renderNotesGridOnly();
-
-    // VÁ LỖI MẤT CHỮ: đổi màu / bật UV chỉ cập nhật trạng thái nút, không đụng vào #soulNoteInput
-    body.querySelectorAll('[data-hlc]').forEach(function (b) {
-      b.addEventListener('click', function () {
-        activeHlColor = b.getAttribute('data-hlc');
-        body.querySelectorAll('[data-hlc]').forEach(function (btn) {
-          btn.classList.toggle('active', btn === b);
-        });
-        safePlaySound('tap');
-      });
-    });
-
-    body.querySelector('#soulStartPaint').addEventListener('click', function () {
-      closeSoulModal();
-      setDirectPaintMode(true);
-      applyCalendarHighlights();
-      safeToast('🖍️ Chạm hoặc kéo quẹt qua các ô ngày trên Lịch để tô màu!');
-    });
-
-    body.querySelector('#soulClearHl').addEventListener('click', function () {
-      soul.highlights = {};
-      saveSoulData();
-      applyCalendarHighlights();
-      var lbl = body.querySelector('#soulHlCountLbl');
-      if (lbl) lbl.textContent = '🖍️ Bút Dạ Quang Mildliner tô Lịch tháng (0 ngày)';
-      safeToast('🧹 Đã tẩy sạch nét dạ quang trên lịch.');
-    });
-
-    body.querySelectorAll('[data-ncol]').forEach(function (b) {
-      b.addEventListener('click', function () {
-        noteColorChoice = b.getAttribute('data-ncol');
-        body.querySelectorAll('[data-ncol]').forEach(function (btn) {
-          btn.classList.toggle('active', btn === b);
-        });
-        safePlaySound('tap');
-      });
-    });
-
-    var secBtn = body.querySelector('#soulSecretToggle');
-    secBtn.addEventListener('click', function () {
-      noteSecretChoice = !noteSecretChoice;
-      secBtn.classList.toggle('primary', noteSecretChoice);
-      secBtn.textContent = '🔦 Mực UV: ' + (noteSecretChoice ? 'BẬT' : 'TẮT');
-      safePlaySound('tap');
-    });
-
-    body.querySelector('#soulAddNoteBtn').addEventListener('click', function () {
-      var inp = body.querySelector('#soulNoteInput');
-      var txt = (inp.value || '').trim();
-      if (!txt) { safeToast('Gõ vài chữ lên tờ giấy note trước nha!'); return; }
-      soul.stickyNotes.unshift({
-        id: 'sn-' + Date.now(),
-        text: txt,
-        color: noteColorChoice,
-        secret: noteSecretChoice,
-        pinned: false,
-        createdAt: formatDateKeySafe(new Date())
-      });
-      if (soul.stickyNotes.length > MAX_STICKY_NOTES) soul.stickyNotes.pop();
-      saveSoulData();
-      inp.value = '';
-      playSoulSfx('fold');
-      renderNotesGridOnly();
-    });
-  }
 
   /* --- TAB 7: GẤP GIẤY ĐÔNG - TÂY - NAM - BẮC --- */
   function renderOrigamiTab(body) {
