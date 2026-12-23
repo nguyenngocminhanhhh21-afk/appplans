@@ -1,8 +1,8 @@
 /* ==========================================================================
-   InkDay Fun Add-on (v2.0)
+   InkDay Fun Add-on (v2.5)
    Gồm 3 tính năng độc lập:
    1. Hộp "Vứt tạm đây" (Backlog)
-   2. Đồng hồ "Ngồi cày cùng Thỏ" (Focus Timer - bản Vườn cà rốt)
+   2. Đồng hồ "Ngồi cày cùng Thỏ" (Focus Timer - linh vật SVG, 5 chặng, cảnh theo giờ)
    3. Thoại Thỏ "biết đọc vị" theo ngữ cảnh & giờ thực tế
    ========================================================================== */
 
@@ -28,7 +28,8 @@
   const STORAGE_KEYS = {
     backlog: 'inkday_addon_backlog_v1',
     focus: 'inkday_addon_focus_v1',
-    focusState: 'inkday_addon_focus_state_v2'
+    focusState: 'inkday_addon_focus_state_v2',
+    focusPrefs: 'inkday_addon_focus_prefs_v1'
   };
 
   // --- TIỆN ÍCH CHUNG ---
@@ -50,7 +51,7 @@
     try {
       const raw = localStorage.getItem(key);
       return raw ? JSON.parse(raw) : fallback;
-    } catch {
+    } catch (err) {
       return fallback;
     }
   };
@@ -58,7 +59,7 @@
   const safeSave = (key, data) => {
     try {
       localStorage.setItem(key, JSON.stringify(data));
-    } catch {
+    } catch (err) {
       // Bỏ qua nếu trình duyệt chặn storage
     }
   };
@@ -88,7 +89,7 @@
       const started = Date.now();
       const loop = () => {
         let result = null;
-        try { result = check(); } catch { result = null; }
+        try { result = check(); } catch (err) { result = null; }
         if (result) return resolve(result);
         if (Date.now() - started >= timeout) return resolve(null);
         setTimeout(loop, step);
@@ -141,7 +142,7 @@
         osc.start(start);
         osc.stop(start + 0.52);
       });
-    } catch {
+    } catch (err) {
       // Bỏ qua nếu trình duyệt chặn autoplay audio
     }
   };
@@ -258,7 +259,10 @@
       /* Khung Modal / Drawer chung */
       .ikf-overlay {
         position: fixed;
-        inset: 0;
+        top: 0;
+        right: 0;
+        bottom: 0;
+        left: 0;
         background: rgba(43, 43, 43, 0.35);
         backdrop-filter: blur(2px);
         z-index: 9995;
@@ -444,37 +448,136 @@
       }
 
       /* ===== Focus Timer: Vườn cà rốt ===== */
-      .ikf-card-focus { max-width: 440px; }
+      .ikf-card-focus {
+        max-width: 440px;
+        max-height: 94vh;
+        max-height: calc(100vh - 20px);
+        max-height: calc(100dvh - 20px);
+        padding: 14px;
+      }
 
       .ikf-stage {
         position: relative;
         overflow: hidden;
         text-align: center;
-        padding: 14px 12px 12px;
+        padding: 6px 8px 8px;
         border: 2px solid var(--ikf-ink);
         border-radius: 18px;
-        background: linear-gradient(180deg, #e6f4ff 0%, var(--ikf-mint) 100%);
-        margin-bottom: 12px;
-        transition: background 0.6s ease;
+        background: #e6f4ff;
+        margin-bottom: 10px;
       }
-      .ikf-stage[data-mode="break"] {
-        background: linear-gradient(180deg, #fff0d9 0%, var(--ikf-pink) 100%);
+
+      /* Lớp nền trời: chỉ đổi opacity */
+      .ikf-layer {
+        position: absolute;
+        top: 0;
+        right: 0;
+        bottom: 0;
+        left: 0;
+        overflow: hidden;
+        pointer-events: none;
       }
+      .ikf-sky { opacity: 0; transition: opacity 0.6s ease; }
+      .ikf-sky-day { background: linear-gradient(180deg, #e6f4ff 0%, var(--ikf-mint) 100%); }
+      .ikf-sky-dusk { background: linear-gradient(180deg, #ffd3b6 0%, #f9c1cd 50%, #d3c4f7 100%); }
+      .ikf-sky-night { background: linear-gradient(180deg, #2c2748 0%, #53467d 100%); }
+      .ikf-sky-rain { background: rgba(90, 110, 140, 0.28); }
+      .ikf-sky-break { background: linear-gradient(180deg, #fff0d9 0%, var(--ikf-pink) 100%); }
+      .ikf-stage[data-time="day"] .ikf-sky-day,
+      .ikf-stage[data-time="dusk"] .ikf-sky-dusk,
+      .ikf-stage[data-time="night"] .ikf-sky-night,
+      .ikf-stage[data-weather="rain"] .ikf-sky-rain { opacity: 1; }
+      .ikf-stage[data-mode="break"] .ikf-sky-break { opacity: 0.75; }
+      .ikf-stage[data-mode="break"][data-time="night"] .ikf-sky-break { opacity: 0.2; }
+
+      /* Mây, sao, mưa, hoa */
       .ikf-cloud {
         position: absolute;
         font-size: 22px;
         opacity: 0.8;
-        pointer-events: none;
-        animation: ikf-drift 16s linear infinite;
+        animation: ikf-drift 24s linear infinite;
       }
-      .ikf-cloud-a { top: 8px; left: -10%; }
-      .ikf-cloud-b { top: 34px; left: -30%; font-size: 16px; animation-duration: 24s; animation-delay: -9s; }
+      .ikf-cloud-a { top: 30px; left: -10%; }
+      .ikf-cloud-b { top: 58px; left: -45%; font-size: 16px; animation-duration: 36s; animation-delay: -12s; }
+      .ikf-stage[data-time="night"] .ikf-cloud { opacity: 0.25; }
+      .ikf-stage[data-weather="petal"] .ikf-cloud { display: none; }
 
+      .ikf-wx-stars, .ikf-wx-rain, .ikf-wx-petal { display: none; }
+      .ikf-stage[data-time="night"] .ikf-wx-stars,
+      .ikf-stage[data-weather="rain"] .ikf-wx-rain,
+      .ikf-stage[data-weather="petal"] .ikf-wx-petal { display: block; }
+      .ikf-wx-stars i {
+        position: absolute;
+        width: 3px;
+        height: 3px;
+        border-radius: 50%;
+        background: #fff3b0;
+        animation: ikf-twinkle 3.6s ease-in-out infinite;
+      }
+      .ikf-wx-rain i {
+        position: absolute;
+        top: -24px;
+        width: 2px;
+        height: 16px;
+        border-radius: 2px;
+        background: rgba(70, 115, 185, 0.4);
+        transform: rotate(14deg);
+        animation: ikf-rain 1.6s linear infinite;
+      }
+      .ikf-stage[data-time="night"] .ikf-wx-rain i { background: rgba(190, 215, 255, 0.4); }
+      .ikf-wx-petal i {
+        position: absolute;
+        top: -18px;
+        width: 9px;
+        height: 7px;
+        border-radius: 9px 0 9px 0;
+        background: #ff9fc4;
+        animation: ikf-petal 9s linear infinite;
+      }
+
+      /* Thanh đổi cảnh */
+      .ikf-scene-bar {
+        position: relative;
+        z-index: 2;
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 4px;
+        margin-bottom: 4px;
+      }
+      .ikf-scene-btn {
+        padding: 3px 7px;
+        border: 1.5px solid var(--ikf-ink);
+        border-radius: 999px;
+        background: #fff;
+        color: var(--ikf-ink);
+        font-family: inherit;
+        font-size: 11px;
+        font-weight: 700;
+        line-height: 1.4;
+        white-space: nowrap;
+        cursor: pointer;
+        touch-action: manipulation;
+      }
+      .ikf-scene-btn.ikf-active { background: var(--ikf-yellow); box-shadow: 1px 1px 0 var(--ikf-ink); }
+      .ikf-scene-btn:focus-visible,
+      .ikf-mascot-svg:focus-visible {
+        outline: 3px solid #6aa9ff;
+        outline-offset: 2px;
+      }
+
+      .ikf-scene-row {
+        position: relative;
+        z-index: 1;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+      }
       .ikf-ring-wrap {
         position: relative;
-        width: 168px;
-        height: 168px;
-        margin: 6px auto 4px;
+        flex: 0 0 auto;
+        width: 150px;
+        height: 150px;
       }
       .ikf-ring {
         width: 100%;
@@ -482,7 +585,7 @@
         transform: rotate(-90deg);
       }
       .ikf-ring-bg {
-        fill: rgba(255, 255, 255, 0.75);
+        fill: rgba(255, 255, 255, 0.85);
         stroke: rgba(43, 43, 43, 0.18);
         stroke-width: 9;
       }
@@ -493,88 +596,174 @@
         stroke-linecap: round;
         stroke-dasharray: 326.73;
         stroke-dashoffset: 326.73;
-        transition: stroke-dashoffset 0.5s linear, stroke 0.4s ease;
+        transition: stroke-dashoffset 0.5s linear;
       }
       .ikf-stage[data-mode="focus"] .ikf-ring-fg { stroke: #ff7eb3; }
       .ikf-stage[data-mode="break"] .ikf-ring-fg { stroke: #4fb286; }
 
       .ikf-ring-center {
         position: absolute;
-        inset: 0;
+        top: 0;
+        right: 0;
+        bottom: 0;
+        left: 0;
         display: flex;
         flex-direction: column;
         align-items: center;
         justify-content: center;
-        gap: 2px;
+        gap: 3px;
       }
       .ikf-clock {
-        font-size: 36px;
+        font-size: 32px;
         font-weight: 900;
-        letter-spacing: 1px;
+        letter-spacing: 0.5px;
         font-variant-numeric: tabular-nums;
         line-height: 1;
       }
       .ikf-phase {
         font-size: 11px;
         font-weight: 800;
-        padding: 2px 9px;
+        padding: 2px 8px;
         border: 1.5px solid var(--ikf-ink);
         border-radius: 999px;
         background: var(--ikf-yellow);
+        white-space: nowrap;
       }
       .ikf-plant {
-        font-size: 22px;
+        font-size: 18px;
         line-height: 1;
-        margin-top: 2px;
         transform-origin: bottom center;
       }
       .ikf-plant.ikf-grow { animation: ikf-grow 0.5s ease-out; }
 
-      .ikf-bunny-row {
+      /* Linh vật SVG */
+      .ikf-mascot {
         position: relative;
-        display: inline-block;
-        margin-top: 2px;
+        flex: 1;
+        min-width: 0;
       }
-      .ikf-bunny {
-        font-size: 46px;
-        line-height: 1.1;
-        display: inline-block;
-        transform-origin: bottom center;
-        animation: ikf-float 3s ease-in-out infinite;
+      .ikf-mascot-art { transform-origin: 50% 100%; }
+      .ikf-mascot-svg {
+        display: block;
+        width: 100%;
+        height: auto;
+        max-height: 170px;
+        overflow: visible;
+        cursor: pointer;
+        user-select: none;
+        -webkit-user-select: none;
+        -webkit-tap-highlight-color: transparent;
+        touch-action: manipulation;
       }
-      .ikf-prop {
+      .ikf-heart {
         position: absolute;
-        right: -26px;
-        top: 4px;
-        font-size: 22px;
+        left: 58%;
+        top: 18%;
+        font-size: 20px;
+        opacity: 0;
+        pointer-events: none;
       }
-      .ikf-stage[data-state="work"] .ikf-bunny { animation: ikf-work 0.8s ease-in-out infinite; }
-      .ikf-stage[data-state="work"] .ikf-prop { animation: ikf-scribble 0.5s ease-in-out infinite; }
-      .ikf-stage[data-state="pause"] .ikf-bunny { animation: ikf-float 4s ease-in-out infinite; filter: grayscale(0.3); }
-      .ikf-stage[data-state="break"] .ikf-bunny { animation: ikf-sway 3.2s ease-in-out infinite; }
-      .ikf-stage[data-state="break"] .ikf-prop { animation: ikf-zzz 2.4s ease-in-out infinite; }
-      .ikf-stage[data-state="done"] .ikf-bunny { animation: ikf-jump 0.7s ease-in-out infinite; }
-      .ikf-stage[data-state="done"] .ikf-prop { animation: ikf-pulse 0.7s ease-in-out infinite; }
+      .ikf-mascot.ikf-poked .ikf-mascot-art { animation: ikf-poke 0.65s ease-out; }
+      .ikf-mascot.ikf-poked .ikf-heart { animation: ikf-heart 0.65s ease-out; }
+
+      /* Ẩn/hiện đạo cụ theo trạng thái */
+      .ikf-stage .ikf-fx,
+      .ikf-stage .ikf-only-break,
+      .ikf-stage .ikf-lamp,
+      .ikf-stage .ikf-lamp-pool,
+      .ikf-stage .ikf-rest-pencil,
+      .ikf-stage .ikf-pencil,
+      .ikf-stage .ikf-p-sprout,
+      .ikf-stage .ikf-p-leaves,
+      .ikf-stage .ikf-p-carrot { display: none; }
+      .ikf-stage[data-time="night"] .ikf-lamp,
+      .ikf-stage[data-time="night"] .ikf-lamp-pool { display: inline; }
+      .ikf-stage[data-state="work"] .ikf-pencil,
+      .ikf-stage[data-state="pause"] .ikf-rest-pencil,
+      .ikf-stage[data-state="break"] .ikf-only-break,
+      .ikf-stage[data-state="break"] .ikf-fx-zzz,
+      .ikf-stage[data-state="break"] .ikf-fx-steam,
+      .ikf-stage[data-state="pause"] .ikf-fx-steam,
+      .ikf-stage[data-state="work"][data-stage="s2"] .ikf-fx-idea,
+      .ikf-stage[data-state="work"][data-stage="s3"] .ikf-fx-sweat,
+      .ikf-stage[data-state="work"][data-stage="s3"] .ikf-fx-steam,
+      .ikf-stage[data-state="work"][data-stage="s4"] .ikf-fx-halo,
+      .ikf-stage[data-state="done"] .ikf-fx-halo,
+      .ikf-stage[data-stage="s1"] .ikf-p-sprout,
+      .ikf-stage[data-stage="s2"] .ikf-p-sprout,
+      .ikf-stage[data-stage="s3"] .ikf-p-leaves,
+      .ikf-stage[data-stage="s4"] .ikf-p-leaves,
+      .ikf-stage[data-stage="s4"] .ikf-p-carrot { display: inline; }
+      .ikf-stage[data-state="break"] .ikf-book,
+      .ikf-stage[data-state="done"] .ikf-book { display: none; }
+      .ikf-stage[data-stage="s2"] .ikf-p-sprout { transform: scale(1.3); }
+
+      /* Chuyển động linh vật (chỉ transform + opacity) */
+      .ikf-stage .ikf-m-char { animation: ikf-breathe 3.6s ease-in-out infinite; }
+      .ikf-stage .ikf-m-eyes { animation: ikf-blink 4.2s linear infinite; }
+
+      .ikf-stage[data-state="work"][data-stage="s1"] .ikf-m-char { animation: ikf-shrug 2.4s ease-in-out infinite; }
+      .ikf-stage[data-state="work"][data-stage="s1"] .ikf-m-ear-l { animation: ikf-ear-l 2.4s ease-in-out infinite; }
+      .ikf-stage[data-state="work"][data-stage="s1"] .ikf-m-ear-r { animation: ikf-ear-r 2.4s ease-in-out infinite; }
+      .ikf-stage[data-state="work"][data-stage="s2"] .ikf-m-head,
+      .ikf-stage[data-state="work"][data-stage="s3"] .ikf-m-head { animation: ikf-nod 2.8s ease-in-out infinite; }
+      .ikf-stage[data-state="work"] .ikf-m-hand-r { animation: ikf-write 2s ease-in-out infinite; }
+      .ikf-stage[data-state="work"] [data-mascot="seal"] .ikf-m-char { animation: ikf-wiggle 2.6s ease-in-out infinite; }
+      .ikf-stage[data-state="work"] [data-mascot="seal"] .ikf-m-hand-l { animation: ikf-flap 2.6s ease-in-out infinite; }
+      .ikf-stage[data-state="work"] [data-mascot="swan"] .ikf-m-hand-l { animation: ikf-flap 3s ease-in-out infinite; }
+      .ikf-stage[data-state="work"][data-stage="s4"] .ikf-m-char { animation: ikf-shrug 2s ease-in-out infinite; }
+
+      .ikf-stage[data-state="pause"] .ikf-m-head { transform: translateY(-2px) rotate(-7deg); }
+      .ikf-stage[data-state="break"] .ikf-m-char { animation: ikf-sway 3.6s ease-in-out infinite; }
+      .ikf-stage[data-state="break"] [data-mascot="swan"] .ikf-sip { animation: ikf-sip 4s ease-in-out infinite; }
+      .ikf-stage[data-state="done"] .ikf-m-char { animation: ikf-jump 0.9s ease-in-out infinite; }
+
+      .ikf-stage .ikf-p-carrot { transform-origin: 44px 99px; animation: ikf-wobble 2.2s ease-in-out infinite; }
+      .ikf-stage .ikf-fx-idea { animation: ikf-rise 4.5s ease-in-out infinite; }
+      .ikf-stage .ikf-fx-sweat { animation: ikf-drip 3s ease-in-out infinite; }
+      .ikf-stage .ikf-fx-halo path { animation: ikf-star 2.4s ease-in-out infinite; }
+      .ikf-stage .ikf-fx-halo .ikf-star-b { animation-delay: -0.8s; }
+      .ikf-stage .ikf-fx-halo .ikf-star-c { animation-delay: -1.6s; }
+      .ikf-stage .ikf-fx-steam path { animation: ikf-steam 3.4s ease-in-out infinite; }
+      .ikf-stage .ikf-fx-steam .ikf-steam-b { animation-delay: -1.7s; }
+      .ikf-stage .ikf-fx-zzz text { opacity: 0; animation: ikf-zzz 3.6s ease-in-out infinite; }
+      .ikf-stage .ikf-fx-zzz .ikf-z-b { animation-delay: 1.2s; }
+      .ikf-stage .ikf-fx-zzz .ikf-z-c { animation-delay: 2.4s; }
+
+      /* Chế độ Tĩnh: chỉ còn đồng hồ + vòng tiến độ chuyển động */
+      .ikf-stage.ikf-calm .ikf-weather,
+      .ikf-stage.ikf-calm .ikf-fx,
+      .ikf-stage.ikf-calm .ikf-heart { display: none !important; }
+      .ikf-stage.ikf-calm,
+      .ikf-stage.ikf-calm * { animation: none !important; }
+      .ikf-stage.ikf-calm .ikf-fx-zzz text { opacity: 1; }
+      .ikf-stage.ikf-calm .ikf-sky { transition: none; }
 
       .ikf-bubble {
         position: relative;
-        margin: 10px auto 0;
-        max-width: 92%;
-        padding: 8px 12px;
+        z-index: 2;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        min-height: 40px;
+        margin: 8px auto 0;
+        max-width: 96%;
+        padding: 6px 12px;
         background: #fff;
+        color: var(--ikf-ink);
         border: 2px solid var(--ikf-ink);
         border-radius: 14px;
         font-size: 13px;
         font-weight: 700;
-        line-height: 1.4;
+        line-height: 1.35;
       }
       .ikf-bubble::before {
         content: '';
         position: absolute;
-        top: -8px;
-        left: 50%;
-        width: 12px;
-        height: 12px;
+        top: -7px;
+        left: 68%;
+        width: 10px;
+        height: 10px;
         background: #fff;
         border-left: 2px solid var(--ikf-ink);
         border-top: 2px solid var(--ikf-ink);
@@ -633,7 +822,10 @@
       /* Confetti (cà rốt rơi) */
       #ikf-confetti {
         position: fixed;
-        inset: 0;
+        top: 0;
+        right: 0;
+        bottom: 0;
+        left: 0;
         pointer-events: none;
         z-index: 9998;
         overflow: hidden;
@@ -686,32 +878,97 @@
         0%, 100% { transform: scale(1); }
         50% { transform: scale(1.04); }
       }
-      @keyframes ikf-float {
+      @keyframes ikf-breathe {
+        0%, 100% { transform: scale(1, 1); }
+        50% { transform: scale(1.015, 0.98); }
+      }
+      @keyframes ikf-blink {
+        0%, 92%, 100% { transform: scaleY(1); }
+        96% { transform: scaleY(0.12); }
+      }
+      @keyframes ikf-shrug {
         0%, 100% { transform: translateY(0); }
-        50% { transform: translateY(-4px); }
+        50% { transform: translateY(-3px); }
       }
-      @keyframes ikf-work {
-        0%, 100% { transform: translateY(0) rotate(-2deg); }
-        50% { transform: translateY(-3px) rotate(2deg); }
+      @keyframes ikf-ear-l {
+        0%, 100% { transform: rotate(0deg); }
+        50% { transform: rotate(-8deg); }
       }
-      @keyframes ikf-scribble {
-        0%, 100% { transform: translate(0, 0) rotate(0); }
-        50% { transform: translate(-5px, 3px) rotate(-14deg); }
+      @keyframes ikf-ear-r {
+        0%, 100% { transform: rotate(0deg); }
+        50% { transform: rotate(8deg); }
+      }
+      @keyframes ikf-nod {
+        0%, 100% { transform: translateY(1px) rotate(0deg); }
+        50% { transform: translateY(4px) rotate(2.5deg); }
+      }
+      @keyframes ikf-write {
+        0%, 100% { transform: translate(0, 0); }
+        25% { transform: translate(-4px, 1px); }
+        50% { transform: translate(-1px, -1px); }
+        75% { transform: translate(-5px, 0); }
+      }
+      @keyframes ikf-wiggle {
+        0%, 100% { transform: rotate(-2deg) scale(1, 1); }
+        50% { transform: rotate(2deg) scale(1.02, 0.98); }
+      }
+      @keyframes ikf-flap {
+        0%, 100% { transform: rotate(0deg); }
+        50% { transform: rotate(-9deg); }
       }
       @keyframes ikf-sway {
-        0%, 100% { transform: rotate(-5deg); }
-        50% { transform: rotate(5deg); }
+        0%, 100% { transform: rotate(-3deg); }
+        50% { transform: rotate(3deg); }
       }
-      @keyframes ikf-zzz {
-        0% { transform: translate(0, 6px) scale(0.8); opacity: 0; }
-        40% { opacity: 1; }
-        100% { transform: translate(8px, -16px) scale(1.15); opacity: 0; }
+      @keyframes ikf-sip {
+        0%, 60%, 100% { transform: translate(0, 0) rotate(0deg); }
+        75%, 85% { transform: translate(-8px, -7px) rotate(-14deg); }
       }
       @keyframes ikf-jump {
         0%, 100% { transform: translateY(0) scale(1, 1); }
-        40% { transform: translateY(-16px) scale(0.95, 1.06); }
-        60% { transform: translateY(-16px) scale(0.95, 1.06); }
-        90% { transform: translateY(0) scale(1.06, 0.94); }
+        40%, 60% { transform: translateY(-14px) scale(0.96, 1.05); }
+        90% { transform: translateY(0) scale(1.05, 0.95); }
+      }
+      @keyframes ikf-wobble {
+        0%, 70%, 100% { transform: rotate(0deg); }
+        76% { transform: rotate(-7deg); }
+        84% { transform: rotate(7deg); }
+        92% { transform: rotate(-4deg); }
+      }
+      @keyframes ikf-rise {
+        0% { transform: translateY(8px); opacity: 0; }
+        30% { opacity: 1; }
+        80%, 100% { transform: translateY(-22px); opacity: 0; }
+      }
+      @keyframes ikf-drip {
+        0% { transform: translateY(-4px); opacity: 0; }
+        25%, 70% { opacity: 1; }
+        100% { transform: translateY(12px); opacity: 0; }
+      }
+      @keyframes ikf-star {
+        0%, 100% { transform: scale(0.55); opacity: 0.45; }
+        50% { transform: scale(1); opacity: 1; }
+      }
+      @keyframes ikf-steam {
+        0% { transform: translateY(5px); opacity: 0; }
+        45% { opacity: 0.9; }
+        100% { transform: translateY(-9px); opacity: 0; }
+      }
+      @keyframes ikf-zzz {
+        0% { transform: translate(-4px, 6px); opacity: 0; }
+        40% { opacity: 1; }
+        100% { transform: translate(6px, -10px); opacity: 0; }
+      }
+      @keyframes ikf-poke {
+        0% { transform: scale(1, 1); }
+        25% { transform: scale(1.08, 0.9); }
+        55% { transform: translateY(-8px) scale(0.95, 1.07); }
+        100% { transform: translateY(0) scale(1, 1); }
+      }
+      @keyframes ikf-heart {
+        0% { transform: translateY(8px) scale(0.5); opacity: 0; }
+        30% { opacity: 1; }
+        100% { transform: translateY(-28px) scale(1.15); opacity: 0; }
       }
       @keyframes ikf-grow {
         0% { transform: scale(0.2); opacity: 0; }
@@ -725,24 +982,241 @@
       }
       @keyframes ikf-drift {
         from { transform: translateX(0); }
-        to { transform: translateX(560px); }
+        to { transform: translateX(640px); }
+      }
+      @keyframes ikf-twinkle {
+        0%, 100% { opacity: 0.25; }
+        50% { opacity: 1; }
+      }
+      @keyframes ikf-rain {
+        from { transform: translate3d(0, 0, 0) rotate(14deg); }
+        to { transform: translate3d(-66px, 270px, 0) rotate(14deg); }
+      }
+      @keyframes ikf-petal {
+        0% { transform: translate3d(0, 0, 0) rotate(0deg); opacity: 0; }
+        10% { opacity: 0.95; }
+        50% { transform: translate3d(22px, 130px, 0) rotate(160deg); }
+        90% { opacity: 0.9; }
+        100% { transform: translate3d(-8px, 265px, 0) rotate(320deg); opacity: 0; }
       }
       @keyframes ikf-fall {
         to { transform: translate(var(--x, 0), 110vh) rotate(var(--r, 360deg)); opacity: 0.9; }
       }
 
+      /* ===== Đồng bộ Pixel 16-bit: chuyển động giật khung + góc gọn ===== */
+      html.px-mode .ikf-overlay { backdrop-filter: none; -webkit-backdrop-filter: none; }
+      html.px-mode .ikf-overlay .ikf-mascot-art,
+      html.px-mode .ikf-overlay .ikf-mascot-svg g { animation-timing-function: steps(2, end) !important; }
+      html.px-mode .ikf-overlay .ikf-mascot-svg .ikf-fx path,
+      html.px-mode .ikf-overlay .ikf-mascot-svg .ikf-fx text,
+      html.px-mode .ikf-overlay .ikf-heart { animation-timing-function: steps(4, end) !important; }
+      html.px-mode .ikf-overlay .ikf-mascot-svg { shape-rendering: crispEdges; }
+      html.px-mode .ikf-card { border-radius: 8px; }
+      html.px-mode .ikf-stage,
+      html.px-mode .ikf-bubble,
+      html.px-mode .ikf-garden,
+      html.px-mode .ikf-item,
+      html.px-mode .ikf-empty { border-radius: 6px; }
+      html.px-mode .ikf-fab,
+      html.px-mode .ikf-btn,
+      html.px-mode .ikf-input,
+      html.px-mode .ikf-close,
+      html.px-mode .ikf-tag-btn,
+      html.px-mode .ikf-scene-btn,
+      html.px-mode .ikf-phase,
+      html.px-mode .ikf-item-tag,
+      html.px-mode .ikf-badge,
+      html.px-mode .ikf-mini-btn { border-radius: 4px; }
+      html.px-mode .ikf-overlay,
+      html.px-mode .ikf-overlay .ikf-card,
+      html.px-mode .ikf-overlay .ikf-title,
+      html.px-mode .ikf-overlay .ikf-bubble,
+      html.px-mode .ikf-overlay .ikf-btn,
+      html.px-mode .ikf-overlay .ikf-tag-btn,
+      html.px-mode .ikf-overlay .ikf-scene-btn,
+      html.px-mode .ikf-overlay .ikf-phase,
+      html.px-mode .ikf-overlay .ikf-clock,
+      html.px-mode .ikf-overlay .ikf-stats,
+      html.px-mode .ikf-overlay .ikf-garden-title,
+      html.px-mode #ikf-dock .ikf-fab,
+      html.px-mode #ikf-dock .ikf-badge { text-shadow: none !important; }
+
+      /* Pixel theo theme (Cozy tắt): chỉ dùng biến --pxt-* */
+      html.px-mode:not(.px-cozy) .ikf-card {
+        background: var(--pxt-card, #FFF9E6);
+        color: var(--pxt-ink, #3D2621);
+        border-color: var(--pxt-line, #3D2621);
+        box-shadow: 0 6px 0 var(--pxt-line, #3D2621);
+      }
+      html.px-mode:not(.px-cozy) .ikf-head { border-bottom-color: var(--pxt-accent, #FF9E44); }
+      html.px-mode:not(.px-cozy) .ikf-title { color: var(--pxt-ink, #3D2621); }
+      html.px-mode:not(.px-cozy) .ikf-stage {
+        background: var(--pxt-soft, #FFE47A);
+        border-color: var(--pxt-line, #3D2621);
+      }
+      html.px-mode:not(.px-cozy) .ikf-stage .ikf-sky { display: none; }
+      html.px-mode:not(.px-cozy) .ikf-stage .ikf-wx-stars i { background: var(--pxt-ink, #3D2621); }
+      html.px-mode:not(.px-cozy) .ikf-stage .ikf-wx-rain i { background: var(--pxt-accent, #FF9E44); }
+      html.px-mode:not(.px-cozy) .ikf-ring-bg { fill: var(--pxt-card, #FFF9E6); stroke: var(--pxt-panel2, #EEDDB8); }
+      html.px-mode:not(.px-cozy) .ikf-stage .ikf-ring-fg { stroke: var(--pxt-accent, #FF9E44); }
+      html.px-mode:not(.px-cozy) .ikf-bubble,
+      html.px-mode:not(.px-cozy) .ikf-bubble::before,
+      html.px-mode:not(.px-cozy) .ikf-close,
+      html.px-mode:not(.px-cozy) .ikf-input,
+      html.px-mode:not(.px-cozy) .ikf-tag-btn,
+      html.px-mode:not(.px-cozy) .ikf-scene-btn,
+      html.px-mode:not(.px-cozy) .ikf-btn-ghost,
+      html.px-mode:not(.px-cozy) .ikf-item,
+      html.px-mode:not(.px-cozy) .ikf-item.ikf-done,
+      html.px-mode:not(.px-cozy) .ikf-garden {
+        background: var(--pxt-panel2, #FFF9E6);
+        color: var(--pxt-ink, #3D2621);
+        border-color: var(--pxt-line, #3D2621);
+      }
+      html.px-mode:not(.px-cozy) .ikf-btn,
+      html.px-mode:not(.px-cozy) .ikf-mini-btn,
+      html.px-mode:not(.px-cozy) .ikf-item-tag,
+      html.px-mode:not(.px-cozy) .ikf-phase {
+        background: var(--pxt-soft, #FFE47A);
+        color: var(--pxt-ink, #3D2621);
+        border-color: var(--pxt-line, #3D2621);
+        box-shadow: none;
+      }
+      html.px-mode:not(.px-cozy) .ikf-tag-btn.ikf-active,
+      html.px-mode:not(.px-cozy) .ikf-scene-btn.ikf-active,
+      html.px-mode:not(.px-cozy) .ikf-btn-yellow {
+        background: var(--pxt-accent, #FF9E44);
+        color: var(--pxt-on-accent, #3D2621);
+      }
+      html.px-mode:not(.px-cozy) .ikf-empty,
+      html.px-mode:not(.px-cozy) .ikf-stats { border-color: var(--pxt-line, #3D2621); }
+      html.px-mode:not(.px-cozy) .ikf-fab {
+        background: var(--pxt-card, #FFF9E6);
+        color: var(--pxt-ink, #3D2621);
+        border-color: var(--pxt-line, #3D2621);
+        box-shadow: 0 3px 0 var(--pxt-line, #3D2621);
+      }
+      html.px-mode:not(.px-cozy) .ikf-badge {
+        background: var(--pxt-accent, #FF9E44);
+        color: var(--pxt-on-accent, #3D2621);
+      }
+
+      /* Pixel Cozy: khóa cứng bảng màu */
+      html.px-mode.px-cozy .ikf-card {
+        background: #FFF9E6;
+        color: #3D2621;
+        border-color: #3D2621;
+        box-shadow: 0 6px 0 #3D2621;
+      }
+      html.px-mode.px-cozy .ikf-head {
+        background: #FF9E44;
+        border: 2px solid #3D2621;
+        border-radius: 4px;
+        padding: 4px 8px;
+      }
+      html.px-mode.px-cozy .ikf-title { color: #3D2621; }
+      html.px-mode.px-cozy .ikf-stage { background: #FFE47A; border-color: #3D2621; }
+      html.px-mode.px-cozy .ikf-stage .ikf-sky { display: none; }
+      html.px-mode.px-cozy .ikf-stage .ikf-wx-stars i { background: #3D2621; }
+      html.px-mode.px-cozy .ikf-ring-bg { fill: #FFF9E6; stroke: rgba(61, 38, 33, 0.2); }
+      html.px-mode.px-cozy .ikf-stage .ikf-ring-fg { stroke: #FF9E44; }
+      html.px-mode.px-cozy .ikf-bubble,
+      html.px-mode.px-cozy .ikf-bubble::before,
+      html.px-mode.px-cozy .ikf-close,
+      html.px-mode.px-cozy .ikf-input,
+      html.px-mode.px-cozy .ikf-tag-btn,
+      html.px-mode.px-cozy .ikf-scene-btn,
+      html.px-mode.px-cozy .ikf-btn,
+      html.px-mode.px-cozy .ikf-mini-btn,
+      html.px-mode.px-cozy .ikf-item,
+      html.px-mode.px-cozy .ikf-item.ikf-done,
+      html.px-mode.px-cozy .ikf-item-tag,
+      html.px-mode.px-cozy .ikf-garden,
+      html.px-mode.px-cozy .ikf-phase {
+        background: #FFF9E6;
+        color: #3D2621;
+        border-color: #3D2621;
+      }
+      html.px-mode.px-cozy .ikf-tag-btn.ikf-active,
+      html.px-mode.px-cozy .ikf-scene-btn.ikf-active,
+      html.px-mode.px-cozy .ikf-phase { background: #FFE47A; }
+      html.px-mode.px-cozy .ikf-btn-yellow,
+      html.px-mode.px-cozy #ikf-dock .ikf-fab { background: #86C64E; color: #3D2621; border-color: #3D2621; }
+      html.px-mode.px-cozy .ikf-badge { background: #3D2621; color: #FFF9E6; }
+
+      /* ===== Mobile / Safari iOS ===== */
+      .ikf-overlay input { font-size: 16px; }
+
       @media (max-width: 600px) {
         #ikf-dock { right: 12px; bottom: 14px; }
         .ikf-fab { padding: 8px 12px; font-size: 12px; }
-        .ikf-ring-wrap { width: 148px; height: 148px; }
-        .ikf-clock { font-size: 31px; }
+        .ikf-overlay { padding: 8px; }
+        .ikf-overlay input { font-size: 16px !important; }
+      }
+
+      @media (max-width: 600px), (orientation: landscape) and (max-height: 560px) {
+        .ikf-card-focus { padding: 10px; max-height: calc(100vh - 16px); max-height: calc(100dvh - 16px); }
+        .ikf-card-focus .ikf-head { padding-bottom: 5px; margin-bottom: 7px; }
+        .ikf-card-focus .ikf-title { font-size: 15px; }
+        .ikf-card-focus .ikf-close { width: 28px; height: 28px; }
+        .ikf-card-focus .ikf-stage { margin-bottom: 7px; padding: 5px 6px 6px; }
+        .ikf-card-focus .ikf-scene-btn { padding: 3px 6px; }
+        .ikf-card-focus .ikf-ring-wrap { width: 118px; height: 118px; }
+        .ikf-card-focus .ikf-clock { font-size: 26px; }
+        .ikf-card-focus .ikf-phase { font-size: 10px; padding: 1px 6px; }
+        .ikf-card-focus .ikf-plant { font-size: 15px; }
+        .ikf-card-focus .ikf-bubble { font-size: 12px; min-height: 36px; margin-top: 6px; padding: 4px 8px; }
+        .ikf-card-focus .ikf-row { margin-bottom: 6px; }
+        .ikf-card-focus .ikf-input { padding: 6px 10px; }
+        .ikf-card-focus .ikf-presets { margin-bottom: 7px; gap: 6px; }
+        .ikf-card-focus .ikf-timer-controls { margin-bottom: 7px; gap: 6px; }
+        .ikf-card-focus .ikf-btn { padding: 7px 11px; }
+        .ikf-card-focus .ikf-garden { padding: 5px 8px; margin-bottom: 5px; }
+        .ikf-card-focus .ikf-garden-title { margin-bottom: 2px; }
+        .ikf-card-focus .ikf-garden-row { font-size: 17px; min-height: 22px; }
+        .ikf-card-focus .ikf-stats { padding-top: 4px; font-size: 11px; line-height: 1.4; }
+      }
+
+      /* Màn hình thấp (iPhone nhỏ, thanh công cụ Safari đang hiện) */
+      @media (max-width: 600px) and (max-height: 600px) {
+        .ikf-card-focus .ikf-ring-wrap { width: 104px; height: 104px; }
+        .ikf-card-focus .ikf-clock { font-size: 23px; }
+        .ikf-card-focus .ikf-plant { display: none; }
+        .ikf-card-focus .ikf-mascot-svg { max-height: 108px; }
+        .ikf-card-focus .ikf-garden-title { display: none; }
+      }
+
+      /* Xoay ngang: chia 2 cột để không phải cuộn */
+      @media (orientation: landscape) and (max-height: 560px) {
+        .ikf-overlay { padding: 8px; }
+        .ikf-card-focus { max-width: 760px; }
+        .ikf-ft-body { display: flex; align-items: flex-start; gap: 10px; }
+        .ikf-ft-body > .ikf-stage { flex: 1 1 0; min-width: 0; margin-bottom: 0; }
+        .ikf-ft-side { flex: 1 1 0; min-width: 0; }
+        .ikf-overlay input { font-size: 16px !important; }
       }
 
       @media (prefers-reduced-motion: reduce) {
-        .ikf-card, .ikf-cloud, .ikf-bunny, .ikf-prop, .ikf-fab-running, .ikf-fab-break,
-        .ikf-bubble.ikf-pop, .ikf-garden-row span, .ikf-plant.ikf-grow {
+        .ikf-card, .ikf-fab-running, .ikf-fab-break, .ikf-bubble.ikf-pop, .ikf-garden-row span,
+        .ikf-stage, .ikf-stage *, .ikf-stage *::before {
           animation: none !important;
         }
+        .ikf-stage .ikf-weather, .ikf-stage .ikf-fx, .ikf-stage .ikf-heart { display: none !important; }
+        .ikf-sky, .ikf-ring-fg { transition: none !important; }
+      }
+
+      /* ===== Tiết kiệm pin: modal đóng hoặc tab ẩn thì dừng mọi hoạt ảnh ===== */
+      .ikf-overlay:not(.ikf-open),
+      .ikf-overlay:not(.ikf-open) *,
+      .ikf-overlay:not(.ikf-open) *::before,
+      .ikf-overlay:not(.ikf-open) *::after,
+      body.ikf-hidden .ikf-overlay,
+      body.ikf-hidden .ikf-overlay *,
+      body.ikf-hidden .ikf-overlay *::before,
+      body.ikf-hidden .ikf-overlay *::after,
+      body.ikf-hidden #ikf-dock .ikf-fab,
+      body.ikf-hidden #ikf-confetti .ikf-confetti-piece {
+        animation-play-state: paused !important;
       }
     `;
     document.head.appendChild(style);
@@ -770,17 +1244,17 @@
       document.body.appendChild(layer);
     }
     const emojis = ['🥕', '✨', '🌸', '🎉', '⭐', '🥕'];
-    for (let i = 0; i < 28; i += 1) {
+    for (let i = 0; i < 18; i += 1) {
       const piece = document.createElement('span');
       piece.className = 'ikf-confetti-piece';
       piece.textContent = emojis[Math.floor(Math.random() * emojis.length)];
       piece.style.left = `${Math.random() * 100}%`;
       piece.style.setProperty('--x', `${(Math.random() - 0.5) * 160}px`);
       piece.style.setProperty('--r', `${(Math.random() - 0.5) * 720}deg`);
-      piece.style.setProperty('--dur', `${1.8 + Math.random() * 1.4}s`);
+      piece.style.setProperty('--dur', `${1.8 + Math.random() * 1.1}s`);
       piece.style.animationDelay = `${Math.random() * 0.5}s`;
       layer.appendChild(piece);
-      setTimeout(() => piece.remove(), 3600);
+      setTimeout(() => piece.remove(), 3500);
     }
   };
 
@@ -985,21 +1459,153 @@
   };
 
   /* ========================================================================
+     LINH VẬT SVG CHO SÂN KHẤU FOCUS (đồng bộ activeMascot của app chính)
+     ======================================================================== */
+  const MASCOTS = {
+    bunny: { name: 'Thỏ', full: 'Bé Thỏ', label: 'Thỏ Mochi', emoji: '🐰' },
+    seal: { name: 'Hải Cẩu', full: 'Bé Hải Cẩu', label: 'Hải Cẩu Pudding', emoji: '🦭' },
+    swan: { name: 'Thiên Nga', full: 'Bé Thiên Nga', label: 'Thiên Nga', emoji: '🦢' }
+  };
+
+  // App chính khai báo `let state` nên window.state có thể không tồn tại → kiểm tra cả hai, an toàn.
+  // Hàm này phải nằm ngoài initFocusTimer (bên trong đó có biến `state` riêng của đồng hồ).
+  const readActiveMascot = () => {
+    let key = '';
+    try {
+      if (window.state && typeof window.state === 'object' && window.state.activeMascot) {
+        key = window.state.activeMascot;
+      } else if (typeof state !== 'undefined' && state && typeof state === 'object' && state.activeMascot) {
+        key = state.activeMascot;
+      }
+    } catch (err) {
+      key = '';
+    }
+    return Object.prototype.hasOwnProperty.call(MASCOTS, key) ? key : 'bunny';
+  };
+
+  // Chỉ được gọi khi linh vật thực sự đổi (không gọi trong tick)
+  const buildMascotSvg = (key) => {
+    const INK = '#2b2b2b';
+    const LINE = `stroke="${INK}" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"`;
+    const origin = (x, y) => `style="transform-origin:${x}px ${y}px"`;
+    const eye = (x, y) =>
+      `<ellipse cx="${x}" cy="${y}" rx="2.8" ry="3.8" fill="${INK}"/><circle cx="${x + 1}" cy="${y - 1.4}" r="1" fill="#fff"/>`;
+    const eyes = (x1, x2, y) => `<g class="ikf-m-eyes" ${origin((x1 + x2) / 2, y)}>${eye(x1, y)}${eye(x2, y)}</g>`;
+    const cheeks = (x1, x2, y) =>
+      `<ellipse cx="${x1}" cy="${y}" rx="5" ry="3" fill="#ff9fb8" opacity="0.7"/><ellipse cx="${x2}" cy="${y}" rx="5" ry="3" fill="#ff9fb8" opacity="0.7"/>`;
+    const pencil = (x, y) =>
+      `<g class="ikf-pencil"><path d="M${x} ${y} l12 -17 l6 4 l-12 17 l-7 3 z" fill="#FFD447" ${LINE}/></g>`;
+    const star = (x, y, cls) =>
+      `<path class="${cls}" ${origin(x, y)} d="M${x} ${y - 7} L${x + 2} ${y - 2} L${x + 7} ${y} L${x + 2} ${y + 2} L${x} ${y + 7} L${x - 2} ${y + 2} L${x - 7} ${y} L${x - 2} ${y - 2} Z" fill="#FFD447" stroke="${INK}" stroke-width="1.2"/>`;
+    const cup = (x, y) =>
+      `<path d="M${x - 9} ${y} h18 v8 a7 7 0 0 1 -7 7 h-4 a7 7 0 0 1 -7 -7 z" fill="#fff" ${LINE}/>` +
+      `<path d="M${x + 9} ${y + 2} a5 5 0 0 1 0 9" fill="none" ${LINE}/>` +
+      `<path d="M${x - 6} ${y + 4} h12" stroke="#c98a5a" stroke-width="2.5" stroke-linecap="round"/>`;
+
+    let body = '';
+    let head = '';
+    let hands = '';
+    let rest = '';
+
+    if (key === 'seal') {
+      body =
+        `<path d="M62 110 C58 70 74 40 100 40 C126 40 142 70 138 110 Z" fill="#DCE8F2" ${LINE}/>` +
+        '<ellipse cx="100" cy="99" rx="23" ry="15" fill="#F7FBFF"/>';
+      head =
+        `${eyes(88, 112, 65)}${cheeks(79, 121, 74)}` +
+        `<ellipse cx="100" cy="78" rx="15" ry="10" fill="#fff" ${LINE}/>` +
+        `<ellipse cx="100" cy="73" rx="4.5" ry="3" fill="${INK}"/>` +
+        `<path d="M100 76 v4 M94 81 q3 3 6 -1 q3 4 6 1" fill="none" stroke="${INK}" stroke-width="1.8" stroke-linecap="round"/>` +
+        `<path d="M84 76 l-14 -3 M84 81 l-13 3 M116 76 l14 -3 M116 81 l13 3" stroke="${INK}" stroke-width="1.4" stroke-linecap="round"/>` +
+        `<g class="ikf-only-break"><circle cx="100" cy="34" r="10" fill="#FF9E44" ${LINE}/><path d="M100 24 q8 -8 13 -2 q-7 6 -13 2 z" fill="#86C64E" stroke="${INK}" stroke-width="1.8"/></g>`;
+      hands =
+        `<g class="ikf-m-hand-l" ${origin(72, 92)}><path d="M72 90 C58 94 52 106 62 108 C72 110 82 104 84 99 Z" fill="#C9DCEB" ${LINE}/></g>` +
+        `<g class="ikf-m-hand-r" ${origin(128, 92)}><path d="M128 90 C142 94 148 106 138 108 C128 110 118 104 116 99 Z" fill="#C9DCEB" ${LINE}/>${pencil(116, 102)}</g>`;
+    } else if (key === 'swan') {
+      body =
+        `<path d="M70 96 C70 74 130 72 138 90 L152 80 C154 104 134 112 104 112 C82 112 70 108 70 96 Z" fill="#fff" ${LINE}/>`;
+      head =
+        `<path d="M90 96 C72 82 100 70 92 48" fill="none" stroke="${INK}" stroke-width="18" stroke-linecap="round"/>` +
+        '<path d="M90 96 C72 82 100 70 92 48" fill="none" stroke="#fff" stroke-width="13" stroke-linecap="round"/>' +
+        `<circle cx="92" cy="44" r="18" fill="#fff" ${LINE}/>` +
+        `${eyes(84, 100, 41)}${cheeks(78, 106, 49)}` +
+        `<path d="M86 49 Q92 46 98 49 L92 61 Z" fill="#FF9E44" ${LINE}/>` +
+        `<g class="ikf-glasses" fill="none" stroke="#6b4a9e" stroke-width="1.8"><circle cx="84" cy="41" r="7"/><circle cx="100" cy="41" r="7"/><path d="M91 41 h2"/></g>`;
+      hands =
+        `<g class="ikf-m-hand-l" ${origin(88, 88)}><path d="M90 86 C66 82 56 100 72 108 C80 104 90 102 94 96 Z" fill="#F1F4FF" ${LINE}/></g>` +
+        `<g class="ikf-m-hand-r" ${origin(116, 88)}><path d="M112 86 C138 80 150 100 130 108 C122 104 114 102 108 96 Z" fill="#F1F4FF" ${LINE}/>${pencil(108, 100)}</g>`;
+      rest = `<g class="ikf-only-break"><g class="ikf-sip" ${origin(100, 74)}>${cup(112, 66)}</g></g>`;
+    } else {
+      body = `<ellipse cx="100" cy="95" rx="30" ry="23" fill="#FFF8F0" ${LINE}/>`;
+      head =
+        `<g class="ikf-m-ear-l" ${origin(88, 44)}><ellipse cx="85" cy="28" rx="8.5" ry="21" transform="rotate(-9 85 28)" fill="#FFF8F0" ${LINE}/><ellipse cx="85" cy="29" rx="3.6" ry="14" transform="rotate(-9 85 29)" fill="#ffc2d4"/></g>` +
+        `<g class="ikf-m-ear-r" ${origin(112, 44)}><ellipse cx="115" cy="28" rx="8.5" ry="21" transform="rotate(9 115 28)" fill="#FFF8F0" ${LINE}/><ellipse cx="115" cy="29" rx="3.6" ry="14" transform="rotate(9 115 29)" fill="#ffc2d4"/></g>` +
+        `<circle cx="100" cy="64" r="26" fill="#FFF8F0" ${LINE}/>` +
+        `${eyes(90, 110, 62)}${cheeks(82, 118, 71)}` +
+        `<path d="M97 69 h6 l-3 3.5 z" fill="#ff7eb3"/>` +
+        `<path d="M94 75 q3 3.5 6 0 q3 3.5 6 0" fill="none" stroke="${INK}" stroke-width="1.8" stroke-linecap="round"/>`;
+      hands =
+        `<g class="ikf-m-hand-l" ${origin(80, 100)}><ellipse cx="80" cy="102" rx="10" ry="7" fill="#FFF8F0" ${LINE}/></g>` +
+        `<g class="ikf-m-hand-r" ${origin(120, 100)}><ellipse cx="120" cy="102" rx="10" ry="7" fill="#FFF8F0" ${LINE}/>${pencil(113, 101)}</g>`;
+      rest =
+        `<g class="ikf-only-break"><path d="M66 114 C64 86 80 80 100 86 C120 80 136 86 134 114 Z" fill="#ffc2d4" ${LINE}/>` +
+        '<circle cx="78" cy="100" r="3" fill="#fff"/><circle cx="122" cy="98" r="3" fill="#fff"/><circle cx="88" cy="108" r="2.5" fill="#fff"/><circle cx="113" cy="109" r="2.5" fill="#fff"/>' +
+        `${cup(100, 89)}</g>`;
+    }
+
+    return (
+      `<svg class="ikf-mascot-svg" data-mascot="${key}" viewBox="0 0 200 134" role="button" tabindex="0" focusable="true" aria-label="Chọc nhẹ ${MASCOTS[key].label}">` +
+        // Đèn bàn (chỉ hiện khi cày đêm)
+        `<g class="ikf-lamp"><polygon points="30,48 55,38 108,112 22,112" fill="#FFE27A" opacity="0.55"/>` +
+        `<path d="M16 108 L12 70 L32 42" fill="none" ${LINE}/><path d="M24 40 L47 29 L57 46 L32 57 Z" fill="#FFB84D" ${LINE}/>` +
+        `<rect x="7" y="106" width="18" height="6" rx="2" fill="#FFB84D" ${LINE}/></g>` +
+        // Nhân vật
+        `<g class="ikf-m-char" ${origin(100, 110)}>${body}<g class="ikf-m-head" ${origin(100, 90)}>${head}</g></g>` +
+        // Bàn học
+        `<rect x="24" y="110" width="152" height="10" rx="5" fill="#C99064" ${LINE}/>` +
+        `<path d="M40 121 v11 M160 121 v11" stroke="${INK}" stroke-width="4" stroke-linecap="round"/>` +
+        '<ellipse class="ikf-lamp-pool" cx="62" cy="111" rx="36" ry="3.5" fill="#FFE58A"/>' +
+        `<g class="ikf-book"><path d="M100 103 Q88 97 79 102 L79 111 L100 111 L121 111 L121 102 Q112 97 100 103 Z" fill="#fff" ${LINE}/><path d="M100 103 v8" stroke="${INK}" stroke-width="1.5"/></g>` +
+        // Tay / cánh / vây đặt trên mặt bàn
+        `<g class="ikf-m-char" ${origin(100, 110)}>${hands}${rest}</g>` +
+        // Chậu cà rốt lớn dần theo chặng
+        `<g class="ikf-p-sprout" ${origin(44, 98)}><path d="M44 98 v-9" stroke="#3f8f5f" stroke-width="2.5" stroke-linecap="round"/><path d="M44 91 q-9 -1 -9 -8 q9 0 9 8 q0 -8 9 -8 q0 7 -9 8 z" fill="#8fd694" stroke="${INK}" stroke-width="1.5"/></g>` +
+        `<g class="ikf-p-leaves" ${origin(44, 98)}><path d="M44 98 q-18 -8 -14 -24 q14 6 14 24 q-4 -22 4 -32 q10 14 -4 32 q4 -18 18 -20 q0 16 -18 20 z" fill="#63b96f" ${LINE}/></g>` +
+        `<g class="ikf-p-carrot" ${origin(44, 99)}><path d="M36 100 Q36 85 44 85 Q52 85 52 100 Z" fill="#FF9E44" ${LINE}/><path d="M39 92 h5 M45 96 h5" stroke="${INK}" stroke-width="1.3" stroke-linecap="round"/></g>` +
+        `<path d="M32 98 h24 l-3 13 h-18 z" fill="#E38B5B" ${LINE}/>` +
+        // Cốc trà + bút đặt tạm
+        `<g class="ikf-mug">${cup(156, 95)}</g>` +
+        `<g class="ikf-rest-pencil"><path d="M122 107 l20 0 l6 2.5 l-6 2.5 l-20 0 z" fill="#FFD447" stroke="${INK}" stroke-width="1.5" stroke-linejoin="round"/></g>` +
+        // Hiệu ứng theo chặng
+        `<g class="ikf-fx ikf-fx-steam" fill="none" stroke="#9aa7b8" stroke-width="2.5" stroke-linecap="round"><path class="ikf-steam-a" d="M152 90 q-5 -6 0 -12 q5 -6 0 -12"/><path class="ikf-steam-b" d="M161 90 q5 -6 0 -12 q-5 -6 0 -12"/></g>` +
+        '<g class="ikf-fx ikf-fx-idea"><text x="146" y="50" font-size="18">✨</text></g>' +
+        `<g class="ikf-fx ikf-fx-sweat"><path d="M133 46 q7 10 0 13 q-7 -3 0 -13 z" fill="#8fd3ff" stroke="${INK}" stroke-width="1.5"/></g>` +
+        `<g class="ikf-fx ikf-fx-halo">${star(62, 34, 'ikf-star-a')}${star(138, 26, 'ikf-star-b')}${star(150, 58, 'ikf-star-c')}</g>` +
+        '<g class="ikf-fx ikf-fx-zzz" font-weight="900" fill="#6b4a9e"><text class="ikf-z-a" x="132" y="54" font-size="12">z</text><text class="ikf-z-b" x="142" y="42" font-size="15">Z</text><text class="ikf-z-c" x="154" y="28" font-size="18">Z</text></g>' +
+      '</svg>'
+    );
+  };
+
+  /* ========================================================================
      TÍNH NĂNG 2: ĐỒNG HỒ "NGỒI CÀY CÙNG THỎ" - BẢN VƯỜN CÀ RỐT
-     - Vòng tròn tiến độ + cà rốt mọc dần theo phần trăm thời gian
-     - Thỏ đổi trạng thái: làm việc / tạm nghỉ / ngủ gật / ăn mừng
+     - Vòng tròn tiến độ + sân khấu 5 chặng kể chuyện (data-stage / data-state)
+     - Linh vật SVG theo activeMascot: Thỏ / Hải Cẩu / Thiên Nga, chọc nhẹ được
+     - Cảnh theo giờ thật + Nắng / Mưa / Hoa / Tĩnh
      - Tự chuyển sang giờ nghỉ (5 phút, nghỉ dài 15 phút sau mỗi 4 hiệp)
      - Đếm giờ theo mốc thời gian thật nên không bị lệch khi tab bị ẩn
      - Nhớ trạng thái khi tải lại trang, có chuỗi ngày + vườn cà rốt hôm nay
      ======================================================================== */
   const initFocusTimer = () => {
     const RING_LEN = 2 * Math.PI * 52; // chu vi vòng tròn r=52
+    const SCENES = ['auto', 'sun', 'rain', 'petal'];
+    const CELEBRATE_MS = 3500;
 
+    // {name} được thay bằng tên linh vật lúc hiển thị
     const FOCUS_MILESTONES = [
-      { at: 0, text: 'Thỏ ngồi cạnh bạn rồi, mình bắt đầu thôi!' },
+      { at: 0, text: '{name} ngồi cạnh bạn rồi, mình bắt đầu thôi!' },
       { at: 25, text: 'Qua 1/4 chặng rồi, đà đang đẹp đó!' },
       { at: 50, text: 'Nửa đường rồi! Cà rốt đang lên lá xanh um 🌿' },
-      { at: 75, text: 'Còn chút xíu thôi, Thỏ tin bạn làm được!' },
+      { at: 75, text: 'Còn chút xíu thôi, {name} tin bạn làm được!' },
       { at: 90, text: 'Sắp thu hoạch cà rốt rồi, nước rút nào! 🥕' }
     ];
     const BREAK_MILESTONES = [
@@ -1023,11 +1629,26 @@
     if (state.running && !state.endAt) state.running = false;
     if (state.remaining > state.total) state.remaining = state.total;
 
+    const loadPrefs = () => {
+      const raw = safeLoad(STORAGE_KEYS.focusPrefs, null) || {};
+      return {
+        scene: SCENES.indexOf(raw.scene) >= 0 ? raw.scene : 'auto',
+        calm: !!raw.calm
+      };
+    };
+    let prefs = loadPrefs();
+
     let timerId = null;
     let lastMilestone = -1;
     let celebrating = false;
     let celebrateTimer = null;
     let lastPlant = '';
+    let lastGardenKey = null;
+    let mascotKey = '';
+    let baseMsg = 'Chọn thời gian rồi mình vô việc nhẹ nhàng nha!';
+    let pokeTimer = null;
+    let pokeAnimTimer = null;
+    let pokeCount = 0;
     const originalTitle = document.title;
 
     const persist = () => {
@@ -1059,7 +1680,6 @@
       const data = safeLoad(STORAGE_KEYS.focus, {});
       return data && typeof data === 'object' ? data : {};
     };
-    const loadTodayStats = () => loadStatsData()[getTodayKey()] || { sessions: 0, minutes: 0 };
     const addTodayStats = (mins) => {
       const data = loadStatsData();
       const today = getTodayKey();
@@ -1080,6 +1700,21 @@
       return n;
     };
 
+    // --- Hạt nền (tạo 1 lần duy nhất) ---
+    const makeParticles = (list) => list.map((p) => `<i style="${p}"></i>`).join('');
+    const starHtml = makeParticles(
+      [[8, 22, 0], [18, 68, -1.2], [30, 12, -2.4], [44, 40, -0.6], [52, 80, -1.8], [63, 18, -3], [72, 56, -0.9], [84, 30, -2.1], [92, 72, -1.5], [6, 52, -2.7]]
+        .map((s) => `left:${s[0]}%;top:${s[1]}px;animation-delay:${s[2]}s`)
+    );
+    const rainHtml = makeParticles(
+      [[12, 0], [24, -0.9], [36, -0.4], [48, -1.3], [58, -0.2], [68, -1.1], [78, -0.6], [88, -1.45], [97, -0.8], [106, -0.3]]
+        .map((r) => `left:${r[0]}%;animation-delay:${r[1]}s`)
+    );
+    const petalHtml = makeParticles(
+      [[8, 0], [23, -5.5], [39, -2], [55, -7.5], [70, -3.5], [83, -6.5], [94, -1]]
+        .map((p) => `left:${p[0]}%;animation-delay:${p[1]}s`)
+    );
+
     // --- Dựng giao diện ---
     const dock = getDock();
     const fab = document.createElement('button');
@@ -1093,63 +1728,89 @@
     overlay.innerHTML = `
       <div class="ikf-card ikf-card-focus" role="dialog" aria-modal="true" aria-label="Đồng hồ ngồi cày cùng Thỏ">
         <div class="ikf-head">
-          <h3 class="ikf-title">🥕 Vườn cà rốt cùng Bé Thỏ</h3>
+          <h3 class="ikf-title" id="ikf-ft-title">🥕 Vườn cà rốt cùng Bé Thỏ</h3>
           <button type="button" class="ikf-close" id="ikf-ft-close" aria-label="Đóng">✕</button>
         </div>
 
-        <div class="ikf-stage" id="ikf-ft-stage" data-mode="focus" data-state="idle">
-          <span class="ikf-cloud ikf-cloud-a" aria-hidden="true">☁️</span>
-          <span class="ikf-cloud ikf-cloud-b" aria-hidden="true">☁️</span>
-
-          <div class="ikf-ring-wrap">
-            <svg class="ikf-ring" viewBox="0 0 120 120" aria-hidden="true">
-              <circle class="ikf-ring-bg" cx="60" cy="60" r="52"></circle>
-              <circle class="ikf-ring-fg" id="ikf-ft-ring" cx="60" cy="60" r="52"></circle>
-            </svg>
-            <div class="ikf-ring-center">
-              <div class="ikf-clock" id="ikf-ft-clock" role="timer">25:00</div>
-              <div class="ikf-phase" id="ikf-ft-phase">Tập trung</div>
-              <div class="ikf-plant" id="ikf-ft-plant" aria-hidden="true">🌱</div>
+        <div class="ikf-ft-body">
+          <div class="ikf-stage" id="ikf-ft-stage" data-mode="focus" data-state="idle" data-stage="idle" data-time="day" data-weather="sun">
+            <div class="ikf-layer ikf-sky ikf-sky-day" aria-hidden="true"></div>
+            <div class="ikf-layer ikf-sky ikf-sky-dusk" aria-hidden="true"></div>
+            <div class="ikf-layer ikf-sky ikf-sky-night" aria-hidden="true"></div>
+            <div class="ikf-layer ikf-sky ikf-sky-rain" aria-hidden="true"></div>
+            <div class="ikf-layer ikf-sky ikf-sky-break" aria-hidden="true"></div>
+            <div class="ikf-layer ikf-weather" aria-hidden="true">
+              <span class="ikf-cloud ikf-cloud-a">☁️</span>
+              <span class="ikf-cloud ikf-cloud-b">☁️</span>
+              <div class="ikf-layer ikf-wx-stars">${starHtml}</div>
+              <div class="ikf-layer ikf-wx-rain">${rainHtml}</div>
+              <div class="ikf-layer ikf-wx-petal">${petalHtml}</div>
             </div>
+
+            <div class="ikf-scene-bar" id="ikf-ft-scenes" role="group" aria-label="Đổi cảnh sân khấu">
+              <button type="button" class="ikf-scene-btn" data-scene="auto">🕒 Tự động</button>
+              <button type="button" class="ikf-scene-btn" data-scene="sun">🌤️ Nắng</button>
+              <button type="button" class="ikf-scene-btn" data-scene="rain">🌧️ Mưa</button>
+              <button type="button" class="ikf-scene-btn" data-scene="petal">🌸 Hoa</button>
+              <button type="button" class="ikf-scene-btn" data-calm="1">🧘 Tĩnh</button>
+            </div>
+
+            <div class="ikf-scene-row">
+              <div class="ikf-ring-wrap">
+                <svg class="ikf-ring" viewBox="0 0 120 120" aria-hidden="true">
+                  <circle class="ikf-ring-bg" cx="60" cy="60" r="52"></circle>
+                  <circle class="ikf-ring-fg" id="ikf-ft-ring" cx="60" cy="60" r="52"></circle>
+                </svg>
+                <div class="ikf-ring-center">
+                  <div class="ikf-clock" id="ikf-ft-clock" role="timer">25:00</div>
+                  <div class="ikf-phase" id="ikf-ft-phase">Tập trung</div>
+                  <div class="ikf-plant" id="ikf-ft-plant" aria-hidden="true">🌱</div>
+                </div>
+              </div>
+              <div class="ikf-mascot" id="ikf-ft-mascot">
+                <div class="ikf-mascot-art" id="ikf-ft-art"></div>
+                <span class="ikf-heart" id="ikf-ft-heart" aria-hidden="true">💗</span>
+              </div>
+            </div>
+            <div class="ikf-bubble" id="ikf-ft-msg" aria-live="polite"></div>
           </div>
 
-          <div class="ikf-bunny-row">
-            <div class="ikf-bunny" id="ikf-ft-face" aria-hidden="true">🐰</div>
-            <span class="ikf-prop" id="ikf-ft-prop" aria-hidden="true"></span>
+          <div class="ikf-ft-side">
+            <div class="ikf-row">
+              <input type="text" id="ikf-ft-task" class="ikf-input" maxlength="80" placeholder="Hiệp này đang làm gì nè? (tuỳ chọn)" />
+            </div>
+
+            <div class="ikf-presets" id="ikf-ft-presets">
+              <button type="button" class="ikf-tag-btn" data-min="15">🌱 15 phút</button>
+              <button type="button" class="ikf-tag-btn" data-min="25">⚡ 25 phút</button>
+              <button type="button" class="ikf-tag-btn" data-min="45">👾 45 phút</button>
+            </div>
+
+            <div class="ikf-timer-controls">
+              <button type="button" id="ikf-ft-toggle" class="ikf-btn ikf-btn-yellow">▶ Bắt đầu cày</button>
+              <button type="button" id="ikf-ft-reset" class="ikf-btn ikf-btn-ghost">↺ Đặt lại</button>
+              <button type="button" id="ikf-ft-skip" class="ikf-btn ikf-btn-blue" hidden>⏭ Bỏ qua nghỉ</button>
+            </div>
+
+            <div class="ikf-garden">
+              <div class="ikf-garden-title">🌾 Vườn hôm nay</div>
+              <div class="ikf-garden-row" id="ikf-ft-garden"></div>
+            </div>
+
+            <div class="ikf-stats" id="ikf-ft-stats"></div>
           </div>
-          <div class="ikf-bubble" id="ikf-ft-msg" aria-live="polite">Chọn thời gian rồi mình vô việc nhẹ nhàng nha!</div>
         </div>
-
-        <div class="ikf-row">
-          <input type="text" id="ikf-ft-task" class="ikf-input" maxlength="80" placeholder="Hiệp này đang làm gì nè? (tuỳ chọn)" />
-        </div>
-
-        <div class="ikf-presets" id="ikf-ft-presets">
-          <button type="button" class="ikf-tag-btn" data-min="15">🌱 15 phút</button>
-          <button type="button" class="ikf-tag-btn" data-min="25">⚡ 25 phút</button>
-          <button type="button" class="ikf-tag-btn" data-min="45">👾 45 phút</button>
-        </div>
-
-        <div class="ikf-timer-controls">
-          <button type="button" id="ikf-ft-toggle" class="ikf-btn ikf-btn-yellow">▶ Bắt đầu cày</button>
-          <button type="button" id="ikf-ft-reset" class="ikf-btn ikf-btn-ghost">↺ Đặt lại</button>
-          <button type="button" id="ikf-ft-skip" class="ikf-btn ikf-btn-blue" hidden>⏭ Bỏ qua nghỉ</button>
-        </div>
-
-        <div class="ikf-garden">
-          <div class="ikf-garden-title">🌾 Vườn hôm nay</div>
-          <div class="ikf-garden-row" id="ikf-ft-garden"></div>
-        </div>
-
-        <div class="ikf-stats" id="ikf-ft-stats"></div>
       </div>
     `;
     document.body.appendChild(overlay);
 
+    const titleEl = overlay.querySelector('#ikf-ft-title');
     const stageEl = overlay.querySelector('#ikf-ft-stage');
+    const scenesEl = overlay.querySelector('#ikf-ft-scenes');
     const ringEl = overlay.querySelector('#ikf-ft-ring');
-    const faceEl = overlay.querySelector('#ikf-ft-face');
-    const propEl = overlay.querySelector('#ikf-ft-prop');
+    const mascotEl = overlay.querySelector('#ikf-ft-mascot');
+    const artEl = overlay.querySelector('#ikf-ft-art');
+    const heartEl = overlay.querySelector('#ikf-ft-heart');
     const msgEl = overlay.querySelector('#ikf-ft-msg');
     const clockEl = overlay.querySelector('#ikf-ft-clock');
     const phaseEl = overlay.querySelector('#ikf-ft-phase');
@@ -1165,11 +1826,53 @@
     ringEl.style.strokeDasharray = String(RING_LEN);
     taskInput.value = state.task;
 
-    const setMsg = (text) => {
-      msgEl.textContent = text;
+    // --- Lời thoại ---
+    const mascotInfo = () => MASCOTS[mascotKey] || MASCOTS.bunny;
+
+    const paintMsg = (text) => {
+      msgEl.textContent = text.replace(/\{name\}/g, mascotInfo().name);
       msgEl.classList.remove('ikf-pop');
       void msgEl.offsetWidth; // ép reflow để chạy lại animation
       msgEl.classList.add('ikf-pop');
+    };
+
+    const setMsg = (text) => {
+      clearTimeout(pokeTimer); // lời mới thay luôn lời chọc đang hiện
+      baseMsg = text;
+      paintMsg(text);
+    };
+
+    // --- Linh vật: chỉ dựng lại SVG khi activeMascot thực sự đổi ---
+    const syncMascot = () => {
+      const key = readActiveMascot();
+      if (key === mascotKey) return false;
+      mascotKey = key;
+      artEl.innerHTML = buildMascotSvg(key);
+      titleEl.textContent = `🥕 Vườn cà rốt cùng ${MASCOTS[key].full}`;
+      paintMsg(baseMsg);
+      return true;
+    };
+
+    // --- Cảnh nền (không gọi trong tick) ---
+    const getTimeSlot = () => {
+      const hour = new Date().getHours();
+      if (hour >= 5 && hour < 16) return 'day';
+      if (hour >= 16 && hour < 19) return 'dusk';
+      return 'night';
+    };
+
+    const applyScene = () => {
+      const time = prefs.scene === 'sun' ? 'day' : getTimeSlot();
+      let weather = prefs.scene;
+      if (weather === 'auto') weather = time === 'day' ? 'sun' : 'clear';
+      stageEl.dataset.time = time;
+      stageEl.dataset.weather = weather;
+      stageEl.classList.toggle('ikf-calm', prefs.calm);
+      scenesEl.querySelectorAll('.ikf-scene-btn').forEach((b) => {
+        const active = b.dataset.calm ? prefs.calm : b.dataset.scene === prefs.scene;
+        b.classList.toggle('ikf-active', active);
+        b.setAttribute('aria-pressed', active ? 'true' : 'false');
+      });
     };
 
     const renderPresets = () => {
@@ -1185,12 +1888,19 @@
 
       const MAX_SHOW = 14;
       const carrots = Math.min(today.sessions, MAX_SHOW);
-      let html = '';
-      for (let i = 0; i < carrots; i += 1) html += '<span>🥕</span>';
-      if (today.sessions > MAX_SHOW) html += `<span class="ikf-garden-more">+${today.sessions - MAX_SHOW}</span>`;
-      if (showGrowing) html += `<span>${progressPct >= 50 ? '🌿' : '🌱'}</span>`;
-      if (!html) html = '<span class="ikf-garden-empty">Chưa có cà rốt nào, làm 1 hiệp để gieo hạt nha!</span>';
-      gardenEl.innerHTML = html;
+      const growIcon = showGrowing ? (progressPct >= 50 ? '🌿' : '🌱') : '';
+
+      // Chỉ vẽ lại vườn khi có thay đổi, để cà rốt không nhấp nháy mỗi 500ms
+      const gardenKey = `${today.sessions}|${growIcon}`;
+      if (gardenKey !== lastGardenKey) {
+        lastGardenKey = gardenKey;
+        let html = '';
+        for (let i = 0; i < carrots; i += 1) html += '<span>🥕</span>';
+        if (today.sessions > MAX_SHOW) html += `<span class="ikf-garden-more">+${today.sessions - MAX_SHOW}</span>`;
+        if (growIcon) html += `<span>${growIcon}</span>`;
+        if (!html) html = '<span class="ikf-garden-empty">Chưa có cà rốt nào, làm 1 hiệp để gieo hạt nha!</span>';
+        gardenEl.innerHTML = html;
+      }
 
       const streakText = streak > 0 ? ` · 🔥 chuỗi ${streak} ngày` : '';
       statsEl.textContent = `Hôm nay: ${today.sessions} hiệp (${today.minutes} phút)${streakText}`;
@@ -1201,6 +1911,13 @@
       if (pct >= 90) return '🥕';
       if (pct >= 50) return '🌿';
       return '🌱';
+    };
+
+    const stageForProgress = (pct) => {
+      if (pct >= 85) return 's4';
+      if (pct >= 60) return 's3';
+      if (pct >= 25) return 's2';
+      return 's1';
     };
 
     const getMilestones = () => (state.mode === 'focus' ? FOCUS_MILESTONES : BREAK_MILESTONES);
@@ -1237,27 +1954,25 @@
         lastPlant = plant;
       }
 
-      // Trạng thái của Thỏ
+      // Trạng thái + chặng của sân khấu
       let visual = 'idle';
-      let prop = '';
+      let stage = 'idle';
       if (celebrating) {
         visual = 'done';
-        prop = '🎉';
+        stage = 's4';
       } else if (state.running && state.mode === 'focus') {
         visual = 'work';
-        prop = '✍️';
-      } else if (state.running && state.mode === 'break') {
+        stage = stageForProgress(pct);
+      } else if (state.running) {
         visual = 'break';
-        prop = '💤';
       } else if (isPaused()) {
         visual = 'pause';
-        prop = '🍵';
+        if (state.mode === 'focus') stage = stageForProgress(pct);
       } else if (state.mode === 'break') {
         visual = 'break';
-        prop = '☕';
       }
       stageEl.dataset.state = visual;
-      propEl.textContent = prop;
+      stageEl.dataset.stage = stage;
 
       // Nút bấm
       if (state.running) {
@@ -1274,7 +1989,7 @@
       fab.classList.toggle('ikf-fab-running', state.running && state.mode === 'focus');
       fab.classList.toggle('ikf-fab-break', state.running && state.mode === 'break');
       if (state.running) {
-        fab.textContent = `${state.mode === 'focus' ? '🐰✍️' : '🐰💤'} ${timeText}`;
+        fab.textContent = `${mascotInfo().emoji}${state.mode === 'focus' ? '✍️' : '💤'} ${timeText}`;
         document.title = `${state.mode === 'focus' ? '🎯' : '☕'} ${timeText} · ${originalTitle}`;
       } else {
         fab.textContent = isPaused() ? `⏸ ${timeText}` : '⏱️ Cày cùng Thỏ';
@@ -1309,7 +2024,7 @@
         if ('Notification' in window && Notification.permission === 'granted' && document.hidden) {
           new Notification(title, { body });
         }
-      } catch {
+      } catch (err) {
         // Bỏ qua nếu trình duyệt chặn thông báo
       }
     };
@@ -1333,7 +2048,7 @@
         state.cycle += 1;
         addTodayStats(mins);
         playSoftChime('up');
-        burstConfetti();
+        if (!prefs.calm) burstConfetti();
         const breakMin = state.cycle % 4 === 0 ? CONFIG.longBreakMin : CONFIG.shortBreakMin;
         const taskName = taskInput.value.trim();
 
@@ -1342,16 +2057,16 @@
         }));
 
         switchMode('break', breakMin);
-        setCelebrate(3600);
+        setCelebrate(CELEBRATE_MS);
         setMsg(`Xong ${mins} phút rồi, thu hoạch được 1 cà rốt 🥕! Nghỉ ${breakMin} phút cho đã nha.`);
-        showToast(`🎉 Hoàn thành ${mins} phút tập trung cùng Bé Thỏ!`);
+        showToast(`🎉 Hoàn thành ${mins} phút tập trung cùng ${mascotInfo().full}!`);
         notifyDone('InkDay · Xong 1 hiệp! 🥕', `Bạn vừa tập trung ${mins} phút. Nghỉ ${breakMin} phút nhé.`);
       } else {
         playSoftChime('down');
         switchMode('focus', state.focusMin);
         setMsg('Hết giờ nghỉ rồi! Sẵn sàng cho hiệp mới chưa bạn ơi?');
         showToast('☕ Hết giờ nghỉ — vào hiệp mới nhé!');
-        notifyDone('InkDay · Hết giờ nghỉ', 'Quay lại làm hiệp mới cùng Thỏ nào!');
+        notifyDone('InkDay · Hết giờ nghỉ', `Quay lại làm hiệp mới cùng ${mascotInfo().name} nào!`);
       }
       persist();
       render();
@@ -1371,17 +2086,18 @@
       state.endAt = Date.now() + state.remaining * 1000;
       state.running = true;
       if (state.mode === 'focus') {
-        setMsg('Suỵt... Đừng lướt điện thoại nha, Thỏ đang ngồi làm chung nè!');
+        setMsg('Suỵt... Đừng lướt điện thoại nha, {name} đang ngồi làm chung nè!');
         // Xin quyền thông báo 1 lần, để báo khi hết giờ lúc đang ở tab khác
         try {
           if ('Notification' in window && Notification.permission === 'default') {
             Notification.requestPermission().catch(() => {});
           }
-        } catch {
+        } catch (err) {
           // Bỏ qua
         }
       }
-      lastMilestone = state.mode === 'focus' ? 0 : 0;
+      // Focus: giữ câu "Suỵt..."; giờ nghỉ: cho hiện lời nhắc nghỉ theo chặng
+      lastMilestone = state.mode === 'focus' ? 0 : -1;
       getAudioCtx(); // mở khóa audio ngay khi có thao tác của người dùng
       startInterval();
       persist();
@@ -1397,6 +2113,65 @@
       persist();
       render();
     };
+
+    // --- Chọc nhẹ linh vật (KHÔNG đụng tới bộ đếm) ---
+    const getPokeLine = () => {
+      const rem = getRemaining();
+      const left = rem < 60 ? 'chưa đầy 1 phút' : `khoảng ${Math.ceil(rem / 60)} phút`;
+      let lines;
+      if (celebrating) {
+        lines = ['Yeahh, thu hoạch được cà rốt rồi nè! 🥕'];
+      } else if (state.running && state.mode === 'focus') {
+        lines = [
+          `Ơ kìa, đang học mà! Còn ${left} nữa thôi, quay lại nha ✍️`,
+          `{name} thấy bạn rồi nha 👀 Còn ${left}, tập trung tiếp nào!`
+        ];
+      } else if (state.running) {
+        lines = [
+          `Đang giờ nghỉ đó, còn ${left}. Nghỉ cho trọn rồi cày tiếp nha ☕`,
+          `Suỵt, {name} đang chợp mắt. Bạn cũng rời màn hình đi, còn ${left} 💤`
+        ];
+      } else if (isPaused()) {
+        lines = [`Đang tạm dừng nè, còn ${left}. Sẵn sàng thì bấm chạy tiếp nha.`];
+      } else if (state.mode === 'break') {
+        lines = ['Tới giờ nghỉ rồi, bấm "Bắt đầu nghỉ" rồi thư giãn nha ☕'];
+      } else {
+        lines = ['{name} chờ sẵn rồi nè, bấm "Bắt đầu cày" đi!'];
+      }
+      return lines[pokeCount % lines.length];
+    };
+
+    const poke = () => {
+      pokeCount += 1;
+      heartEl.textContent = pokeCount % 2 ? '💗' : '⭐';
+      mascotEl.classList.remove('ikf-poked');
+      void mascotEl.offsetWidth;
+      mascotEl.classList.add('ikf-poked');
+      clearTimeout(pokeAnimTimer);
+      pokeAnimTimer = setTimeout(() => mascotEl.classList.remove('ikf-poked'), 650);
+
+      paintMsg(getPokeLine());
+      clearTimeout(pokeTimer);
+      pokeTimer = setTimeout(() => paintMsg(baseMsg), 4000);
+    };
+
+    mascotEl.addEventListener('click', (e) => {
+      if (e.target.closest('.ikf-mascot-svg')) poke();
+    });
+    mascotEl.addEventListener('keydown', (e) => {
+      if (e.key !== 'Enter' && e.key !== ' ') return;
+      e.preventDefault();
+      if (!e.repeat) poke();
+    });
+
+    scenesEl.addEventListener('click', (e) => {
+      const btn = e.target.closest('.ikf-scene-btn');
+      if (!btn) return;
+      if (btn.dataset.calm) prefs.calm = !prefs.calm;
+      else prefs.scene = btn.dataset.scene;
+      safeSave(STORAGE_KEYS.focusPrefs, { scene: prefs.scene, calm: prefs.calm });
+      applyScene();
+    });
 
     toggleBtn.addEventListener('click', () => {
       celebrating = false;
@@ -1442,18 +2217,37 @@
       persist();
     });
 
-    fab.addEventListener('click', () => openOverlay(overlay));
+    fab.addEventListener('click', () => {
+      syncMascot();
+      applyScene();
+      render();
+      openOverlay(overlay);
+    });
     bindOverlayDismiss(overlay, overlay.querySelector('#ikf-ft-close'));
 
     // Quay lại tab thì cập nhật ngay (trình duyệt hay làm chậm timer ở tab nền)
     document.addEventListener('visibilitychange', () => {
-      if (!document.hidden) tick();
+      if (document.hidden) return;
+      applyScene();
+      tick();
     });
 
-    // Đồng bộ thống kê nếu mở nhiều tab
+    // Modal mở lâu qua mốc 16:00 / 19:00 thì đổi cảnh theo
+    setInterval(() => {
+      if (!document.hidden && overlay.classList.contains('ikf-open')) applyScene();
+    }, 60 * 1000);
+
+    // Đồng bộ thống kê + lựa chọn cảnh nếu mở nhiều tab
     window.addEventListener('storage', (e) => {
       if (e.key === STORAGE_KEYS.focus) render();
+      if (e.key === STORAGE_KEYS.focusPrefs) {
+        prefs = loadPrefs();
+        applyScene();
+      }
     });
+
+    syncMascot();
+    applyScene();
 
     // Khôi phục sau khi tải lại trang
     if (state.running) {
@@ -1462,7 +2256,7 @@
       } else {
         startInterval();
         render();
-        setMsg('Thỏ vẫn ngồi đây đợi bạn nè, mình cày tiếp thôi!');
+        setMsg('{name} vẫn ngồi đây đợi bạn nè, mình cày tiếp thôi!');
       }
     } else {
       render();
@@ -1622,6 +2416,10 @@
      ======================================================================== */
   const boot = () => {
     injectStyles();
+    // Gắn cờ tab ẩn để CSS tạm dừng hoạt ảnh
+    const syncHidden = () => document.body.classList.toggle('ikf-hidden', document.hidden);
+    document.addEventListener('visibilitychange', syncHidden);
+    syncHidden();
     if (CONFIG.enableBacklog) initBacklog();
     if (CONFIG.enableFocusTimer) initFocusTimer();
     if (CONFIG.enableSmartSpeech) initSmartSpeech();
