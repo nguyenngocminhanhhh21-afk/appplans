@@ -68,7 +68,7 @@
   };
 
   function escapeHtml(str) {
-    return String(str ?? '')
+    return String(str == null ? '' : str)
       .replace(/&/g, '&amp;')
       .replace(/</g, '&lt;')
       .replace(/>/g, '&gt;')
@@ -138,7 +138,7 @@
 
   function normalizeState(rawObj) {
     const def = createDefaultState();
-    const merged = { ...def, ...(rawObj && typeof rawObj === 'object' ? rawObj : {}) };
+    const merged = Object.assign({}, def, rawObj && typeof rawObj === 'object' ? rawObj : {});
     if (!merged.streak || typeof merged.streak !== 'object') merged.streak = def.streak;
     if (!Array.isArray(merged.inventory)) merged.inventory = def.inventory;
     if (!Array.isArray(merged.bosses)) merged.bosses = def.bosses;
@@ -443,6 +443,25 @@
     if (upgState.streak.count >= 7) upgState.sealCompanion = true;
     if (upgState.streak.count >= 15) upgState.lolitaOutfit = true;
     saveUpgState();
+  }
+
+  function getUnifiedStreak() {
+    const own = Number(upgState.streak && upgState.streak.count) || 0;
+    const api = window.InkDayTuDo;
+    return api && typeof api.getCurrentStreak === 'function' ? Math.max(own, api.getCurrentStreak()) : own;
+  }
+
+  function syncStreakRewards() {
+    const days = getUnifiedStreak();
+    if (days >= 7) upgState.sealCompanion = true;
+    if (days >= 15) upgState.lolitaOutfit = true;
+    saveUpgState();
+  }
+
+  function refreshStreakUI() {
+    checkDailyStreak();
+    syncStreakRewards();
+    if (typeof window.renderStatsAndTheme === 'function') window.renderStatsAndTheme();
   }
 
   // --- 3. ÂM THANH CUTE (WEB AUDIO API) ---
@@ -777,8 +796,15 @@
         box-shadow: 2px 2px 0px var(--id-ink);
       }
 
+      html.px-mode #id-mascot-companion-bar {
+        border-radius: 0;
+        box-shadow: 3px 3px 0 var(--id-ink);
+      }
+
       #id-mascot-companion-bar {
         display: inline-flex;
+        justify-content: center;
+        line-height: 1.3;
         align-items: center;
         flex-wrap: wrap;
         gap: 6px;
@@ -797,9 +823,12 @@
 
       #id-bunny-toast {
         position: fixed;
-        top: calc(18px + env(safe-area-inset-top));
+        top: calc(env(safe-area-inset-top, 0px) + 14px);
         left: 50%;
-        transform: translateX(-50%) translateY(-140%);
+        transform: translateX(-50%) translateY(-160%);
+        opacity: 0;
+        visibility: hidden;
+        pointer-events: none;
         background: var(--id-cream);
         color: var(--id-ink);
         border: 2.5px solid var(--id-ink);
@@ -810,12 +839,18 @@
         font-weight: 700;
         box-shadow: 4px 4px 0px var(--id-ink);
         z-index: 10005;
-        transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+        transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.2s ease, visibility 0s linear 0.25s;
         text-align: center;
         max-width: 90vw;
       }
       #id-bunny-toast.show {
         transform: translateX(-50%) translateY(0);
+        opacity: 1;
+        visibility: visible;
+        transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.2s ease, visibility 0s;
+      }
+      @media (display-mode: standalone) {
+        #id-bunny-toast { top: calc(max(env(safe-area-inset-top, 0px), 20px) + 14px); }
       }
 
       .id-modal-backdrop {
@@ -1013,7 +1048,7 @@
   function renderMascotBadge() {
     let bar = document.getElementById('id-mascot-companion-bar');
     const wornIcons = upgState.equippedList
-      .map(id => GACHA_POOL.find(i => i.id === id)?.icon)
+      .map(id => (GACHA_POOL.find(i => i.id === id) || {}).icon)
       .filter(Boolean)
       .join(' ');
     const accText = wornIcons || 'Chưa đeo';
@@ -1031,7 +1066,7 @@
       bindBunnyPoke(bar);
     }
 
-    bar.innerHTML = `🎁 Túi Mù: ${accText} &nbsp;|&nbsp; 🔥 Streak ${upgState.streak.count} ngày`;
+    bar.innerHTML = `🎁 Túi Mù: ${accText}`;
   }
 
   // --- 7. CHỌC LINH VẬT & ĐỒNG BỘ THỜI TIẾT / PIN ---
@@ -1092,7 +1127,7 @@
 
     // Đồng bộ luôn mức xu thưởng nếu người dùng chạy đồng hồ "Cày cùng Thỏ"
     window.addEventListener('inkday:focus-complete', (e) => {
-      const mins = Number(e.detail?.minutes) || 25;
+      const mins = Number(e.detail && e.detail.minutes) || 25;
       const reward = FOCUS_REWARDS[mins] || (mins >= 45 ? 60 : (mins >= 30 ? 40 : (mins >= 25 ? 30 : 15)));
       spendOrAddCoins(reward);
       playCuteTone('win');
@@ -1197,7 +1232,7 @@
           <div id="id-inventory-grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(135px,1fr));gap:8px;margin-bottom:14px;"></div>
 
           <hr style="border:1px dashed #2D2A32;margin:12px 0;">
-          <h4 id="id-streak-heading" style="margin:0 0 8px;">🔥 Quà Chuỗi Streak (${upgState.streak.count} ngày)</h4>
+          <h4 id="id-streak-heading" style="margin:0 0 8px;">🔥 Quà Chuỗi Streak (${getUnifiedStreak()} ngày)</h4>
           <div id="id-milestone-list" style="display:grid;gap:8px;"></div>
         </div>
       </div>
@@ -1373,7 +1408,7 @@
     syncCoinBadge();
 
     const streakHead = document.getElementById('id-streak-heading');
-    if (streakHead) streakHead.textContent = `🔥 Quà Chuỗi Streak (${upgState.streak.count} ngày)`;
+    if (streakHead) streakHead.textContent = `🔥 Quà Chuỗi Streak (${getUnifiedStreak()} ngày)`;
 
     const msList = document.getElementById('id-milestone-list');
     if (msList) {
@@ -1384,7 +1419,7 @@
             <span>${m.icon} <b>${escapeHtml(m.name)}</b></span>
             ${unlocked
               ? '<span style="background:#B8E0D2;padding:2px 8px;border-radius:8px;font-weight:800;white-space:nowrap;">Đã mở ✅</span>'
-              : `<button type="button" class="id-chip" data-demo-ms="${m.reqDays}">Dùng thử (${upgState.streak.count}/${m.reqDays}d)</button>`
+              : `<button type="button" class="id-chip" data-demo-ms="${m.reqDays}">Dùng thử (${getUnifiedStreak()}/${m.reqDays}d)</button>`
             }
           </div>
         `;
@@ -1426,10 +1461,10 @@
 
           if (idx >= 0) {
             upgState.equippedList.splice(idx, 1);
-            showBunnyToast(`Đã tháo ${itemObj?.name || 'phụ kiện'}!`);
+            showBunnyToast(`Đã tháo ${(itemObj && itemObj.name) || 'phụ kiện'}!`);
           } else {
             upgState.equippedList.push(id);
-            showBunnyToast(`Đã gắn ${itemObj?.icon || ''} ${itemObj?.name || ''} lên linh vật! ✨`);
+            showBunnyToast(`Đã gắn ${(itemObj && itemObj.icon) || ''} ${(itemObj && itemObj.name) || ''} lên linh vật! ✨`);
           }
 
           saveUpgState();
@@ -2178,7 +2213,7 @@
 
   function getMergedMoodCounts() {
     const mainMoods = (typeof state !== 'undefined' && state && state.moods) ? state.moods : {};
-    const combined = { ...(upgState.moodLog || {}), ...mainMoods };
+    const combined = Object.assign({}, upgState.moodLog || {}, mainMoods);
     const counts = { '✨': 0, '☀️': 0, '🌸': 0, '🌧️': 0, '⚡': 0, '💤': 0 };
     Object.values(combined).forEach(m => {
       if (counts[m] !== undefined) counts[m]++;
@@ -2193,7 +2228,7 @@
     const defeatedBosses = upgState.bosses.filter(b => b.defeated).length;
 
     const mainStreak = (typeof state !== 'undefined' && state) ? Number(state.maxStreak || 0) : 0;
-    const streakCount = Math.max(Number(upgState.streak?.count || 1), mainStreak);
+    const streakCount = Math.max(1, getUnifiedStreak(), mainStreak);
 
     const xp = (typeof state !== 'undefined' && state) ? Number(state.xp || 0) : 0;
     const level = Math.floor(xp / 100) + 1;
@@ -2732,7 +2767,7 @@
     document.getElementById('id-copy-sync-btn').addEventListener('click', () => {
       const box = document.getElementById('id-sync-code-box');
       box.select();
-      if (navigator.clipboard?.writeText) {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
         navigator.clipboard.writeText(box.value).catch(() => document.execCommand('copy'));
       } else {
         document.execCommand('copy');
@@ -2746,7 +2781,7 @@
         const code = document.getElementById('id-sync-code-box').value.trim();
         const decoded = JSON.parse(decodeBase64Utf8(code));
         if (decoded && typeof decoded === 'object') {
-          upgState = normalizeState({ ...upgState, ...decoded, bonusCoins: 0, coinsMigratedToMain: true });
+          upgState = normalizeState(Object.assign({}, upgState, decoded, { bonusCoins: 0, coinsMigratedToMain: true }));
           saveUpgState();
           refreshAllModalViews();
           playCuteTone('win');
@@ -2785,7 +2820,7 @@
         if (!res.ok) throw new Error('HTTP error');
         const cloudData = await res.json();
         if (cloudData && typeof cloudData === 'object') {
-          upgState = normalizeState({ ...upgState, ...cloudData, firebaseUrl: url, bonusCoins: 0, coinsMigratedToMain: true });
+          upgState = normalizeState(Object.assign({}, upgState, cloudData, { firebaseUrl: url, bonusCoins: 0, coinsMigratedToMain: true }));
           saveUpgState();
           refreshAllModalViews();
           playCuteTone('win');
@@ -2811,6 +2846,11 @@
     hookExistingMascotAndMood();
     injectQuickFilterBar();
     createUpgradeUI();
+    refreshStreakUI();
+    // PWA iOS thường mở lại từ bộ nhớ mà không reload: cập nhật streak khi quay lại
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden) refreshStreakUI();
+    });
 
     window.addEventListener('load', renderGachaOnMascot);
     setTimeout(renderGachaOnMascot, 350);

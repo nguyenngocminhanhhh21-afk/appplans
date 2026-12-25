@@ -2761,8 +2761,25 @@
     return count;
   }
 
+  // Chuỗi mở app hằng ngày của inkday-upgrade.js (chỉ tính khi còn liền mạch)
+  function getAddonStreak() {
+    try {
+      const raw = localStorage.getItem('inkday_upgrade_v2_data');
+      const s = raw ? JSON.parse(raw).streak : null;
+      if (!s) return 0;
+      const day = new Date();
+      const todayStr = safeFormatDateKey(day);
+      day.setDate(day.getDate() - 1);
+      if (s.lastDate !== todayStr && s.lastDate !== safeFormatDateKey(day)) return 0;
+      return Math.max(0, Math.floor(Number(s.count) || 0));
+    } catch (e) {
+      return 0;
+    }
+  }
+
+  // Streak DUY NHẤT cho toàn app: lấy giá trị cao nhất
   function getCurrentStreak() {
-    return computeRealStreak() + (state.testStreakBonus || 0);
+    return Math.max(computeRealStreak(), getAddonStreak()) + (state.testStreakBonus || 0);
   }
 
   function getBestStreak() {
@@ -3146,7 +3163,7 @@
         streakPill = document.createElement('button');
         streakPill.id = 'streakPill';
         streakPill.className = 'stat-badge streak-badge';
-        streakPill.title = 'Chuỗi ngày tự lên lịch — Bấm để mở Tủ Đồ (Mascot)';
+        streakPill.title = 'Chuỗi ngày cao nhất hiện tại — Bấm để mở Tủ Đồ (Mascot)';
         streakPill.addEventListener('click', () => {
           openTuDoModal('mascot');
         });
@@ -4387,7 +4404,7 @@
     });
     devBox.querySelector('#btnTestStreakReset').addEventListener('click', () => {
       state.testStreakBonus = 0;
-      state.maxStreak = computeRealStreak();
+      state.maxStreak = getCurrentStreak();
       if (!isSwanUnlocked() && state.activeMascot === 'swan') state.activeMascot = isSealUnlocked() ? 'seal' : 'bunny';
       if (!isSealUnlocked() && state.activeMascot === 'seal') state.activeMascot = 'bunny';
       selectedMascotTab = getActiveMascotType();
